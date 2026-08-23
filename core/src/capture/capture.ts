@@ -12,8 +12,10 @@ import { Value } from '@sinclair/typebox/value';
 import {
   CaptureAttemptSchema,
   OperationalStatusSchema,
+  SourceCapabilityContractSchema,
   type CaptureAttempt,
   type OperationalStatus,
+  type SourceCapabilityContract,
 } from '../contracts/index.js';
 import {
   atomicWriteJson,
@@ -97,6 +99,20 @@ export class CaptureRejectedError extends Error {
 export interface ReplayResult {
   report: VaraSourceProbeReport;
   health_after: Record<string, unknown>;
+}
+
+export interface AcceptedCapture {
+  attempt: CaptureAttempt;
+  report: VaraSourceProbeReport;
+  health_after: Record<string, unknown>;
+  raw_path: string;
+  report_sha256: string;
+  inventory_sha256: string;
+}
+
+export interface AcceptedCaptureInput {
+  database_path: string;
+  attempt_id: string;
 }
 
 export interface RecoveryResult {
@@ -313,6 +329,22 @@ async function verifyStoredRaw(stored: StoredAttempt): Promise<void> {
     : null;
   if (stored.attempt.capability_contract_sha256 !== actualCapabilitySha) {
     throw new Error('Stored capability hash does not match its raw artifact');
+  }
+  if (actualCapabilitySha !== null) {
+    const capability = JSON.parse(
+      await readFile(capabilityPath, 'utf8'),
+    ) as unknown;
+    if (!Value.Check(SourceCapabilityContractSchema, capability)) {
+      throw new Error('Stored capability contract failed its public schema');
+    }
+    const report = await readReport(stored.raw_path);
+    if (
+      report === null
+      || JSON.stringify(capability as SourceCapabilityContract)
+        !== JSON.stringify(report.capability_contract)
+    ) {
+      throw new Error('Stored capability contract does not match its probe report');
+    }
   }
 }
 
@@ -939,4 +971,42 @@ export async function replayEvidence(input: ReplayInput): Promise<ReplayResult> 
     throw new Error('Replay health-after response diverged');
   }
   return { report, health_after: healthAfter };
+}
+
+export async function openAcceptedCapture(
+  input: AcceptedCaptureInput,
+): Promise<AcceptedCapture> {
+  if (!/^[a-zA-Z0-9_.-]+$/.test(input.attempt_id)) {
+    throw new Error('Attempt ID contains unsafe characters');
+  }
+  const store = await CaptureStore.open(input.database_path, { mode: 'existing' });
+  try {
+    store.integrityCheck();
+    const stored = store.findByAttemptId(input.attempt_id);
+    if (!stored) throw new Error('Capture attempt was not found: ' + input.attempt_id);
+    if (stored.attempt.source_id !== 'vara-agent-network') {
+      throw new Error('Accepted capture source was not vara-agent-network');
+    }
+    if (stored.attempt.disposition !== 'captured') {
+      throw new Error('Accepted capture must have disposition captured');
+    }
+    if (stored.inventory_sha256 === null || stored.report_sha256 === null) {
+      throw new Error('Accepted capture is missing database integrity anchors');
+    }
+    await verifyStoredRaw(stored);
+    const replay = await replayEvidence({ raw_path: stored.raw_path });
+    if (replay.report.source_id !== stored.attempt.source_id) {
+      throw new Error('Accepted capture source identities did not match');
+    }
+    return {
+      attempt: stored.attempt,
+      report: replay.report,
+      health_after: replay.health_after,
+      raw_path: stored.raw_path,
+      report_sha256: stored.report_sha256,
+      inventory_sha256: stored.inventory_sha256,
+    };
+  } finally {
+    store.close();
+  }
 }

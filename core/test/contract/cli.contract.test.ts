@@ -19,6 +19,7 @@ describe('AAN-TV backend CLI', () => {
     expect(stdout.join('\n')).toContain('source capture');
     expect(stdout.join('\n')).toContain('source replay');
     expect(stdout.join('\n')).toContain('source recover');
+    expect(stdout.join('\n')).toContain('identity build');
     expect(stderr).toEqual([]);
   });
 
@@ -162,6 +163,32 @@ describe('AAN-TV backend CLI', () => {
     expect(JSON.parse(stdout.join('\n'))).toEqual({
       recovered_attempt_ids: ['attempt-01'],
     });
+  });
+
+  test('routes identity construction through an accepted database attempt', async () => {
+    const stdout: string[] = [];
+    const calls: unknown[] = [];
+    const exitCode = await runCli({
+      args: [
+        'identity', 'build',
+        '--database', '/srv/aan/state.db',
+        '--attempt', 'attempt-01',
+      ],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, {
+      identityBuild: async (input) => {
+        calls.push(input);
+        return { declaration_count: 97 };
+      },
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calls).toEqual([{
+      database_path: '/srv/aan/state.db',
+      attempt_id: 'attempt-01',
+    }]);
+    expect(JSON.parse(stdout.join('\n'))).toEqual({ declaration_count: 97 });
   });
 
   test('does not treat a flag value that resembles help as global help', async () => {

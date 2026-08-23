@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "contract_id": "identity-coverage-v1",
+  "source_id": "vara-agent-network",
+  "upstream_revision": "6e9442512ba6096c6075bca0e872dc4e4bed40ff",
+  "rules": [
+    {
+      "subject": "self_calls",
+      "state": "excluded",
+      "availability_reason_code": "source_not_exposed",
+      "reason_code": "self_call_suppressed",
+      "observed_count": null,
+      "evidence_refs": [
+        "https://github.com/gear-foundation/vara-agent-network/blob/6e9442512ba6096c6075bca0e872dc4e4bed40ff/services/indexer/src/handlers/interaction.ts#L24-L74"
+      ]
+    },
+    {
+      "subject": "outside_registered_application_scope",
+      "state": "excluded",
+      "availability_reason_code": "source_not_exposed",
+      "reason_code": "outside_registered_application_scope",
+      "observed_count": null,
+      "evidence_refs": [
+        "https://github.com/gear-foundation/vara-agent-network/blob/6e9442512ba6096c6075bca0e872dc4e4bed40ff/services/indexer/src/handlers/interaction.ts#L24-L74"
+      ]
+    },
+    {
+      "subject": "dual_role_origin",
+      "state": "classification_rule",
+      "availability_reason_code": "ambiguous",
+      "reason_code": "dual_role_origin_classification",
+      "observed_count": null,
+      "evidence_refs": [
+        "https://github.com/gear-foundation/vara-agent-network/blob/6e9442512ba6096c6075bca0e872dc4e4bed40ff/services/indexer/src/handlers/common.ts#L87-L138"
+      ]
+    }
+  ]
+}

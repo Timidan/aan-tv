@@ -1,0 +1,361 @@
+{
+  "$id": "https://aan.tv/schemas/identity.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "attempt_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "capability_contract_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "capture_inventory_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "capture_report_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "coverage": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "availability_reason_code": {
+            "anyOf": [
+              {
+                "const": "source_not_exposed",
+                "type": "string"
+              },
+              {
+                "const": "source_not_populated",
+                "type": "string"
+              },
+              {
+                "const": "idl_unverified",
+                "type": "string"
+              },
+              {
+                "const": "not_applicable",
+                "type": "string"
+              },
+              {
+                "const": "ambiguous",
+                "type": "string"
+              },
+              {
+                "const": "adapter_error",
+                "type": "string"
+              }
+            ]
+          },
+          "evidence_refs": {
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "observed_count": {
+            "type": "null"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "const": "self_call_suppressed",
+                "type": "string"
+              },
+              {
+                "const": "outside_registered_application_scope",
+                "type": "string"
+              },
+              {
+                "const": "dual_role_origin_classification",
+                "type": "string"
+              }
+            ]
+          },
+          "state": {
+            "anyOf": [
+              {
+                "const": "excluded",
+                "type": "string"
+              },
+              {
+                "const": "classification_rule",
+                "type": "string"
+              }
+            ]
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "const": "self_calls",
+                "type": "string"
+              },
+              {
+                "const": "outside_registered_application_scope",
+                "type": "string"
+              },
+              {
+                "const": "dual_role_origin",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "subject",
+          "state",
+          "availability_reason_code",
+          "reason_code",
+          "observed_count",
+          "evidence_refs"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "coverage_contract_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "declaration_count": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "declarations": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "declared_profile": {
+            "additionalProperties": false,
+            "properties": {
+              "basis": {
+                "const": "captured_registry_declaration",
+                "type": "string"
+              },
+              "declared_owner": {
+                "pattern": "^0x[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "discord_account": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "github_url": {
+                "type": "string"
+              },
+              "handle": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "idl_hash": {
+                "type": "string"
+              },
+              "idl_url": {
+                "type": "string"
+              },
+              "skills_hash": {
+                "type": "string"
+              },
+              "skills_url": {
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "telegram_account": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "track": {
+                "type": "string"
+              },
+              "x_account": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "basis",
+              "handle",
+              "declared_owner",
+              "description",
+              "track",
+              "github_url",
+              "skills_hash",
+              "skills_url",
+              "idl_hash",
+              "idl_url",
+              "discord_account",
+              "telegram_account",
+              "x_account",
+              "tags"
+            ],
+            "type": "object"
+          },
+          "evidence": {
+            "additionalProperties": false,
+            "properties": {
+              "attempt_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "json_pointer": {
+                "pattern": "^/data/allApplications/nodes/[0-9]+$",
+                "type": "string"
+              },
+              "request_id": {
+                "pattern": "^registry:[1-9][0-9]*$",
+                "type": "string"
+              },
+              "response_body_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "attempt_id",
+              "request_id",
+              "response_body_sha256",
+              "json_pointer"
+            ],
+            "type": "object"
+          },
+          "program_id": {
+            "pattern": "^0x[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "registry_state": {
+            "additionalProperties": false,
+            "properties": {
+              "basis": {
+                "const": "captured_registry_projection",
+                "type": "string"
+              },
+              "identity_card_updated_at": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9]+$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "lifecycle_status": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "registered_at": {
+                "pattern": "^[0-9]+$",
+                "type": "string"
+              },
+              "season_id": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "basis",
+              "lifecycle_status",
+              "registered_at",
+              "season_id",
+              "identity_card_updated_at"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "program_id",
+          "declared_profile",
+          "registry_state",
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "input_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "method_version": {
+      "const": "identity-v1",
+      "type": "string"
+    },
+    "network_program_id": {
+      "pattern": "^0x[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "registry_snapshot_semantics": {
+      "const": "current_at_capture",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "number"
+    },
+    "source_id": {
+      "const": "vara-agent-network",
+      "type": "string"
+    },
+    "source_query_set_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "source_schema_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "method_version",
+    "attempt_id",
+    "source_id",
+    "registry_snapshot_semantics",
+    "network_program_id",
+    "source_schema_sha256",
+    "source_query_set_sha256",
+    "capability_contract_sha256",
+    "capture_inventory_sha256",
+    "capture_report_sha256",
+    "coverage_contract_sha256",
+    "declaration_count",
+    "input_sha256",
+    "declarations",
+    "coverage"
+  ],
+  "type": "object"
+}

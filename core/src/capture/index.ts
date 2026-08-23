@@ -26,8 +26,11 @@ export { loadVaraSourceConfig } from './config.js';
 export {
   CaptureRejectedError,
   captureEvidence,
+  openAcceptedCapture,
   recoverCaptures,
   replayEvidence,
+  type AcceptedCapture,
+  type AcceptedCaptureInput,
   type CaptureCommitStage,
   type CaptureInput,
   type CaptureResult,

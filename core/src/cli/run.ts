@@ -11,6 +11,7 @@ import {
   recoverCaptures,
   replayEvidence,
 } from '../capture/index.js';
+import { openIdentityIndex } from '../identity/index.js';
 
 export interface CliIO {
   args: string[];
@@ -37,6 +38,10 @@ export interface CliDependencies {
   sourceRecover?: (input: CliRecoveryInput) => Promise<unknown>;
   sourceReplay?: (rawPath: string) => Promise<unknown>;
   databaseMigrate?: (databasePath: string) => Promise<unknown>;
+  identityBuild?: (input: {
+    database_path: string;
+    attempt_id: string;
+  }) => Promise<unknown>;
 }
 
 async function defaultSourceProbe(): Promise<unknown> {
@@ -64,6 +69,7 @@ const DefaultDependencies: Required<CliDependencies> = {
   sourceRecover: recoverCaptures,
   sourceReplay: async (rawPath) => replayEvidence({ raw_path: rawPath }),
   databaseMigrate: migrateCaptureDatabase,
+  identityBuild: async (input) => (await openIdentityIndex(input)).snapshot,
 };
 
 function parseFlags(args: string[], allowed: ReadonlySet<string>): Map<string, string> {
@@ -175,6 +181,7 @@ export async function runCli(
       '  source replay   Replay a frozen capture without network access',
       '  source recover  Reconcile interrupted captures without source access',
       '  db migrate      Prepare and verify the SQLite evidence database',
+      '  identity build  Resolve captured registry declarations and coverage',
     ].join('\n'));
     return 0;
   }
@@ -218,6 +225,21 @@ export async function runCli(
       const flags = parseFlags(args.slice(2), new Set(['--database']));
       const databasePath = resolve(requireFlag(flags, '--database'));
       return emitCommand(io, () => resolvedDependencies.databaseMigrate(databasePath));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'identity' && args[1] === 'build') {
+    try {
+      const flags = parseFlags(args.slice(2), new Set(['--database', '--attempt']));
+      const databasePath = resolve(requireFlag(flags, '--database'));
+      const attemptId = requireFlag(flags, '--attempt');
+      return emitCommand(io, () => resolvedDependencies.identityBuild({
+        database_path: databasePath,
+        attempt_id: attemptId,
+      }));
     } catch (error) {
       io.stderr(error instanceof Error ? error.message : String(error));
       return 2;

@@ -7,6 +7,7 @@ import {
   OperationalStatusSchema,
   SourceCapabilityContractSchema,
 } from '../src/contracts/index.js';
+import { IdentitySnapshotSchema } from '../src/identity/index.js';
 
 const schemaDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
 
@@ -33,6 +34,7 @@ export function renderPublicSchemas(): Map<string, string> {
     ['capture-attempt.schema.json', render(CaptureAttemptSchema)],
     ['operational-status.schema.json', render(OperationalStatusSchema)],
     ['source-capabilities.schema.json', render(SourceCapabilityContractSchema)],
+    ['identity.schema.json', render(IdentitySnapshotSchema)],
   ]);
 }
 

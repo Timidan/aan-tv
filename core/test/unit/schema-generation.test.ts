@@ -11,6 +11,7 @@ describe('JSON Schema generation', () => {
       'capture-attempt.schema.json',
       'operational-status.schema.json',
       'source-capabilities.schema.json',
+      'identity.schema.json',
     ]);
     expect(first).toEqual(second);
     expect(first.get('operational-status.schema.json')).toContain('"additionalProperties": false');
