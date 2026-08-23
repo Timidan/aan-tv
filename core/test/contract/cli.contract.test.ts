@@ -34,4 +34,39 @@ describe('AAN-TV backend CLI', () => {
     expect(stdout).toEqual(['@aan-tv/core 0.1.0']);
     expect(stderr).toEqual([]);
   });
+
+  test('source probe emits one machine-readable report', async () => {
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+
+    const exitCode = await runCli({
+      args: ['source', 'probe'],
+      stdout: (line) => stdout.push(line),
+      stderr: (line) => stderr.push(line),
+    }, {
+      sourceProbe: async () => ({ source_health: 'healthy', activity_state: 'quiet' }),
+    });
+
+    expect(exitCode).toBe(0);
+    expect(JSON.parse(stdout.join('\n'))).toEqual({
+      source_health: 'healthy',
+      activity_state: 'quiet',
+    });
+    expect(stderr).toEqual([]);
+  });
+
+  test('accepts pnpm argument separator before a command', async () => {
+    const stdout: string[] = [];
+
+    const exitCode = await runCli({
+      args: ['--', 'source', 'probe'],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, {
+      sourceProbe: async () => ({ source_health: 'healthy' }),
+    });
+
+    expect(exitCode).toBe(0);
+    expect(JSON.parse(stdout.join('\n'))).toEqual({ source_health: 'healthy' });
+  });
 });
