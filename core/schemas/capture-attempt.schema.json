@@ -1,0 +1,100 @@
+{
+  "$id": "https://aan.tv/schemas/capture-attempt.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "attempt_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "capability_contract_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "completed_at": {
+      "anyOf": [
+        {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "disposition": {
+      "anyOf": [
+        {
+          "const": "running",
+          "type": "string"
+        },
+        {
+          "const": "captured",
+          "type": "string"
+        },
+        {
+          "const": "withheld",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "type": "string"
+        }
+      ]
+    },
+    "evidence_cutoff_block": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "raw_root": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "reason_codes": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "number"
+    },
+    "source_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "started_at": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{3})?Z$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "attempt_id",
+    "source_id",
+    "started_at",
+    "completed_at",
+    "disposition",
+    "evidence_cutoff_block",
+    "capability_contract_sha256",
+    "raw_root",
+    "reason_codes"
+  ],
+  "type": "object"
+}

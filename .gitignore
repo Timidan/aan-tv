@@ -6,3 +6,13 @@ dist/
 .env
 .env.*
 !.env.example
+var/
+coverage/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+*.key
+*.pem
