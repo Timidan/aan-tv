@@ -1,17 +1,11 @@
 import { Type, type Static } from '@sinclair/typebox';
 
+import { AvailabilityReasonCodeSchema } from '../evidence/reason-codes.js';
+import type { AvailabilityReasonCode } from '../evidence/reason-codes.js';
+
 const ActorIdSchema = Type.String({ pattern: '^0x[a-f0-9]{64}$' });
 const Sha256Schema = Type.String({ pattern: '^[a-f0-9]{64}$' });
 const NullableStringSchema = Type.Union([Type.String(), Type.Null()]);
-
-export const AvailabilityReasonCodeSchema = Type.Union([
-  Type.Literal('source_not_exposed'),
-  Type.Literal('source_not_populated'),
-  Type.Literal('idl_unverified'),
-  Type.Literal('not_applicable'),
-  Type.Literal('ambiguous'),
-  Type.Literal('adapter_error'),
-]);
 
 export const UnknownReasonSchema = Type.Object({
   reason_code: AvailabilityReasonCodeSchema,
@@ -215,7 +209,8 @@ export interface IdentityIndex {
   ): DeclaredOwnerComparison;
 }
 
-export type AvailabilityReasonCode = Static<typeof AvailabilityReasonCodeSchema>;
+export { AvailabilityReasonCodeSchema };
+export type { AvailabilityReasonCode };
 export type UnknownReason = Static<typeof UnknownReasonSchema>;
 export type RawRecordRef = Static<typeof RawRecordRefSchema>;
 export type ProjectionRecordRef = Static<typeof ProjectionRecordRefSchema>;

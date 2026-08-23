@@ -44,3 +44,11 @@ export {
   migrateCaptureDatabase,
   type CaptureDatabaseReport,
 } from './store.js';
+export {
+  evidenceDatabaseReport,
+  migrateEvidenceDatabase,
+  openEvidenceReader,
+  openEvidenceWriter,
+  type EvidenceDatabaseReport,
+  type EvidenceWriterMode,
+} from '../evidence/database.js';

@@ -979,7 +979,10 @@ export async function openAcceptedCapture(
   if (!/^[a-zA-Z0-9_.-]+$/.test(input.attempt_id)) {
     throw new Error('Attempt ID contains unsafe characters');
   }
-  const store = await CaptureStore.open(input.database_path, { mode: 'existing' });
+  const store = await CaptureStore.open(input.database_path, {
+    mode: 'existing',
+    access: 'reader',
+  });
   try {
     store.integrityCheck();
     const stored = store.findByAttemptId(input.attempt_id);

@@ -8,6 +8,12 @@ import {
   SourceCapabilityContractSchema,
 } from '../src/contracts/index.js';
 import { IdentitySnapshotSchema } from '../src/identity/index.js';
+import { NormalizationArtifactSchema } from '../src/evidence/normalize.js';
+import {
+  ContextClusterSchema,
+  TraceArtifactSchema,
+  TraceSchema,
+} from '../src/traces/index.js';
 
 const schemaDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
 
@@ -18,7 +24,7 @@ function sortJson(value: unknown): unknown {
   if (value !== null && typeof value === 'object') {
     return Object.fromEntries(
       Object.entries(value)
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
         .map(([key, entry]) => [key, sortJson(entry)]),
     );
   }
@@ -35,6 +41,10 @@ export function renderPublicSchemas(): Map<string, string> {
     ['operational-status.schema.json', render(OperationalStatusSchema)],
     ['source-capabilities.schema.json', render(SourceCapabilityContractSchema)],
     ['identity.schema.json', render(IdentitySnapshotSchema)],
+    ['observation.schema.json', render(NormalizationArtifactSchema)],
+    ['trace.schema.json', render(TraceSchema)],
+    ['trace-artifact.schema.json', render(TraceArtifactSchema)],
+    ['context-cluster.schema.json', render(ContextClusterSchema)],
   ]);
 }
 

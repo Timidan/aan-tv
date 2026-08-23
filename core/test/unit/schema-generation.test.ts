@@ -12,6 +12,10 @@ describe('JSON Schema generation', () => {
       'operational-status.schema.json',
       'source-capabilities.schema.json',
       'identity.schema.json',
+      'observation.schema.json',
+      'trace.schema.json',
+      'trace-artifact.schema.json',
+      'context-cluster.schema.json',
     ]);
     expect(first).toEqual(second);
     expect(first.get('operational-status.schema.json')).toContain('"additionalProperties": false');

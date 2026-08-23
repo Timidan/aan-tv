@@ -10,6 +10,7 @@ import {
   CaptureRejectedError,
   SourceTransportError,
   captureEvidence,
+  openAcceptedCapture,
   recoverCaptures,
   replayEvidence,
   verifyRawCapture,
@@ -77,6 +78,7 @@ describe('evidence capture', () => {
 
     const database = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
+      expect(database.pragma('user_version', { simple: true })).toBe(2);
       expect(database.pragma('journal_mode', { simple: true })).toBe('wal');
       expect(database.prepare(
         'select disposition from source_attempts where attempt_id = ?',
@@ -452,6 +454,7 @@ describe('evidence capture', () => {
 
     const before = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
+      expect(before.pragma('user_version', { simple: true })).toBe(2);
       expect(before.prepare(
         'select disposition from source_attempts where attempt_id = ?',
       ).get('attempt_interrupted')).toEqual({ disposition: 'running' });
@@ -461,6 +464,17 @@ describe('evidence capture', () => {
 
     const recovery = await recoverCaptures({ state_root: stateRoot });
     expect(recovery.recovered_attempt_ids).toEqual(['attempt_interrupted']);
+    const after = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
+    try {
+      expect(after.pragma('user_version', { simple: true })).toBe(2);
+      expect(after.prepare('select version, name from schema_migrations order by version').all())
+        .toEqual([
+          { version: 1, name: 'capture-foundation' },
+          { version: 2, name: 'normalized-traces' },
+        ]);
+    } finally {
+      after.close();
+    }
     const duplicate = await captureEvidence({
       adapter: { request: async () => { throw new Error('must remain offline'); } },
       config: fixtureSourceConfig,
@@ -507,7 +521,7 @@ describe('evidence capture', () => {
     temporaryRoots.push(stateRoot);
 
     await expect(recoverCaptures({ state_root: stateRoot })).rejects.toThrow(
-      'Capture database does not exist',
+      'Evidence database does not exist',
     );
     await expect(readFile(join(stateRoot, 'aan-tv.sqlite'))).rejects.toMatchObject({
       code: 'ENOENT',
@@ -843,6 +857,58 @@ describe('evidence capture', () => {
       attempt_id: () => 'not_used',
       now: () => new Date('2026-08-23T18:05:15.000Z'),
     })).rejects.toThrow('checksum inventory hash mismatch');
+  });
+
+  test('opens an accepted version-one capture without migrating its database', async () => {
+    const stateRoot = await mkdtemp(join(tmpdir(), 'aan-capture-v1-reader-'));
+    temporaryRoots.push(stateRoot);
+    const result = await captureEvidence({
+      adapter: new SyntheticVaraAdapter(),
+      config: fixtureSourceConfig,
+      state_root: stateRoot,
+      idempotency_key: 'fixture-v1-reader-window',
+      attempt_id: () => 'attempt_v1_reader',
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    });
+    const databasePath = join(stateRoot, 'aan-tv.sqlite');
+    const downgrade = new Database(databasePath);
+    try {
+      downgrade.transaction(() => {
+        downgrade.exec([
+          'drop table context_clusters;',
+          'drop table trace_edges;',
+          'drop table trace_nodes;',
+          'drop table traces;',
+          'drop table trace_runs;',
+          'drop table normalized_observations;',
+        ].join(' '));
+        downgrade.prepare('delete from schema_migrations where version = 2').run();
+        downgrade.pragma('user_version = 1');
+      })();
+    } finally {
+      downgrade.close();
+    }
+
+    await expect(openAcceptedCapture({
+      database_path: databasePath,
+      attempt_id: result.attempt.attempt_id,
+    })).resolves.toMatchObject({
+      attempt: { attempt_id: 'attempt_v1_reader', disposition: 'captured' },
+      inventory_sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
+
+    const unchanged = new Database(databasePath, { readonly: true });
+    try {
+      expect(unchanged.pragma('user_version', { simple: true })).toBe(1);
+      expect(unchanged.prepare('select version, name from schema_migrations').all()).toEqual([
+        { version: 1, name: 'capture-foundation' },
+      ]);
+      expect(unchanged.prepare(
+        "select name from sqlite_master where type = 'table' and name = 'trace_runs'",
+      ).get()).toBeUndefined();
+    } finally {
+      unchanged.close();
+    }
   });
 
   test('rejects a self-consistent replay manifest that escapes the response directory', async () => {

@@ -1,0 +1,1055 @@
+{
+  "$id": "https://aan.tv/schemas/context-cluster.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "context_method": {
+      "additionalProperties": false,
+      "properties": {
+        "cap_split_policy": {
+          "const": "start_new_cluster",
+          "type": "string"
+        },
+        "consecutive_scope": {
+          "const": "global_within_window",
+          "type": "string"
+        },
+        "cross_window_join": {
+          "const": false,
+          "type": "boolean"
+        },
+        "max_adjacent_gap_ms": {
+          "const": 300000,
+          "type": "number"
+        },
+        "max_cluster_span_ms": {
+          "const": 900000,
+          "type": "number"
+        },
+        "max_observations": {
+          "const": 50,
+          "type": "number"
+        },
+        "method_version": {
+          "const": "context-v1",
+          "type": "string"
+        },
+        "ordering_rule": {
+          "const": "timestamp_ms_then_observation_id",
+          "type": "string"
+        },
+        "rule_id": {
+          "const": "shared-registered-program-time-v1",
+          "type": "string"
+        },
+        "shared_identity_requirement": {
+          "const": "captured_registry_application",
+          "type": "string"
+        },
+        "singleton_policy": {
+          "const": "observed_trace",
+          "type": "string"
+        },
+        "threshold_comparison": {
+          "const": "inclusive",
+          "type": "string"
+        },
+        "wallet_only_join": {
+          "const": false,
+          "type": "boolean"
+        },
+        "window_partition": {
+          "const": "current_previous_separate",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method_version",
+        "rule_id",
+        "max_adjacent_gap_ms",
+        "max_cluster_span_ms",
+        "max_observations",
+        "ordering_rule",
+        "threshold_comparison",
+        "window_partition",
+        "consecutive_scope",
+        "singleton_policy",
+        "cap_split_policy",
+        "shared_identity_requirement",
+        "wallet_only_join",
+        "cross_window_join"
+      ],
+      "type": "object"
+    },
+    "edges": {
+      "items": {
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "basis": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "capability_key": {
+                        "const": "interaction.queued_edge",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "source_row_field",
+                        "type": "string"
+                      },
+                      "source_event_semantics": {
+                        "const": "queued_message_projection",
+                        "type": "string"
+                      },
+                      "source_field": {
+                        "const": "caller",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "source_field",
+                      "source_event_semantics",
+                      "capability_key"
+                    ],
+                    "type": "object"
+                  },
+                  "edge_class": {
+                    "const": "observed",
+                    "type": "string"
+                  },
+                  "edge_id": {
+                    "pattern": "^edge_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "evidence_refs": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "raw_interaction_record",
+                          "type": "string"
+                        },
+                        "record": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "attempt_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "json_pointer": {
+                              "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "anyOf": [
+                                {
+                                  "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "last-observed",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "response_body_sha256": {
+                              "pattern": "^[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attempt_id",
+                            "request_id",
+                            "response_body_sha256",
+                            "json_pointer"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "record"
+                      ],
+                      "type": "object"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "from_node_id": {
+                    "pattern": "^actor_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "observation_id": {
+                    "pattern": "^obs_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "relationship": {
+                    "const": "projected_source",
+                    "type": "string"
+                  },
+                  "to_node_id": {
+                    "pattern": "^message_[a-f0-9]{64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "edge_id",
+                  "edge_class",
+                  "relationship",
+                  "from_node_id",
+                  "to_node_id",
+                  "observation_id",
+                  "basis",
+                  "evidence_refs"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "basis": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "capability_key": {
+                        "const": "interaction.queued_edge",
+                        "type": "string"
+                      },
+                      "kind": {
+                        "const": "source_row_field",
+                        "type": "string"
+                      },
+                      "source_event_semantics": {
+                        "const": "queued_message_projection",
+                        "type": "string"
+                      },
+                      "source_field": {
+                        "const": "callee",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "source_field",
+                      "source_event_semantics",
+                      "capability_key"
+                    ],
+                    "type": "object"
+                  },
+                  "edge_class": {
+                    "const": "observed",
+                    "type": "string"
+                  },
+                  "edge_id": {
+                    "pattern": "^edge_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "evidence_refs": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "raw_interaction_record",
+                          "type": "string"
+                        },
+                        "record": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "attempt_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "json_pointer": {
+                              "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "anyOf": [
+                                {
+                                  "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "last-observed",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "response_body_sha256": {
+                              "pattern": "^[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attempt_id",
+                            "request_id",
+                            "response_body_sha256",
+                            "json_pointer"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "record"
+                      ],
+                      "type": "object"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "from_node_id": {
+                    "pattern": "^message_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "observation_id": {
+                    "pattern": "^obs_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "relationship": {
+                    "const": "projected_target",
+                    "type": "string"
+                  },
+                  "to_node_id": {
+                    "pattern": "^actor_[a-f0-9]{64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "edge_id",
+                  "edge_class",
+                  "relationship",
+                  "from_node_id",
+                  "to_node_id",
+                  "observation_id",
+                  "basis",
+                  "evidence_refs"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "basis": {
+                "additionalProperties": false,
+                "properties": {
+                  "actual_adjacent_gap_ms": {
+                    "maximum": 300000,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "const": "method_rule",
+                    "type": "string"
+                  },
+                  "max_adjacent_gap_ms": {
+                    "const": 300000,
+                    "type": "number"
+                  },
+                  "max_cluster_span_ms": {
+                    "const": 900000,
+                    "type": "number"
+                  },
+                  "ordering_rule": {
+                    "const": "timestamp_ms_then_observation_id",
+                    "type": "string"
+                  },
+                  "rule_id": {
+                    "const": "shared-registered-program-time-v1",
+                    "type": "string"
+                  },
+                  "shared_registered_program_ids": {
+                    "items": {
+                      "pattern": "^0x[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                  },
+                  "threshold_comparison": {
+                    "const": "inclusive",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "rule_id",
+                  "max_adjacent_gap_ms",
+                  "max_cluster_span_ms",
+                  "actual_adjacent_gap_ms",
+                  "shared_registered_program_ids",
+                  "ordering_rule",
+                  "threshold_comparison"
+                ],
+                "type": "object"
+              },
+              "edge_class": {
+                "const": "context",
+                "type": "string"
+              },
+              "edge_id": {
+                "pattern": "^edge_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "evidence_refs": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "raw_interaction_record",
+                          "type": "string"
+                        },
+                        "record": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "attempt_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "json_pointer": {
+                              "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "anyOf": [
+                                {
+                                  "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "last-observed",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "response_body_sha256": {
+                              "pattern": "^[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attempt_id",
+                            "request_id",
+                            "response_body_sha256",
+                            "json_pointer"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "record"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "registry_declaration",
+                          "type": "string"
+                        },
+                        "program_id": {
+                          "pattern": "^0x[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "record": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "attempt_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "json_pointer": {
+                              "pattern": "^/data/allApplications/nodes/[0-9]+$",
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "pattern": "^registry:[1-9][0-9]*$",
+                              "type": "string"
+                            },
+                            "response_body_sha256": {
+                              "pattern": "^[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attempt_id",
+                            "request_id",
+                            "response_body_sha256",
+                            "json_pointer"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "program_id",
+                        "record"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "context_rule",
+                          "type": "string"
+                        },
+                        "member_observation_ids": {
+                          "additionalItems": false,
+                          "items": [
+                            {
+                              "pattern": "^obs_[a-f0-9]{64}$",
+                              "type": "string"
+                            },
+                            {
+                              "pattern": "^obs_[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          ],
+                          "maxItems": 2,
+                          "minItems": 2,
+                          "type": "array"
+                        },
+                        "rule_id": {
+                          "const": "shared-registered-program-time-v1",
+                          "type": "string"
+                        },
+                        "shared_registered_program_ids": {
+                          "items": {
+                            "pattern": "^0x[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "rule_id",
+                        "member_observation_ids",
+                        "shared_registered_program_ids"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "minItems": 3,
+                "type": "array"
+              },
+              "from_node_id": {
+                "pattern": "^message_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "relationship": {
+                "const": "same_context_window",
+                "type": "string"
+              },
+              "to_node_id": {
+                "pattern": "^message_[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "edge_id",
+              "edge_class",
+              "relationship",
+              "from_node_id",
+              "to_node_id",
+              "basis",
+              "evidence_refs"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "minItems": 5,
+      "type": "array"
+    },
+    "kind": {
+      "const": "context_cluster",
+      "type": "string"
+    },
+    "nodes": {
+      "items": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "address": {
+                "pattern": "^0x[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "declared_label": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "basis": {
+                        "const": "captured_registry_declaration",
+                        "type": "string"
+                      },
+                      "value": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "basis"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "evidence_refs": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "raw_interaction_record",
+                          "type": "string"
+                        },
+                        "record": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "attempt_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "json_pointer": {
+                              "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "anyOf": [
+                                {
+                                  "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "last-observed",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "response_body_sha256": {
+                              "pattern": "^[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attempt_id",
+                            "request_id",
+                            "response_body_sha256",
+                            "json_pointer"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "record"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "registry_declaration",
+                          "type": "string"
+                        },
+                        "program_id": {
+                          "pattern": "^0x[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "record": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "attempt_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "json_pointer": {
+                              "pattern": "^/data/allApplications/nodes/[0-9]+$",
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "pattern": "^registry:[1-9][0-9]*$",
+                              "type": "string"
+                            },
+                            "response_body_sha256": {
+                              "pattern": "^[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attempt_id",
+                            "request_id",
+                            "response_body_sha256",
+                            "json_pointer"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "program_id",
+                        "record"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "context_rule",
+                          "type": "string"
+                        },
+                        "member_observation_ids": {
+                          "additionalItems": false,
+                          "items": [
+                            {
+                              "pattern": "^obs_[a-f0-9]{64}$",
+                              "type": "string"
+                            },
+                            {
+                              "pattern": "^obs_[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          ],
+                          "maxItems": 2,
+                          "minItems": 2,
+                          "type": "array"
+                        },
+                        "rule_id": {
+                          "const": "shared-registered-program-time-v1",
+                          "type": "string"
+                        },
+                        "shared_registered_program_ids": {
+                          "items": {
+                            "pattern": "^0x[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "rule_id",
+                        "member_observation_ids",
+                        "shared_registered_program_ids"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "identity_state": {
+                "anyOf": [
+                  {
+                    "const": "registry_application",
+                    "type": "string"
+                  },
+                  {
+                    "const": "canonical_network_program",
+                    "type": "string"
+                  },
+                  {
+                    "const": "unknown",
+                    "type": "string"
+                  }
+                ]
+              },
+              "node_id": {
+                "pattern": "^actor_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "node_kind": {
+                "const": "actor",
+                "type": "string"
+              }
+            },
+            "required": [
+              "node_id",
+              "node_kind",
+              "address",
+              "identity_state",
+              "declared_label",
+              "evidence_refs"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "evidence_refs": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "raw_interaction_record",
+                          "type": "string"
+                        },
+                        "record": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "attempt_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "json_pointer": {
+                              "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "anyOf": [
+                                {
+                                  "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "last-observed",
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "response_body_sha256": {
+                              "pattern": "^[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attempt_id",
+                            "request_id",
+                            "response_body_sha256",
+                            "json_pointer"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "record"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "registry_declaration",
+                          "type": "string"
+                        },
+                        "program_id": {
+                          "pattern": "^0x[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "record": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "attempt_id": {
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "json_pointer": {
+                              "pattern": "^/data/allApplications/nodes/[0-9]+$",
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "pattern": "^registry:[1-9][0-9]*$",
+                              "type": "string"
+                            },
+                            "response_body_sha256": {
+                              "pattern": "^[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "attempt_id",
+                            "request_id",
+                            "response_body_sha256",
+                            "json_pointer"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "program_id",
+                        "record"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "const": "context_rule",
+                          "type": "string"
+                        },
+                        "member_observation_ids": {
+                          "additionalItems": false,
+                          "items": [
+                            {
+                              "pattern": "^obs_[a-f0-9]{64}$",
+                              "type": "string"
+                            },
+                            {
+                              "pattern": "^obs_[a-f0-9]{64}$",
+                              "type": "string"
+                            }
+                          ],
+                          "maxItems": 2,
+                          "minItems": 2,
+                          "type": "array"
+                        },
+                        "rule_id": {
+                          "const": "shared-registered-program-time-v1",
+                          "type": "string"
+                        },
+                        "shared_registered_program_ids": {
+                          "items": {
+                            "pattern": "^0x[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "rule_id",
+                        "member_observation_ids",
+                        "shared_registered_program_ids"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "node_id": {
+                "pattern": "^message_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "node_kind": {
+                "const": "message_observation",
+                "type": "string"
+              },
+              "observation_fact_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "observation_id": {
+                "pattern": "^obs_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "window_kind": {
+                "anyOf": [
+                  {
+                    "const": "current",
+                    "type": "string"
+                  },
+                  {
+                    "const": "previous",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "node_id",
+              "node_kind",
+              "observation_id",
+              "observation_fact_sha256",
+              "window_kind",
+              "evidence_refs"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "minItems": 2,
+      "type": "array"
+    },
+    "observation_count": {
+      "minimum": 1,
+      "type": "integer"
+    },
+    "observation_ids": {
+      "items": {
+        "pattern": "^obs_[a-f0-9]{64}$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "number"
+    },
+    "trace_id": {
+      "pattern": "^cluster_[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "trace_method_version": {
+      "const": "trace-v1",
+      "type": "string"
+    },
+    "trace_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "window_kind": {
+      "anyOf": [
+        {
+          "const": "current",
+          "type": "string"
+        },
+        {
+          "const": "previous",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "trace_method_version",
+    "trace_sha256",
+    "window_kind",
+    "observation_count",
+    "observation_ids",
+    "nodes",
+    "trace_id",
+    "kind",
+    "edges",
+    "context_method"
+  ],
+  "type": "object"
+}

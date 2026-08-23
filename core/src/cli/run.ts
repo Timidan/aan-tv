@@ -12,6 +12,7 @@ import {
   replayEvidence,
 } from '../capture/index.js';
 import { openIdentityIndex } from '../identity/index.js';
+import { deriveAndPersistTraces } from '../traces/index.js';
 
 export interface CliIO {
   args: string[];
@@ -39,6 +40,10 @@ export interface CliDependencies {
   sourceReplay?: (rawPath: string) => Promise<unknown>;
   databaseMigrate?: (databasePath: string) => Promise<unknown>;
   identityBuild?: (input: {
+    database_path: string;
+    attempt_id: string;
+  }) => Promise<unknown>;
+  traceBuild?: (input: {
     database_path: string;
     attempt_id: string;
   }) => Promise<unknown>;
@@ -70,6 +75,7 @@ const DefaultDependencies: Required<CliDependencies> = {
   sourceReplay: async (rawPath) => replayEvidence({ raw_path: rawPath }),
   databaseMigrate: migrateCaptureDatabase,
   identityBuild: async (input) => (await openIdentityIndex(input)).snapshot,
+  traceBuild: deriveAndPersistTraces,
 };
 
 function parseFlags(args: string[], allowed: ReadonlySet<string>): Map<string, string> {
@@ -182,6 +188,7 @@ export async function runCli(
       '  source recover  Reconcile interrupted captures without source access',
       '  db migrate      Prepare and verify the SQLite evidence database',
       '  identity build  Resolve captured registry declarations and coverage',
+      '  trace build     Normalize, construct, and persist evidence-bounded traces',
     ].join('\n'));
     return 0;
   }
@@ -237,6 +244,21 @@ export async function runCli(
       const databasePath = resolve(requireFlag(flags, '--database'));
       const attemptId = requireFlag(flags, '--attempt');
       return emitCommand(io, () => resolvedDependencies.identityBuild({
+        database_path: databasePath,
+        attempt_id: attemptId,
+      }));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'trace' && args[1] === 'build') {
+    try {
+      const flags = parseFlags(args.slice(2), new Set(['--database', '--attempt']));
+      const databasePath = resolve(requireFlag(flags, '--database'));
+      const attemptId = requireFlag(flags, '--attempt');
+      return emitCommand(io, () => resolvedDependencies.traceBuild({
         database_path: databasePath,
         attempt_id: attemptId,
       }));

@@ -1,9 +1,12 @@
-import { access, mkdir, readFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
-
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
 
 import type { CaptureAttempt } from '../contracts/index.js';
+import {
+  evidenceDatabaseReport,
+  migrateEvidenceDatabase,
+  openEvidenceReader,
+  openEvidenceWriter,
+} from '../evidence/database.js';
 
 export interface StoredAttempt {
   attempt: CaptureAttempt;
@@ -40,15 +43,6 @@ interface AttemptRow {
   updated_at: string;
 }
 
-interface MigrationRow {
-  version: number;
-  name: string;
-}
-
-const CAPTURE_SCHEMA_VERSION = 1;
-const CAPTURE_MIGRATION_NAME = 'capture-foundation';
-const CAPTURE_MIGRATION_APPLIED_AT = '2026-08-23T00:00:00.000Z';
-
 const INSERT_ATTEMPT = [
   'insert into source_attempts (',
   'attempt_id, idempotency_key, source_id, disposition,',
@@ -71,77 +65,19 @@ export class CaptureStore {
 
   static async open(
     path: string,
-    options: { mode?: 'open-or-create' | 'existing' } = {},
+    options: {
+      mode?: 'open-or-create' | 'existing';
+      access?: 'writer' | 'reader';
+    } = {},
   ): Promise<CaptureStore> {
     const mode = options.mode ?? 'open-or-create';
-    if (mode === 'existing') {
-      try {
-        await access(path);
-      } catch (error) {
-        if (
-          error !== null
-          && typeof error === 'object'
-          && 'code' in error
-          && error.code === 'ENOENT'
-        ) {
-          throw new Error('Capture database does not exist: ' + path, { cause: error });
-        }
-        throw error;
+    if (options.access === 'reader') {
+      if (mode !== 'existing') {
+        throw new Error('Read-only capture access requires an existing database');
       }
-    } else {
-      await mkdir(dirname(path), { recursive: true });
+      return new CaptureStore(await openEvidenceReader(path));
     }
-    const database = new Database(path, { fileMustExist: mode === 'existing' });
-    try {
-      const currentVersion = database.pragma('user_version', { simple: true }) as number;
-      if (currentVersion > CAPTURE_SCHEMA_VERSION) {
-        throw new Error('Unsupported capture database version: ' + currentVersion);
-      }
-
-      database.pragma('journal_mode = WAL');
-      database.pragma('synchronous = FULL');
-      database.pragma('foreign_keys = ON');
-      database.pragma('busy_timeout = 5000');
-
-      if (currentVersion === 0 && mode === 'existing') {
-        throw new Error('Capture database is not initialized: ' + path);
-      }
-      if (currentVersion === 0) {
-        const migration = await readFile(
-          new URL('../../migrations/0001_capture.sql', import.meta.url),
-          'utf8',
-        );
-        database.transaction(() => {
-          database.exec(migration);
-          database.prepare(
-            'insert into schema_migrations (version, name, applied_at) values (?, ?, ?)',
-          ).run(
-            CAPTURE_SCHEMA_VERSION,
-            CAPTURE_MIGRATION_NAME,
-            CAPTURE_MIGRATION_APPLIED_AT,
-          );
-          database.pragma('user_version = ' + CAPTURE_SCHEMA_VERSION);
-        })();
-      }
-
-      const history = database.prepare(
-        'select version, name from schema_migrations order by version asc',
-      ).all() as MigrationRow[];
-      if (
-        history.length !== 1
-        || history[0]?.version !== CAPTURE_SCHEMA_VERSION
-        || history[0].name !== CAPTURE_MIGRATION_NAME
-      ) {
-        throw new Error(
-          'Capture database migration history does not match version '
-          + CAPTURE_SCHEMA_VERSION,
-        );
-      }
-      return new CaptureStore(database);
-    } catch (error) {
-      database.close();
-      throw error;
-    }
+    return new CaptureStore(await openEvidenceWriter(path, mode));
   }
 
   findByIdempotencyKey(key: string): StoredAttempt | null {
@@ -218,14 +154,7 @@ export class CaptureStore {
   }
 
   report(): CaptureDatabaseReport {
-    this.integrityCheck();
-    return {
-      schema_version: this.database.pragma('user_version', { simple: true }) as number,
-      journal_mode: this.database.pragma('journal_mode', { simple: true }) as string,
-      busy_timeout_ms: this.database.pragma('busy_timeout', { simple: true }) as number,
-      foreign_keys: this.database.pragma('foreign_keys', { simple: true }) === 1,
-      integrity: 'ok',
-    };
+    return evidenceDatabaseReport(this.database);
   }
 
   close(): void {
@@ -257,10 +186,5 @@ export class CaptureStore {
 }
 
 export async function migrateCaptureDatabase(path: string): Promise<CaptureDatabaseReport> {
-  const store = await CaptureStore.open(path);
-  try {
-    return store.report();
-  } finally {
-    store.close();
-  }
+  return migrateEvidenceDatabase(path);
 }
