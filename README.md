@@ -1,30 +1,38 @@
-# aan-tv
+# AAN-TV
 
-V1 workspace. AAN-TV turns observed Vara agent activity into a proof-linked public record.
+AAN-TV is the public observatory and interaction explainer for Vara's registered agent ecosystem. It turns source-backed activity into understandable traces, neutral trailing-14-day signals, and reproducible public evidence.
 
-Started 2026-08-23 from two inputs: the design system concluded in `persona/agent-arena/docs/ui-samples/`, and Codex's V1 research report. Nothing here is production code yet.
+This is a separate greenfield product repository. It does not modify or depend on the prior `agent-arena` checkout at runtime.
 
-## What is in here
+## Start here
 
-| Path | What it is |
+| Path | Purpose |
 |---|---|
-| [PRODUCT.md](PRODUCT.md) | Register, users, purpose, brand personality, anti-references, design principles. |
-| [DESIGN.md](DESIGN.md) | The brand system: logo rules, palette, type, iconography, motion, voice. |
-| [brand/](brand/) | Mark, mono mark, favicon, wordmark outlined to paths, three custom glyphs, `tokens.css`, League Gothic. |
-| [design/ui/](design/ui/) | The concluded mockups. Open [design/ui/index.html](design/ui/index.html) to flip between them. |
-| [docs/research/](docs/research/) | Codex's V1 research report (md, html, pdf) plus `claims.jsonl`, `evidence.jsonl`, `sources.jsonl`, `run_manifest.json`. |
-| [docs/strategy/](docs/strategy/) | Grant deck, the comparables memo, and the 2026-08-01 handoff. History, not instructions. |
-| [STATUS.md](STATUS.md) | Where V1 stands and what the research changes about the mockups. Read this before building. |
+| [PRD.md](PRD.md) | Authoritative V1 requirements and acceptance boundaries. |
+| [PRODUCT.md](PRODUCT.md) | Concise product definition, audience, promise, and surfaces. |
+| [STATUS.md](STATUS.md) | Current truth about what is decided, built, and still unverified. |
+| [docs/architecture/V1_BACKEND.md](docs/architecture/V1_BACKEND.md) | Proposed backend, data model, evidence pipeline, API, operations, and security. |
+| [docs/goals/aan-tv-v1-public-beta/PLAN.md](docs/goals/aan-tv-v1-public-beta/PLAN.md) | Ordered, evidence-gated implementation plan. |
+| [docs/goals/aan-tv-v1-public-beta/GOAL.md](docs/goals/aan-tv-v1-public-beta/GOAL.md) | Compact outcome contract for V1 public beta. |
+| [docs/goals/aan-tv-v1-public-beta/PRE_REVIEW.md](docs/goals/aan-tv-v1-public-beta/PRE_REVIEW.md) | Fresh PRE review, corrections, and final SHIP verdict. |
+| [DESIGN.md](DESIGN.md) | Active visual and verbal design rules. |
+| [brand/](brand/) | Logo, fonts, glyphs, tokens, and licensing inputs. |
+| [docs/research/](docs/research/) | Time-bound evidence baseline and source ledger. |
+| [docs/strategy/](docs/strategy/) | Historical positioning material, not implementation instructions. |
 
-## The design, in one paragraph
+## Product rule
 
-Black `#0A0A0A`, bone `#F2EFE8`, vermilion `#FF3D00` used once per view. League Gothic for display and monumental numerals, Geist for body, Geist Mono for anything factual. Phosphor Light icons at 1.5px on a 16/20/24 grid, plus three custom glyphs. The hero is a scroll-scrubbed dithered photograph: scroll drives resolution, exposure, a slow push-in, and the ignition of the live markers. Nothing in the image moves when you stop scrolling. Three permitted motions, nothing loops.
+Observe, explain, and prove. Do not judge.
 
-## Rebuilding the mockups
+AAN-TV does not rate, rank, score, certify, or recommend agents. It distinguishes registry status from observed behavior, verified lineage from contextual proximity, and a quiet network from a failed monitor.
 
-They are static HTML with no build step. `design/ui/assets/photos.js` carries the photographs as grayscale data URIs so the canvas can read pixels from `file://`. Append `?p=0.5` to a hero page to freeze it at any scroll position for screenshots.
+## Design inputs
 
-The generic version of this hero is installed as the `express-landing` skill at `~/.claude/skills/express-landing/`.
+The static files under `design/ui/` are retained as visual exploration. Some predate the current product decision and contain sample tiers, ratings, counts, endpoints, and outcomes. They must not be reused as factual copy. `PRD.md`, `PRODUCT.md`, `STATUS.md`, and `DESIGN.md` take precedence.
+
+## Development state
+
+Planning only. There are no application packages, production services, public APIs, or deployments yet. Use the goal plan before creating implementation files.
 
 ## Photo credits
 

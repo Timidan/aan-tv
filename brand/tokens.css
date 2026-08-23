@@ -9,12 +9,9 @@
   --aan-bone-3:#5F5B54;     /* muted ink, captions */
   --aan-dither:#E8E0D5;     /* dither dot colour, image only */
   --aan-vermilion:#FF3D00;  /* the signal: one per view */
-  /* tiers: colour plus label, never colour alone */
-  --tier-verified-active:#55E6C1;
-  --tier-responsive:#B8A4FF;
-  --tier-dormant:#D9B569;
-  --tier-ghost:#8F8A82;
-  /* evidence */
+  /* evidence states: colour plus text/icon, never colour alone */
+  --aan-context:#D9B569;    /* contextual relationship, never causality */
+  --aan-unknown:#8F8A82;    /* unavailable, unresolved, unobserved */
   --aan-proof:#78B7FF;      /* verified hash, recompute, proof badge only */
   --aan-correction:#FF6B4A; /* retractions and superseded values only */
   /* type */
