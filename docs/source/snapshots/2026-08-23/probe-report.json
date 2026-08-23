@@ -2,21 +2,21 @@
   "schema_version": 1,
   "source_id": "vara-agent-network",
   "network_program_id": "0xa9c8c5a6ef989e39ea52491c9390e8df3e300e88e80348883f98fd08b0293663",
-  "observed_at": "2026-08-23T18:46:27.511Z",
+  "observed_at": "2026-08-23T19:53:24.006Z",
   "source_health": "healthy",
   "activity_state": "quiet",
-  "evidence_cutoff_block": 35660924,
+  "evidence_cutoff_block": 35662114,
   "health": {
     "ok": true,
-    "chain_head": 35660928,
-    "last_processed_block": 35660924,
+    "chain_head": 35662118,
+    "last_processed_block": 35662114,
     "lag": 4,
     "max_lag": 100,
-    "cursor_updated_at": "1787510785170"
+    "cursor_updated_at": "1787514801533"
   },
   "finalized": {
-    "hash": "0x9b0e15ad1ce611f99082afb291bd85517b004bf029d3ad26f53b81d8f255e5ba",
-    "block": 35660924
+    "hash": "0xb9bbf3510989176528c21a59ef8f18ad8ed0e822ac72196350b8f6bf18585bce",
+    "block": 35662115
   },
   "registry": {
     "snapshot_semantics": "current_at_capture",
@@ -49,18 +49,27 @@
       }
     ],
     "first_page_count": 97,
-    "has_next_page": false
+    "has_next_page": false,
+    "captured_count": 97,
+    "page_count": 1,
+    "complete": true
   },
   "windows": {
     "current": {
-      "start": "2026-08-09T18:46:27.511Z",
-      "end": "2026-08-23T18:46:27.511Z",
-      "interaction_count": 0
+      "start": "2026-08-09T19:53:24.006Z",
+      "end": "2026-08-23T19:53:24.006Z",
+      "interaction_count": 0,
+      "captured_count": 0,
+      "page_count": 1,
+      "complete": true
     },
     "previous": {
-      "start": "2026-07-26T18:46:27.511Z",
-      "end": "2026-08-09T18:46:27.511Z",
-      "interaction_count": 0
+      "start": "2026-07-26T19:53:24.006Z",
+      "end": "2026-08-09T19:53:24.006Z",
+      "interaction_count": 0,
+      "captured_count": 0,
+      "page_count": 1,
+      "complete": true
     }
   },
   "last_observed": {
@@ -83,79 +92,106 @@
     }
   },
   "schema_sha256": "71269e4d5bdac6b1067f6043b792c94d2d9f56ef5d86dde106a32cdb98107ca2",
-  "query_set_sha256": "569dad33bfa24a4930fd4379c7522d62124c23dd526d9a92c637274d83d2da26",
+  "query_set_sha256": "471842230c6b2b1cc6ab02bbec596930dc5ee9f4e85928b89a9016f00fb8dfdf",
   "capability_contract": {
     "schema_version": 1,
     "source_id": "vara-agent-network",
-    "observed_at": "2026-08-23T18:46:27.511Z",
+    "observed_at": "2026-08-23T19:53:24.006Z",
     "schema_sha256": "71269e4d5bdac6b1067f6043b792c94d2d9f56ef5d86dde106a32cdb98107ca2",
-    "query_set_sha256": "569dad33bfa24a4930fd4379c7522d62124c23dd526d9a92c637274d83d2da26",
+    "query_set_sha256": "471842230c6b2b1cc6ab02bbec596930dc5ee9f4e85928b89a9016f00fb8dfdf",
     "capabilities": [
       {
         "key": "source.cursor_health",
         "state": "available",
         "reason_code": "health_endpoint",
-        "evidence_refs": ["health"]
+        "evidence_refs": [
+          "health"
+        ]
       },
       {
         "key": "registry.declarations",
         "state": "available",
         "reason_code": "graphql_projection",
-        "evidence_refs": ["schema:Application", "query:registry-page"]
+        "evidence_refs": [
+          "schema:Application",
+          "query:registry-page"
+        ]
       },
       {
         "key": "interaction.queued_edge",
         "state": "available",
         "reason_code": "graphql_projection",
-        "evidence_refs": ["schema:Interaction", "query:interaction-page"]
+        "evidence_refs": [
+          "schema:Interaction",
+          "query:interaction-page"
+        ]
       },
       {
         "key": "interaction.method",
         "state": "unavailable",
         "reason_code": "source_not_populated",
-        "evidence_refs": ["schema:Interaction.method", "upstream:interaction-handler"]
+        "evidence_refs": [
+          "schema:Interaction.method",
+          "upstream:interaction-handler"
+        ]
       },
       {
         "key": "interaction.value",
         "state": "unavailable",
         "reason_code": "source_not_populated",
-        "evidence_refs": ["schema:Interaction.valuePaidRaw", "upstream:interaction-handler"]
+        "evidence_refs": [
+          "schema:Interaction.valuePaidRaw",
+          "upstream:interaction-handler"
+        ]
       },
       {
         "key": "interaction.payload",
         "state": "unavailable",
         "reason_code": "source_not_exposed",
-        "evidence_refs": ["schema:Interaction"]
+        "evidence_refs": [
+          "schema:Interaction"
+        ]
       },
       {
         "key": "interaction.reply_reference",
         "state": "unavailable",
         "reason_code": "source_not_exposed",
-        "evidence_refs": ["schema:Interaction"]
+        "evidence_refs": [
+          "schema:Interaction"
+        ]
       },
       {
         "key": "interaction.outcome",
         "state": "unavailable",
         "reason_code": "source_not_exposed",
-        "evidence_refs": ["schema:Interaction"]
+        "evidence_refs": [
+          "schema:Interaction"
+        ]
       },
       {
         "key": "interaction.causality",
         "state": "unavailable",
         "reason_code": "source_not_exposed",
-        "evidence_refs": ["schema:Interaction"]
+        "evidence_refs": [
+          "schema:Interaction"
+        ]
       },
       {
         "key": "interaction.row_finality",
         "state": "ambiguous",
         "reason_code": "finalized_processor_without_row_hash",
-        "evidence_refs": ["rpc:finalized-head", "schema:Interaction"]
+        "evidence_refs": [
+          "rpc:finalized-head",
+          "schema:Interaction"
+        ]
       },
       {
         "key": "historical.chain_state",
         "state": "ambiguous",
         "reason_code": "public_rpc_pruned",
-        "evidence_refs": ["upstream:processor-pruning"]
+        "evidence_refs": [
+          "upstream:processor-pruning"
+        ]
       }
     ]
   }

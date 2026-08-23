@@ -56,5 +56,13 @@ export function loadVaraSourceConfig(environment: Environment): VaraSourceConfig
       'AAN_SOURCE_MAX_RESPONSE_BYTES',
       environment.AAN_SOURCE_MAX_RESPONSE_BYTES ?? '5000000',
     ),
+    max_pages_per_connection: positiveInteger(
+      'AAN_SOURCE_MAX_PAGES',
+      environment.AAN_SOURCE_MAX_PAGES ?? '1000',
+    ),
+    max_cursor_age_ms: positiveInteger(
+      'AAN_SOURCE_MAX_CURSOR_AGE_MS',
+      environment.AAN_SOURCE_MAX_CURSOR_AGE_MS ?? '900000',
+    ),
   };
 }

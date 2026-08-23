@@ -35,13 +35,14 @@ export const RegistryPageQuery = [
 ].join('\n');
 
 export const InteractionPageQuery = [
-  'query InteractionPage($after: Cursor, $season: Int!, $start: BigInt!, $end: BigInt!) {',
+  'query InteractionPage($after: Cursor, $season: Int!, $start: BigInt!, $end: BigInt!, $cutoff: Int!) {',
   '  allInteractions(',
   '    first: 250',
   '    after: $after',
   '    filter: {',
-  '      seasonId: { equalTo: $season }',
-  '      substrateBlockTs: { greaterThanOrEqualTo: $start lessThan: $end }',
+      '      seasonId: { equalTo: $season }',
+      '      substrateBlockTs: { greaterThanOrEqualTo: $start lessThan: $end }',
+      '      substrateBlockNumber: { lessThanOrEqualTo: $cutoff }',
   '    }',
   '    orderBy: [SUBSTRATE_BLOCK_NUMBER_ASC, ID_ASC]',
   '  ) {',

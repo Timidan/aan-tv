@@ -15,6 +15,7 @@ describe('source query contract', () => {
   test('interaction window is half-open and query set hash is stable-width', () => {
     expect(InteractionPageQuery).toContain('greaterThanOrEqualTo: $start');
     expect(InteractionPageQuery).toContain('lessThan: $end');
+    expect(InteractionPageQuery).toContain('lessThanOrEqualTo: $cutoff');
     expect(querySetSha256()).toMatch(/^[a-f0-9]{64}$/);
   });
 });

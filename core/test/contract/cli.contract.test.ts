@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { runCli } from '../../src/cli/run.js';
+import { CaptureRejectedError } from '../../src/capture/index.js';
 
 describe('AAN-TV backend CLI', () => {
   test('help exposes the backend canary workflow without performing work', async () => {
@@ -17,6 +18,7 @@ describe('AAN-TV backend CLI', () => {
     expect(stdout.join('\n')).toContain('source probe');
     expect(stdout.join('\n')).toContain('source capture');
     expect(stdout.join('\n')).toContain('source replay');
+    expect(stdout.join('\n')).toContain('source recover');
     expect(stderr).toEqual([]);
   });
 
@@ -68,5 +70,155 @@ describe('AAN-TV backend CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(JSON.parse(stdout.join('\n'))).toEqual({ source_health: 'healthy' });
+  });
+
+  test('routes capture paths and idempotency through the production command contract', async () => {
+    const stdout: string[] = [];
+    const calls: unknown[] = [];
+    const exitCode = await runCli({
+      args: [
+        'source', 'capture',
+        '--database', '/srv/aan/state.db',
+        '--raw', '/srv/aan/raw',
+        '--idempotency-key', 'window-01',
+        '--attempt-id', 'attempt-01',
+      ],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, {
+      sourceProbe: async () => ({}),
+      sourceCapture: async (input) => {
+        calls.push(input);
+        return { disposition: 'captured' };
+      },
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calls).toEqual([{
+      state_root: '/srv/aan',
+      database_path: '/srv/aan/state.db',
+      raw_root: '/srv/aan/raw',
+      idempotency_key: 'window-01',
+      attempt_id: 'attempt-01',
+    }]);
+    expect(JSON.parse(stdout.join('\n'))).toEqual({ disposition: 'captured' });
+  });
+
+  test('routes frozen replay and database migration without source access', async () => {
+    const stdout: string[] = [];
+    const calls: string[] = [];
+    const dependencies = {
+      sourceProbe: async () => ({}),
+      sourceReplay: async (rawPath: string) => {
+        calls.push('replay:' + rawPath);
+        return { replay: 'exact' };
+      },
+      databaseMigrate: async (databasePath: string) => {
+        calls.push('migrate:' + databasePath);
+        return { schema_version: 1 };
+      },
+    };
+
+    expect(await runCli({
+      args: ['source', 'replay', '--raw', '/srv/aan/raw/attempt-01'],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, dependencies)).toBe(0);
+    expect(await runCli({
+      args: ['db', 'migrate', '--database', '/srv/aan/state.db'],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, dependencies)).toBe(0);
+    expect(calls).toEqual([
+      'replay:/srv/aan/raw/attempt-01',
+      'migrate:/srv/aan/state.db',
+    ]);
+  });
+
+  test('routes recovery to the explicitly selected existing database', async () => {
+    const stdout: string[] = [];
+    const calls: unknown[] = [];
+
+    const exitCode = await runCli({
+      args: [
+        'source', 'recover',
+        '--state-root', '/srv/aan',
+        '--database', '/srv/aan/custom.db',
+      ],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, {
+      sourceRecover: async (input) => {
+        calls.push(input);
+        return { recovered_attempt_ids: ['attempt-01'] };
+      },
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calls).toEqual([{
+      state_root: '/srv/aan',
+      database_path: '/srv/aan/custom.db',
+    }]);
+    expect(JSON.parse(stdout.join('\n'))).toEqual({
+      recovered_attempt_ids: ['attempt-01'],
+    });
+  });
+
+  test('does not treat a flag value that resembles help as global help', async () => {
+    const stderr: string[] = [];
+    const exitCode = await runCli({
+      args: ['source', 'capture', '--attempt-id', '--help'],
+      stdout: () => undefined,
+      stderr: (line) => stderr.push(line),
+    });
+
+    expect(exitCode).toBe(2);
+    expect(stderr).toEqual(['Missing value for --attempt-id']);
+  });
+
+  test('uses a distinct exit code for an expected withheld capture', async () => {
+    const stderr: string[] = [];
+    const rejected = {
+      reused: false,
+      attempt: {
+        schema_version: 1 as const,
+        attempt_id: 'attempt-withheld',
+        source_id: 'vara-agent-network',
+        started_at: '2026-08-23T18:05:14.000Z',
+        completed_at: '2026-08-23T18:05:15.000Z',
+        disposition: 'withheld' as const,
+        evidence_cutoff_block: null,
+        capability_contract_sha256: null,
+        raw_root: '/srv/aan/raw/attempt-withheld',
+        reason_codes: ['schema_incompatible'],
+      },
+      report: null,
+      health_after: null,
+      status: {
+        schema_version: 1 as const,
+        observed_at: '2026-08-23T18:05:15.000Z',
+        attempt_id: 'attempt-withheld',
+        state: 'degraded' as const,
+        reason_codes: ['schema_incompatible'],
+        indexer_head: null,
+        finalized_head: null,
+        current_publication_id: null,
+        publication_evidence_cutoff_block: null,
+      },
+      raw_path: '/srv/aan/raw/attempt-withheld',
+    };
+
+    const exitCode = await runCli({
+      args: ['source', 'capture', '--state-root', '/srv/aan'],
+      stdout: () => undefined,
+      stderr: (line) => stderr.push(line),
+    }, {
+      sourceCapture: async () => { throw new CaptureRejectedError(rejected); },
+    });
+
+    expect(exitCode).toBe(3);
+    expect(JSON.parse(stderr.join('\n'))).toMatchObject({
+      attempt: { disposition: 'withheld' },
+    });
   });
 });

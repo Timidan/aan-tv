@@ -35,17 +35,22 @@ class FixtureAdapter implements SourceAdapter {
   }
 }
 
-function schemaField(name: string, wrapper: 'SCALAR' | 'NON_NULL', includeType = true): unknown {
+function schemaField(
+  name: string,
+  scalar: string,
+  nonNull: boolean,
+  includeType = true,
+): unknown {
   if (!includeType) return { name };
   return {
     name,
-    type: wrapper === 'NON_NULL'
+    type: nonNull
       ? {
           kind: 'NON_NULL',
           name: null,
-          ofType: { kind: 'SCALAR', name: 'String', ofType: null },
+          ofType: { kind: 'SCALAR', name: scalar, ofType: null },
         }
-      : { kind: 'SCALAR', name: 'String', ofType: null },
+      : { kind: 'SCALAR', name: scalar, ofType: null },
   };
 }
 
@@ -71,22 +76,26 @@ function fixtureResponses(
     ['schema', jsonResponse('schema', {
       data: {
         application: {
-          fields: ['id', 'handle', 'status']
-            .map((name) => schemaField(name, wrapper, includeTypes)),
+          fields: [
+            schemaField('id', 'String', true, includeTypes),
+            schemaField('handle', 'String', true, includeTypes),
+            schemaField('status', 'String', true, includeTypes),
+            schemaField('additiveField', 'String', wrapper === 'NON_NULL', includeTypes),
+          ],
         },
         interaction: { fields: [
-          'id',
-          'caller',
-          'callee',
-          'method',
-          'valuePaidRaw',
-          'substrateBlockNumber',
-          'substrateBlockTs',
-        ].map((name) => schemaField(name, wrapper, includeTypes)) },
+          schemaField('id', 'String', true, includeTypes),
+          schemaField('caller', 'String', true, includeTypes),
+          schemaField('callee', 'String', true, includeTypes),
+          schemaField('method', 'String', false, includeTypes),
+          schemaField('valuePaidRaw', 'String', false, includeTypes),
+          schemaField('substrateBlockNumber', 'Int', true, includeTypes),
+          schemaField('substrateBlockTs', 'BigInt', true, includeTypes),
+        ] },
         pageInfo: { fields: [
-          'hasNextPage',
-          'endCursor',
-        ].map((name) => schemaField(name, wrapper, includeTypes)) },
+          schemaField('hasNextPage', 'Boolean', true, includeTypes),
+          schemaField('endCursor', 'Cursor', false, includeTypes),
+        ] },
       },
     })],
     ['registry:1', jsonResponse('registry:1', {
@@ -181,7 +190,7 @@ describe('Vara source probe', () => {
     expect(report.network_program_id).toBe('0x' + 'a'.repeat(64));
     expect(report.activity_state).toBe('quiet');
     expect(report.evidence_cutoff_block).toBe(100);
-    expect(report.windows.current).toEqual({
+    expect(report.windows.current).toMatchObject({
       start: '2026-08-09T18:05:14.000Z',
       end: '2026-08-23T18:05:14.000Z',
       interaction_count: 0,
@@ -204,12 +213,18 @@ describe('Vara source probe', () => {
       'health',
       'schema',
       'registry:1',
-      'interactions:current:1',
-      'interactions:previous:1',
       'last-observed',
       'rpc:finalized-head',
       'rpc:finalized-header',
+      'interactions:current:1',
+      'interactions:previous:1',
     ]);
+    const currentRequest = adapter.calls.find(
+      (call) => call.request_id === 'interactions:current:1',
+    );
+    expect(JSON.parse(currentRequest?.body ?? '{}')).toMatchObject({
+      variables: { cutoff: 100 },
+    });
   });
 
   test('rejects an introspection response that omits field type wrappers', async () => {
@@ -252,5 +267,201 @@ describe('Vara source probe', () => {
     });
 
     expect(nonNull.schema_sha256).not.toBe(scalar.schema_sha256);
+  });
+
+  test('rejects an incompatible required field wrapper', async () => {
+    const responses = fixtureResponses();
+    const schema = JSON.parse(new TextDecoder().decode(responses.get('schema')!.body)) as {
+      data: { application: { fields: Array<{ name: string; type: unknown }> } };
+    };
+    const id = schema.data.application.fields.find((field) => field.name === 'id');
+    if (!id) throw new Error('fixture application ID field missing');
+    id.type = { kind: 'SCALAR', name: 'String', ofType: null };
+    responses.set('schema', jsonResponse('schema', schema));
+
+    await expect(probeVaraSource({
+      adapter: new FixtureAdapter(responses),
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: '0x' + 'a'.repeat(64),
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+      },
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    })).rejects.toThrow('Incompatible application.id type');
+  });
+
+  test('traverses Relay pages to a complete deduplicated dataset', async () => {
+    const responses = fixtureResponses();
+    responses.set('registry:1', jsonResponse('registry:1', {
+      data: {
+        allApplications: {
+          totalCount: 2,
+          nodes: [{
+            id: '0x01',
+            handle: 'one',
+            status: 'Submitted',
+          }],
+          pageInfo: { hasNextPage: true, endCursor: 'registry-cursor-1' },
+        },
+      },
+    }));
+    responses.set('registry:2', jsonResponse('registry:2', {
+      data: {
+        allApplications: {
+          totalCount: 2,
+          nodes: [{
+            id: '0x02',
+            handle: 'two',
+            status: 'Live',
+          }],
+          pageInfo: { hasNextPage: false, endCursor: 'registry-cursor-2' },
+        },
+      },
+    }));
+    responses.set('interactions:current:1', jsonResponse('interactions:current:1', {
+      data: {
+        allInteractions: {
+          totalCount: 2,
+          nodes: [{ id: 'interaction:1' }],
+          pageInfo: { hasNextPage: true, endCursor: 'interaction-cursor-1' },
+        },
+      },
+    }));
+    responses.set('interactions:current:2', jsonResponse('interactions:current:2', {
+      data: {
+        allInteractions: {
+          totalCount: 2,
+          nodes: [{ id: 'interaction:2' }],
+          pageInfo: { hasNextPage: false, endCursor: 'interaction-cursor-2' },
+        },
+      },
+    }));
+    const adapter = new FixtureAdapter(responses);
+
+    const report = await probeVaraSource({
+      adapter,
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: '0x' + 'a'.repeat(64),
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+      },
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    });
+
+    expect(report.registry).toMatchObject({
+      total_count: 2,
+      captured_count: 2,
+      page_count: 2,
+      complete: true,
+    });
+    expect(report.windows.current).toMatchObject({
+      interaction_count: 2,
+      captured_count: 2,
+      page_count: 2,
+      complete: true,
+    });
+    expect(adapter.calls.map((call) => call.request_id)).toContain('registry:2');
+    expect(adapter.calls.map((call) => call.request_id)).toContain('interactions:current:2');
+  });
+
+  test('rejects traversal that exceeds the configured page ceiling', async () => {
+    const responses = fixtureResponses();
+    responses.set('registry:1', jsonResponse('registry:1', {
+      data: {
+        allApplications: {
+          totalCount: 3,
+          nodes: [{ id: '0x01' }],
+          pageInfo: { hasNextPage: true, endCursor: 'cursor-1' },
+        },
+      },
+    }));
+    responses.set('registry:2', jsonResponse('registry:2', {
+      data: {
+        allApplications: {
+          totalCount: 3,
+          nodes: [{ id: '0x02' }],
+          pageInfo: { hasNextPage: true, endCursor: 'cursor-2' },
+        },
+      },
+    }));
+
+    await expect(probeVaraSource({
+      adapter: new FixtureAdapter(responses),
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: '0x' + 'a'.repeat(64),
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+        max_pages_per_connection: 2,
+      },
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    })).rejects.toThrow('page ceiling');
+  });
+
+  test.each([
+    {
+      name: 'duplicate node IDs',
+      secondPage: {
+        totalCount: 2,
+        nodes: [{ id: '0x01' }],
+        pageInfo: { hasNextPage: false, endCursor: 'cursor-2' },
+      },
+      message: 'Duplicate node id',
+    },
+    {
+      name: 'a repeated cursor',
+      secondPage: {
+        totalCount: 2,
+        nodes: [{ id: '0x02' }],
+        pageInfo: { hasNextPage: true, endCursor: 'cursor-1' },
+      },
+      message: 'Relay cursor repeated',
+    },
+    {
+      name: 'a changed total count',
+      secondPage: {
+        totalCount: 3,
+        nodes: [{ id: '0x02' }],
+        pageInfo: { hasNextPage: false, endCursor: 'cursor-2' },
+      },
+      message: 'totalCount changed',
+    },
+  ])('rejects $name across Relay pages', async ({ secondPage, message }) => {
+    const responses = fixtureResponses();
+    responses.set('registry:1', jsonResponse('registry:1', {
+      data: { allApplications: {
+        totalCount: 2,
+        nodes: [{ id: '0x01' }],
+        pageInfo: { hasNextPage: true, endCursor: 'cursor-1' },
+      } },
+    }));
+    responses.set('registry:2', jsonResponse('registry:2', {
+      data: { allApplications: secondPage },
+    }));
+
+    await expect(probeVaraSource({
+      adapter: new FixtureAdapter(responses),
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: '0x' + 'a'.repeat(64),
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+      },
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    })).rejects.toThrow(message);
   });
 });

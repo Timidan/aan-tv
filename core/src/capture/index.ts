@@ -7,6 +7,8 @@ export {
   type SourceResponse,
 } from './source.js';
 export {
+  SourceGraphqlError,
+  SourceHttpStatusError,
   SourceProtocolError,
   probeVaraSource,
   type VaraSourceConfig,
@@ -21,3 +23,21 @@ export {
   querySetSha256,
 } from './queries.js';
 export { loadVaraSourceConfig } from './config.js';
+export {
+  CaptureRejectedError,
+  captureEvidence,
+  recoverCaptures,
+  replayEvidence,
+  type CaptureCommitStage,
+  type CaptureInput,
+  type CaptureResult,
+  type RecoveryResult,
+  type RecoveryInput,
+  type RejectedCaptureResult,
+  type ReplayResult,
+} from './capture.js';
+export { verifyRawCapture } from './files.js';
+export {
+  migrateCaptureDatabase,
+  type CaptureDatabaseReport,
+} from './store.js';

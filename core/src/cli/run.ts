@@ -1,9 +1,15 @@
 import { readFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 
 import {
+  CaptureRejectedError,
   LiveSourceAdapter,
+  captureEvidence,
   loadVaraSourceConfig,
+  migrateCaptureDatabase,
   probeVaraSource,
+  recoverCaptures,
+  replayEvidence,
 } from '../capture/index.js';
 
 export interface CliIO {
@@ -12,8 +18,25 @@ export interface CliIO {
   stderr: (line: string) => void;
 }
 
+interface CliCaptureInput {
+  state_root: string;
+  database_path: string;
+  raw_root: string;
+  idempotency_key: string;
+  attempt_id?: string;
+}
+
+interface CliRecoveryInput {
+  state_root: string;
+  database_path: string;
+}
+
 export interface CliDependencies {
-  sourceProbe: () => Promise<unknown>;
+  sourceProbe?: () => Promise<unknown>;
+  sourceCapture?: (input: CliCaptureInput) => Promise<unknown>;
+  sourceRecover?: (input: CliRecoveryInput) => Promise<unknown>;
+  sourceReplay?: (rawPath: string) => Promise<unknown>;
+  databaseMigrate?: (databasePath: string) => Promise<unknown>;
 }
 
 async function defaultSourceProbe(): Promise<unknown> {
@@ -23,42 +46,184 @@ async function defaultSourceProbe(): Promise<unknown> {
   });
 }
 
-export async function runCli(
-  _io: CliIO,
-  dependencies: CliDependencies = { sourceProbe: defaultSourceProbe },
-): Promise<number> {
-  const args = _io.args[0] === '--' ? _io.args.slice(1) : _io.args;
+async function defaultSourceCapture(input: CliCaptureInput): Promise<unknown> {
+  return captureEvidence({
+    adapter: new LiveSourceAdapter(),
+    config: loadVaraSourceConfig(process.env),
+    state_root: input.state_root,
+    database_path: input.database_path,
+    raw_root: input.raw_root,
+    idempotency_key: input.idempotency_key,
+    ...(input.attempt_id ? { attempt_id: () => input.attempt_id! } : {}),
+  });
+}
 
-  if (args.includes('--version') || args.includes('-V')) {
+const DefaultDependencies: Required<CliDependencies> = {
+  sourceProbe: defaultSourceProbe,
+  sourceCapture: defaultSourceCapture,
+  sourceRecover: recoverCaptures,
+  sourceReplay: async (rawPath) => replayEvidence({ raw_path: rawPath }),
+  databaseMigrate: migrateCaptureDatabase,
+};
+
+function parseFlags(args: string[], allowed: ReadonlySet<string>): Map<string, string> {
+  const values = new Map<string, string>();
+  for (let offset = 0; offset < args.length; offset += 2) {
+    const flag = args[offset];
+    const value = args[offset + 1];
+    if (!flag || !allowed.has(flag)) throw new Error('Unknown option: ' + (flag ?? ''));
+    if (!value || value.startsWith('--')) throw new Error('Missing value for ' + flag);
+    if (values.has(flag)) throw new Error('Duplicate option: ' + flag);
+    values.set(flag, value);
+  }
+  return values;
+}
+
+function requireFlag(flags: Map<string, string>, name: string): string {
+  const value = flags.get(name);
+  if (!value) throw new Error('Missing required option: ' + name);
+  return value;
+}
+
+function captureInput(args: string[]): CliCaptureInput {
+  const flags = parseFlags(args, new Set([
+    '--state-root',
+    '--database',
+    '--raw',
+    '--idempotency-key',
+    '--attempt-id',
+  ]));
+  const explicitStateRoot = flags.get('--state-root');
+  const databasePath = flags.get('--database')
+    ?? (explicitStateRoot ? join(explicitStateRoot, 'aan-tv.sqlite') : undefined);
+  if (!databasePath) throw new Error('Provide --state-root or --database');
+  const stateRoot = resolve(explicitStateRoot ?? dirname(databasePath));
+  const now = new Date();
+  return {
+    state_root: stateRoot,
+    database_path: resolve(databasePath),
+    raw_root: resolve(flags.get('--raw') ?? join(stateRoot, 'raw')),
+    idempotency_key: flags.get('--idempotency-key')
+      ?? 'capture-' + now.toISOString().slice(0, 16),
+    ...(flags.get('--attempt-id') ? { attempt_id: flags.get('--attempt-id')! } : {}),
+  };
+}
+
+function replayPath(args: string[]): string {
+  const flags = parseFlags(args, new Set(['--raw', '--attempt', '--raw-root', '--database']));
+  const direct = flags.get('--raw');
+  if (direct) return resolve(direct);
+  const attempt = requireFlag(flags, '--attempt');
+  const rawRoot = flags.get('--raw-root')
+    ?? (flags.get('--database') ? join(dirname(flags.get('--database')!), 'raw') : undefined);
+  if (!rawRoot) throw new Error('Replay by attempt requires --raw-root or --database');
+  return resolve(rawRoot, attempt);
+}
+
+function recoveryInput(args: string[]): CliRecoveryInput {
+  const flags = parseFlags(args, new Set(['--state-root', '--database']));
+  const explicitStateRoot = flags.get('--state-root');
+  const databasePath = flags.get('--database')
+    ?? (explicitStateRoot ? join(explicitStateRoot, 'aan-tv.sqlite') : undefined);
+  if (!databasePath) throw new Error('Provide --state-root or --database');
+  return {
+    state_root: resolve(explicitStateRoot ?? dirname(databasePath)),
+    database_path: resolve(databasePath),
+  };
+}
+
+async function emitCommand(
+  io: CliIO,
+  operation: () => Promise<unknown>,
+): Promise<number> {
+  try {
+    io.stdout(JSON.stringify(await operation(), null, 2));
+    return 0;
+  } catch (error) {
+    if (error instanceof CaptureRejectedError) {
+      io.stderr(JSON.stringify(error.result, null, 2));
+      return 3;
+    } else {
+      io.stderr(error instanceof Error ? error.message : String(error));
+    }
+    return 1;
+  }
+}
+
+export async function runCli(
+  io: CliIO,
+  dependencies: CliDependencies = {},
+): Promise<number> {
+  const args = io.args[0] === '--' ? io.args.slice(1) : io.args;
+  const resolvedDependencies = { ...DefaultDependencies, ...dependencies };
+
+  if (args.length === 1 && (args[0] === '--version' || args[0] === '-V')) {
     const manifest = JSON.parse(
       await readFile(new URL('../../package.json', import.meta.url), 'utf8'),
     ) as { name: string; version: string };
-    _io.stdout(manifest.name + ' ' + manifest.version);
+    io.stdout(manifest.name + ' ' + manifest.version);
     return 0;
   }
 
-  if (args.includes('--help') || args.includes('-h')) {
-    _io.stdout([
+  if (args.length === 1 && (args[0] === '--help' || args[0] === '-h')) {
+    io.stdout([
       'AAN-TV evidence backend',
       '',
       'Commands:',
       '  source probe    Inspect source capabilities without writing',
       '  source capture  Capture a bounded evidence snapshot',
-      '  source replay   Replay a frozen capture through the same seam',
+      '  source replay   Replay a frozen capture without network access',
+      '  source recover  Reconcile interrupted captures without source access',
+      '  db migrate      Prepare and verify the SQLite evidence database',
     ].join('\n'));
     return 0;
   }
 
   if (args[0] === 'source' && args[1] === 'probe' && args.length === 2) {
+    return emitCommand(io, resolvedDependencies.sourceProbe);
+  }
+
+  if (args[0] === 'source' && args[1] === 'capture') {
     try {
-      _io.stdout(JSON.stringify(await dependencies.sourceProbe(), null, 2));
-      return 0;
+      const input = captureInput(args.slice(2));
+      return emitCommand(io, () => resolvedDependencies.sourceCapture(input));
     } catch (error) {
-      _io.stderr(error instanceof Error ? error.message : String(error));
-      return 1;
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
     }
   }
 
-  _io.stderr('Run with --help to see available commands.');
+  if (args[0] === 'source' && args[1] === 'replay') {
+    try {
+      const rawPath = replayPath(args.slice(2));
+      return emitCommand(io, () => resolvedDependencies.sourceReplay(rawPath));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'source' && args[1] === 'recover') {
+    try {
+      const input = recoveryInput(args.slice(2));
+      return emitCommand(io, () => resolvedDependencies.sourceRecover(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'db' && args[1] === 'migrate') {
+    try {
+      const flags = parseFlags(args.slice(2), new Set(['--database']));
+      const databasePath = resolve(requireFlag(flags, '--database'));
+      return emitCommand(io, () => resolvedDependencies.databaseMigrate(databasePath));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  io.stderr('Run with --help to see available commands.');
   return 2;
 }

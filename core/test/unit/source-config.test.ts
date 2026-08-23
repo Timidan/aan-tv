@@ -12,6 +12,8 @@ describe('Vara source configuration', () => {
       season_id: 1,
       timeout_ms: 15_000,
       max_response_bytes: 5_000_000,
+      max_pages_per_connection: 1_000,
+      max_cursor_age_ms: 900_000,
     });
   });
 

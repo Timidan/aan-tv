@@ -55,4 +55,69 @@ describe('live source adapter', () => {
       max_response_bytes: 8,
     })).rejects.toBeInstanceOf(SourceResponseTooLargeError);
   });
+
+  test('retries transient read-only HTTP failures with a bounded attempt count', async () => {
+    let requestCount = 0;
+    const server = createServer((_request, response) => {
+      requestCount += 1;
+      response.setHeader('content-type', 'application/json');
+      if (requestCount < 3) {
+        response.statusCode = 503;
+        response.end('{"ok":false}');
+      } else {
+        response.end('{"ok":true}');
+      }
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address() as AddressInfo;
+    const adapter = new LiveSourceAdapter(
+      () => new Date('2026-08-23T18:13:54.000Z'),
+      3,
+      async () => undefined,
+    );
+
+    const response = await adapter.request({
+      request_id: 'transient',
+      url: 'http://127.0.0.1:' + address.port,
+      method: 'GET',
+      timeout_ms: 1_000,
+      max_response_bytes: 1_000,
+    });
+
+    expect(requestCount).toBe(3);
+    expect(response.status).toBe(200);
+    expect(response.transport_attempts).toBe(3);
+  });
+
+  test('returns the final unavailable response after exhausting bounded retries', async () => {
+    let requestCount = 0;
+    const server = createServer((_request, response) => {
+      requestCount += 1;
+      response.statusCode = 503;
+      response.setHeader('content-type', 'application/json');
+      response.end('{"ok":false}');
+    });
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address() as AddressInfo;
+    const adapter = new LiveSourceAdapter(
+      () => new Date('2026-08-23T18:13:54.000Z'),
+      3,
+      async () => undefined,
+    );
+
+    const response = await adapter.request({
+      request_id: 'unavailable',
+      url: 'http://127.0.0.1:' + address.port,
+      method: 'GET',
+      timeout_ms: 1_000,
+      max_response_bytes: 1_000,
+    });
+
+    expect(requestCount).toBe(3);
+    expect(response.status).toBe(503);
+    expect(response.transport_attempts).toBe(3);
+    expect(new TextDecoder().decode(response.body)).toBe('{"ok":false}');
+  });
 });
