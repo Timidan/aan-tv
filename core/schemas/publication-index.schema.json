@@ -1,0 +1,113 @@
+{
+  "$id": "https://aan.tv/schemas/publication-index.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "index": {
+      "additionalProperties": false,
+      "properties": {
+        "current_publication_id": {
+          "pattern": "^pub_[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "previous_publication_id": {
+          "anyOf": [
+            {
+              "pattern": "^pub_[a-f0-9]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "promoted_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "type": "number"
+        }
+      },
+      "required": [
+        "schema_version",
+        "current_publication_id",
+        "previous_publication_id",
+        "promoted_at"
+      ],
+      "type": "object"
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "number"
+    },
+    "signature": {
+      "$id": "https://aan.tv/schemas/signature.schema.json",
+      "additionalProperties": false,
+      "properties": {
+        "algorithm": {
+          "const": "Ed25519",
+          "type": "string"
+        },
+        "key_id": {
+          "minLength": 1,
+          "pattern": "^[a-zA-Z0-9._-]+$",
+          "type": "string"
+        },
+        "public_key_spki_base64": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "publication_id": {
+          "pattern": "^pub_[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "type": "number"
+        },
+        "signature_base64": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "signed_path": {
+          "anyOf": [
+            {
+              "const": "manifest.core.json",
+              "type": "string"
+            },
+            {
+              "const": "release.json",
+              "type": "string"
+            },
+            {
+              "const": "current.index.json",
+              "type": "string"
+            }
+          ]
+        },
+        "signed_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "algorithm",
+        "publication_id",
+        "key_id",
+        "signed_path",
+        "signed_sha256",
+        "public_key_spki_base64",
+        "signature_base64"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "index",
+    "signature"
+  ],
+  "type": "object"
+}

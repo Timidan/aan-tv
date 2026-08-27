@@ -18,6 +18,15 @@ import {
   deriveAndPersistExplanations,
   type ExplanationDerivationResult,
 } from '../explanations/persist.js';
+import {
+  publishFromLocalCheckout,
+  type CliPublicationBuildInput,
+} from './commands/publish.js';
+import { recomputePublicationFromCli } from './commands/recompute.js';
+import {
+  verifyPublicationFromCli,
+  type CliPublicationVerifyInput,
+} from './commands/verify-publication.js';
 
 export interface CliIO {
   args: string[];
@@ -61,6 +70,13 @@ export interface CliDependencies {
     database_path: string;
     attempt_id: string;
   }) => Promise<ExplanationDerivationResult>;
+  publicationBuild?: (input: CliPublicationBuildInput) => Promise<unknown>;
+  publicationVerify?: (input: CliPublicationVerifyInput) => Promise<unknown>;
+  publicationRecompute?: (input: {
+    publication_path: string;
+    clean_root: string;
+    public_key_path: string;
+  }) => Promise<unknown>;
 }
 
 async function defaultSourceProbe(): Promise<unknown> {
@@ -92,6 +108,9 @@ const DefaultDependencies: Required<CliDependencies> = {
   traceBuild: deriveAndPersistTraces,
   observationBuild: deriveAndPersistObservations,
   explanationBuild: deriveAndPersistExplanations,
+  publicationBuild: publishFromLocalCheckout,
+  publicationVerify: verifyPublicationFromCli,
+  publicationRecompute: recomputePublicationFromCli,
 };
 
 function parseFlags(args: string[], allowed: ReadonlySet<string>): Map<string, string> {
@@ -207,6 +226,9 @@ export async function runCli(
       '  trace build     Normalize, construct, and persist evidence-bounded traces',
       '  observe         Derive and persist neutral signals at a frozen cutoff',
       '  explain         Render one persisted trace or exact-window explanation',
+      '  publish build   Build, sign, validate, and atomically promote a publication',
+      '  publish verify  Verify an immutable publication entirely from disk',
+      '  recompute       Reproduce a publication core from its public input pack',
     ].join('\n'));
     return 0;
   }
@@ -355,6 +377,61 @@ export async function runCli(
           persistence: result.persistence,
         };
       });
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'publish' && args[1] === 'build') {
+    try {
+      const flags = parseFlags(args.slice(2), new Set([
+        '--database', '--attempt', '--out', '--key', '--key-id', '--publisher',
+      ]));
+      const input: CliPublicationBuildInput = {
+        database_path: resolve(requireFlag(flags, '--database')),
+        attempt_id: requireFlag(flags, '--attempt'),
+        publication_root: resolve(requireFlag(flags, '--out')),
+        private_key_path: resolve(requireFlag(flags, '--key')),
+        key_id: requireFlag(flags, '--key-id'),
+        publisher_id: requireFlag(flags, '--publisher'),
+      };
+      return emitCommand(io, () => resolvedDependencies.publicationBuild(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'publish' && args[1] === 'verify') {
+    try {
+      const flags = parseFlags(args.slice(2), new Set([
+        '--publication', '--root', '--public-key',
+      ]));
+      const publication = requireFlag(flags, '--publication');
+      const publicationPath = /^pub_[a-f0-9]{64}$/.test(publication)
+        ? resolve(requireFlag(flags, '--root'), publication)
+        : resolve(publication);
+      const input: CliPublicationVerifyInput = {
+        publication_path: publicationPath,
+        public_key_path: resolve(requireFlag(flags, '--public-key')),
+      };
+      return emitCommand(io, () => resolvedDependencies.publicationVerify(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'recompute') {
+    try {
+      const flags = parseFlags(args.slice(1), new Set(['--bundle', '--clean', '--public-key']));
+      const input = {
+        publication_path: resolve(requireFlag(flags, '--bundle')),
+        clean_root: resolve(requireFlag(flags, '--clean')),
+        public_key_path: resolve(requireFlag(flags, '--public-key')),
+      };
+      return emitCommand(io, () => resolvedDependencies.publicationRecompute(input));
     } catch (error) {
       io.stderr(error instanceof Error ? error.message : String(error));
       return 2;

@@ -108,7 +108,7 @@ describe('T06 signal-observation migration', () => {
     const databasePath = join(root, 'evidence.db');
 
     const report = await migrateEvidenceDatabase(databasePath);
-    expect(report.schema_version).toBe(4);
+    expect(report.schema_version).toBe(5);
 
     const database = new Database(databasePath);
     try {
@@ -120,6 +120,7 @@ describe('T06 signal-observation migration', () => {
         { version: 2, name: 'normalized-traces' },
         { version: 3, name: 'signal-observations' },
         { version: 4, name: 'deterministic-explanations' },
+        { version: 5, name: 'immutable-publications' },
       ]);
       expect(database.prepare([
         "select name from sqlite_master where type = 'table'",
@@ -163,7 +164,7 @@ describe('T06 signal-observation migration', () => {
     const first = await migrateEvidenceDatabase(databasePath);
     const second = await migrateEvidenceDatabase(databasePath);
     expect(first).toEqual(second);
-    expect(first.schema_version).toBe(4);
+    expect(first.schema_version).toBe(5);
 
     const database = new Database(databasePath, { readonly: true });
     try {

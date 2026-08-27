@@ -43,6 +43,7 @@ import {
   type SourceResponse,
 } from './source.js';
 import { CaptureStore, type StoredAttempt } from './store.js';
+import { canonicalJson } from '../evidence/canonical.js';
 
 export type CaptureCommitStage =
   | 'during_artifact_commit'
@@ -313,7 +314,13 @@ async function verifyStoredRaw(stored: StoredAttempt): Promise<void> {
     throw new Error('Stored checksum inventory hash mismatch');
   }
   const artifactAttempt = await readAttempt(stored.raw_path);
-  if (JSON.stringify(artifactAttempt) !== JSON.stringify(stored.attempt)) {
+  const { raw_root: artifactRawRoot, ...artifactAttemptFacts } = artifactAttempt;
+  const { raw_root: storedRawRoot, ...storedAttemptFacts } = stored.attempt;
+  const portableRawRoot = artifactRawRoot === 'publication-input-pack://raw';
+  if (
+    (!portableRawRoot && artifactRawRoot !== storedRawRoot)
+    || canonicalJson(artifactAttemptFacts) !== canonicalJson(storedAttemptFacts)
+  ) {
     throw new Error('Stored capture attempt does not match its raw artifact');
   }
   const reportPath = join(stored.raw_path, 'probe-report.json');

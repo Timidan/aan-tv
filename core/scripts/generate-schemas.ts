@@ -19,6 +19,13 @@ import {
   SignalsArtifactSchema,
 } from '../src/observations/types.js';
 import { ExplanationArtifactSchema } from '../src/explanations/types.js';
+import {
+  InputPackSchema,
+  ManifestCoreSchema,
+  PublicationIndexSchema,
+  ReleaseSchema,
+  SignatureSchema,
+} from '../src/publications/types.js';
 
 const schemaDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
 
@@ -53,6 +60,11 @@ export function renderPublicSchemas(): Map<string, string> {
     ['signals.schema.json', render(SignalsArtifactSchema)],
     ['network-snapshot.schema.json', render(NetworkSnapshotArtifactSchema)],
     ['explanation.schema.json', render(ExplanationArtifactSchema)],
+    ['input-pack.schema.json', render(InputPackSchema)],
+    ['manifest-core.schema.json', render(ManifestCoreSchema)],
+    ['publication-index.schema.json', render(PublicationIndexSchema)],
+    ['release.schema.json', render(ReleaseSchema)],
+    ['signature.schema.json', render(SignatureSchema)],
   ]);
 }
 

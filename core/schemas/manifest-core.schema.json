@@ -1,0 +1,119 @@
+{
+  "$id": "https://aan.tv/schemas/manifest-core.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "artifacts": {
+      "additionalProperties": false,
+      "minProperties": 1,
+      "patternProperties": {
+        "^[a-z][a-z0-9_]*$": {
+          "additionalProperties": false,
+          "properties": {
+            "path": {
+              "minLength": 1,
+              "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[a-zA-Z0-9._/-]+$",
+              "type": "string"
+            },
+            "sha256": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "type": "object"
+        }
+      },
+      "type": "object"
+    },
+    "correction_of_publication_id": {
+      "anyOf": [
+        {
+          "pattern": "^pub_[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "cutoff_block": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        },
+        "source_id": {
+          "const": "vara-agent-network",
+          "type": "string"
+        },
+        "window_end": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        },
+        "window_start": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "attempt_id",
+        "observed_at",
+        "cutoff_block",
+        "window_start",
+        "window_end"
+      ],
+      "type": "object"
+    },
+    "input_pack_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "method_release_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "predecessor_publication_id": {
+      "anyOf": [
+        {
+          "pattern": "^pub_[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "publication_format_version": {
+      "const": "publication-v1",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "number"
+    }
+  },
+  "required": [
+    "schema_version",
+    "publication_format_version",
+    "method_release_sha256",
+    "input_pack_sha256",
+    "predecessor_publication_id",
+    "correction_of_publication_id",
+    "evidence",
+    "artifacts"
+  ],
+  "type": "object"
+}

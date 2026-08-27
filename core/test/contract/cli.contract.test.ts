@@ -23,6 +23,9 @@ describe('AAN-TV backend CLI', () => {
     expect(stdout.join('\n')).toContain('trace build');
     expect(stdout.join('\n')).toContain('observe');
     expect(stdout.join('\n')).toContain('explain');
+    expect(stdout.join('\n')).toContain('publish build');
+    expect(stdout.join('\n')).toContain('publish verify');
+    expect(stdout.join('\n')).toContain('recompute');
     expect(stderr).toEqual([]);
   });
 
@@ -345,6 +348,69 @@ describe('AAN-TV backend CLI', () => {
 
     expect(exitCode).toBe(2);
     expect(stderr).toEqual(['Missing value for --attempt-id']);
+  });
+
+  test('routes publication build, verification, and recompute through explicit paths', async () => {
+    const stdout: string[] = [];
+    const calls: unknown[] = [];
+    const dependencies = {
+      publicationBuild: async (input: unknown) => {
+        calls.push({ build: input });
+        return { publication_id: 'pub_' + '1'.repeat(64) };
+      },
+      publicationVerify: async (input: unknown) => {
+        calls.push({ verify: input });
+        return { valid: true };
+      },
+      publicationRecompute: async (input: unknown) => {
+        calls.push({ recompute: input });
+        return { offline: true };
+      },
+    };
+    expect(await runCli({
+      args: [
+        'publish', 'build', '--database', '/srv/aan/state.db', '--attempt', 'attempt-01',
+        '--out', '/srv/aan/publications', '--key', '/run/keys/publication.pem',
+        '--key-id', 'key-01', '--publisher', 'aan-tv',
+      ],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, dependencies)).toBe(0);
+    expect(await runCli({
+      args: [
+        'publish', 'verify', '--publication', '/srv/aan/publications/pub_01',
+        '--public-key', '/etc/aan/publication.pub',
+      ],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, dependencies)).toBe(0);
+    expect(await runCli({
+      args: [
+        'recompute', '--bundle', '/srv/aan/publications/pub_01',
+        '--clean', '/srv/aan/recompute', '--public-key', '/etc/aan/publication.pub',
+      ],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, dependencies)).toBe(0);
+    expect(calls).toEqual([
+      { build: {
+        database_path: '/srv/aan/state.db',
+        attempt_id: 'attempt-01',
+        publication_root: '/srv/aan/publications',
+        private_key_path: '/run/keys/publication.pem',
+        key_id: 'key-01',
+        publisher_id: 'aan-tv',
+      } },
+      { verify: {
+        publication_path: '/srv/aan/publications/pub_01',
+        public_key_path: '/etc/aan/publication.pub',
+      } },
+      { recompute: {
+        publication_path: '/srv/aan/publications/pub_01',
+        clean_root: '/srv/aan/recompute',
+        public_key_path: '/etc/aan/publication.pub',
+      } },
+    ]);
   });
 
   test('uses a distinct exit code for an expected withheld capture', async () => {

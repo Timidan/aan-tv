@@ -1,0 +1,63 @@
+{
+  "$id": "https://aan.tv/schemas/input-pack.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "algorithm": {
+      "const": "sha256",
+      "type": "string"
+    },
+    "attempt_id": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "entries": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[a-zA-Z0-9._/-]+$",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "bytes"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "input_pack_version": {
+      "const": "input-pack-v1",
+      "type": "string"
+    },
+    "raw_root": {
+      "const": "raw",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "number"
+    }
+  },
+  "required": [
+    "schema_version",
+    "input_pack_version",
+    "algorithm",
+    "attempt_id",
+    "raw_root",
+    "entries"
+  ],
+  "type": "object"
+}

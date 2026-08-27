@@ -20,6 +20,11 @@ describe('JSON Schema generation', () => {
       'signals.schema.json',
       'network-snapshot.schema.json',
       'explanation.schema.json',
+      'input-pack.schema.json',
+      'manifest-core.schema.json',
+      'publication-index.schema.json',
+      'release.schema.json',
+      'signature.schema.json',
     ]);
     expect(first).toEqual(second);
     expect(first.get('operational-status.schema.json')).toContain('"additionalProperties": false');

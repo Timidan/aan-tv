@@ -99,13 +99,13 @@ function insertExplanationRun(database: Database.Database): void {
 }
 
 describe('T07 explanation migration', () => {
-  test('creates exact version-four history and two explanation tables', async () => {
+  test('preserves the T07 migration in the current forward history', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-t07-fresh-'));
     roots.push(root);
     const databasePath = join(root, 'evidence.db');
 
     const report = await migrateEvidenceDatabase(databasePath);
-    expect(report.schema_version).toBe(4);
+    expect(report.schema_version).toBe(5);
 
     const database = new Database(databasePath, { readonly: true });
     try {
@@ -116,6 +116,7 @@ describe('T07 explanation migration', () => {
         { version: 2, name: 'normalized-traces' },
         { version: 3, name: 'signal-observations' },
         { version: 4, name: 'deterministic-explanations' },
+        { version: 5, name: 'immutable-publications' },
       ]);
       expect(database.prepare([
         "select name from sqlite_master where type = 'table'",
