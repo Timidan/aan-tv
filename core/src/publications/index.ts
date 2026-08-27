@@ -40,6 +40,7 @@ export {
   InputPackSchema,
   MethodConfigSchema,
   MethodReleaseSchema,
+  PortablePathSchema,
   PublicationIdSchema,
   PublicationIndexSchema,
   PublicationIndexCoreSchema,

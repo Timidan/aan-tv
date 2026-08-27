@@ -27,6 +27,7 @@ import {
   verifyPublicationFromCli,
   type CliPublicationVerifyInput,
 } from './commands/verify-publication.js';
+import { serveReadApi, type CliReadServerInput } from './commands/serve.js';
 
 export interface CliIO {
   args: string[];
@@ -77,6 +78,7 @@ export interface CliDependencies {
     clean_root: string;
     public_key_path: string;
   }) => Promise<unknown>;
+  readServerServe?: (input: CliReadServerInput) => Promise<unknown>;
 }
 
 async function defaultSourceProbe(): Promise<unknown> {
@@ -111,6 +113,7 @@ const DefaultDependencies: Required<CliDependencies> = {
   publicationBuild: publishFromLocalCheckout,
   publicationVerify: verifyPublicationFromCli,
   publicationRecompute: recomputePublicationFromCli,
+  readServerServe: serveReadApi,
 };
 
 function parseFlags(args: string[], allowed: ReadonlySet<string>): Map<string, string> {
@@ -229,6 +232,7 @@ export async function runCli(
       '  publish build   Build, sign, validate, and atomically promote a publication',
       '  publish verify  Verify an immutable publication entirely from disk',
       '  recompute       Reproduce a publication core from its public input pack',
+      '  serve           Serve the verified publication-bound v1 read interface',
     ].join('\n'));
     return 0;
   }
@@ -432,6 +436,32 @@ export async function runCli(
         public_key_path: resolve(requireFlag(flags, '--public-key')),
       };
       return emitCommand(io, () => resolvedDependencies.publicationRecompute(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'serve') {
+    try {
+      const flags = parseFlags(args.slice(1), new Set([
+        '--publication-root', '--status', '--public-key', '--host', '--port', '--cors-origin',
+        '--public-base-url',
+      ]));
+      const portText = flags.get('--port') ?? '3000';
+      if (!/^[1-9][0-9]*$/.test(portText)) throw new Error('Port must be an integer');
+      const port = Number(portText);
+      if (port > 65_535) throw new Error('Port must be between 1 and 65535');
+      const input: CliReadServerInput = {
+        publication_root: resolve(requireFlag(flags, '--publication-root')),
+        operational_status_path: resolve(requireFlag(flags, '--status')),
+        public_key_path: resolve(requireFlag(flags, '--public-key')),
+        host: flags.get('--host') ?? '127.0.0.1',
+        port,
+        cors_origin: requireFlag(flags, '--cors-origin'),
+        public_base_url: requireFlag(flags, '--public-base-url'),
+      };
+      return emitCommand(io, () => resolvedDependencies.readServerServe(input));
     } catch (error) {
       io.stderr(error instanceof Error ? error.message : String(error));
       return 2;

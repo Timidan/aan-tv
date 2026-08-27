@@ -32,7 +32,11 @@ The static files under `design/ui/` are retained as visual exploration. Some pre
 
 ## Development state
 
-Planning only. There are no application packages, production services, public APIs, or deployments yet. Use the goal plan before creating implementation files.
+Backend tasks T01 through T08 are verified. T09 now has a local, tested
+Publication-bound read API and generated contracts; it is not publicly
+deployed. There is still no runtime `web/**` application, production key,
+Edition/correction workflow, dispute intake, or deployment configuration. See
+[STATUS.md](STATUS.md) for the exact current boundary.
 
 ## Photo credits
 

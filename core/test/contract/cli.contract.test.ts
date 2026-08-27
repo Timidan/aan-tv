@@ -413,6 +413,41 @@ describe('AAN-TV backend CLI', () => {
     ]);
   });
 
+  test('routes the read server through explicit publication, status, key, and network options', async () => {
+    const calls: unknown[] = [];
+    const output: string[] = [];
+    const code = await runCli({
+      args: [
+        'serve',
+        '--publication-root', '/tmp/aan-publications',
+        '--status', '/tmp/aan-status.json',
+        '--public-key', '/tmp/aan-public.pem',
+        '--host', '127.0.0.1',
+        '--port', '4317',
+        '--cors-origin', 'https://aan.tv',
+        '--public-base-url', 'https://aan.tv',
+      ],
+      stdout: (line) => output.push(line),
+      stderr: (line) => output.push(line),
+    }, {
+      readServerServe: async (input) => {
+        calls.push(input);
+        return { listening: true, origin: 'http://127.0.0.1:4317' };
+      },
+    });
+    expect(code).toBe(0);
+    expect(calls).toEqual([{
+      publication_root: '/tmp/aan-publications',
+      operational_status_path: '/tmp/aan-status.json',
+      public_key_path: '/tmp/aan-public.pem',
+      host: '127.0.0.1',
+      port: 4317,
+      cors_origin: 'https://aan.tv',
+      public_base_url: 'https://aan.tv',
+    }]);
+    expect(JSON.parse(output[0]!)).toMatchObject({ listening: true });
+  });
+
   test('uses a distinct exit code for an expected withheld capture', async () => {
     const stderr: string[] = [];
     const rejected = {

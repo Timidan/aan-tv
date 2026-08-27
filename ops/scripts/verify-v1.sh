@@ -10,6 +10,7 @@ cd "${repo_dir}/core"
 pnpm lint
 pnpm typecheck
 pnpm check:schemas
+pnpm check:contracts
 pnpm test
 pnpm build
 

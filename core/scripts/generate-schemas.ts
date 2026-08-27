@@ -26,45 +26,33 @@ import {
   ReleaseSchema,
   SignatureSchema,
 } from '../src/publications/types.js';
+import { ApiSchemas } from '../src/api/types.js';
+import { renderSchemaJson } from '../src/api/schema-json.js';
 
 const schemaDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
 
-function sortJson(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(sortJson);
-  }
-  if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.entries(value)
-        .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0)
-        .map(([key, entry]) => [key, sortJson(entry)]),
-    );
-  }
-  return value;
-}
-
-function render(schema: object): string {
-  return `${JSON.stringify(sortJson(schema), null, 2)}\n`;
-}
-
 export function renderPublicSchemas(): Map<string, string> {
   return new Map([
-    ['capture-attempt.schema.json', render(CaptureAttemptSchema)],
-    ['operational-status.schema.json', render(OperationalStatusSchema)],
-    ['source-capabilities.schema.json', render(SourceCapabilityContractSchema)],
-    ['identity.schema.json', render(IdentitySnapshotSchema)],
-    ['observation.schema.json', render(NormalizationArtifactSchema)],
-    ['trace.schema.json', render(TraceSchema)],
-    ['trace-artifact.schema.json', render(TraceArtifactSchema)],
-    ['context-cluster.schema.json', render(ContextClusterSchema)],
-    ['signals.schema.json', render(SignalsArtifactSchema)],
-    ['network-snapshot.schema.json', render(NetworkSnapshotArtifactSchema)],
-    ['explanation.schema.json', render(ExplanationArtifactSchema)],
-    ['input-pack.schema.json', render(InputPackSchema)],
-    ['manifest-core.schema.json', render(ManifestCoreSchema)],
-    ['publication-index.schema.json', render(PublicationIndexSchema)],
-    ['release.schema.json', render(ReleaseSchema)],
-    ['signature.schema.json', render(SignatureSchema)],
+    ['capture-attempt.schema.json', renderSchemaJson(CaptureAttemptSchema)],
+    ['operational-status.schema.json', renderSchemaJson(OperationalStatusSchema)],
+    ['source-capabilities.schema.json', renderSchemaJson(SourceCapabilityContractSchema)],
+    ['identity.schema.json', renderSchemaJson(IdentitySnapshotSchema)],
+    ['observation.schema.json', renderSchemaJson(NormalizationArtifactSchema)],
+    ['trace.schema.json', renderSchemaJson(TraceSchema)],
+    ['trace-artifact.schema.json', renderSchemaJson(TraceArtifactSchema)],
+    ['context-cluster.schema.json', renderSchemaJson(ContextClusterSchema)],
+    ['signals.schema.json', renderSchemaJson(SignalsArtifactSchema)],
+    ['network-snapshot.schema.json', renderSchemaJson(NetworkSnapshotArtifactSchema)],
+    ['explanation.schema.json', renderSchemaJson(ExplanationArtifactSchema)],
+    ['input-pack.schema.json', renderSchemaJson(InputPackSchema)],
+    ['manifest-core.schema.json', renderSchemaJson(ManifestCoreSchema)],
+    ['publication-index.schema.json', renderSchemaJson(PublicationIndexSchema)],
+    ['release.schema.json', renderSchemaJson(ReleaseSchema)],
+    ['signature.schema.json', renderSchemaJson(SignatureSchema)],
+    ...Object.entries(ApiSchemas).map(([name, schema]) => [
+      'api-' + name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase() + '.schema.json',
+      renderSchemaJson(schema),
+    ] as [string, string]),
   ]);
 }
 

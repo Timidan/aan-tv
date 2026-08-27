@@ -25,9 +25,31 @@ describe('JSON Schema generation', () => {
       'publication-index.schema.json',
       'release.schema.json',
       'signature.schema.json',
+      'api-problem.schema.json',
+      'api-status-response.schema.json',
+      'api-current-publication-response.schema.json',
+      'api-well-known-response.schema.json',
+      'api-network-response.schema.json',
+      'api-agents-response.schema.json',
+      'api-agent-response.schema.json',
+      'api-observations-response.schema.json',
+      'api-trace-response.schema.json',
+      'api-tape-response.schema.json',
+      'api-coverage-response.schema.json',
+      'api-method-response.schema.json',
+      'api-publication-response.schema.json',
+      'api-input-pack-response.schema.json',
+      'api-schema-inventory-response.schema.json',
+      'api-tape-feed-response.schema.json',
     ]);
     expect(first).toEqual(second);
     expect(first.get('operational-status.schema.json')).toContain('"additionalProperties": false');
+    for (const [filename, rendered] of first) {
+      if (!filename.startsWith('api-')) continue;
+      expect(JSON.parse(rendered)).toMatchObject({
+        $id: 'https://aan.tv/schemas/' + filename,
+      });
+    }
   });
 
   test('keeps generated observation schema property names judgment-free', () => {

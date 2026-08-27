@@ -1,0 +1,266 @@
+import { Type, type Static, type TSchema } from '@sinclair/typebox';
+
+import { OperationalStatusSchema, SourceCapabilityContractSchema } from '../contracts/index.js';
+import { NormalizedObservationSchema } from '../evidence/normalize.js';
+import { ExplanationSchema } from '../explanations/types.js';
+import {
+  NetworkSnapshotAgentSchema,
+  NetworkSnapshotArtifactSchema,
+  ObservationWindowsSchema,
+  SignalRecordSchema,
+} from '../observations/types.js';
+import {
+  InputPackSchema,
+  ManifestCoreSchema,
+  MethodConfigSchema,
+  MethodReleaseSchema,
+  PublicationIdSchema,
+  PublicationIndexSchema,
+  ReleaseSchema,
+  SignatureSchema,
+} from '../publications/types.js';
+import { TraceSchema } from '../traces/types.js';
+
+const Sha256Schema = Type.String({ pattern: '^[a-f0-9]{64}$' });
+const IsoTimestampSchema = Type.String({
+  pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$',
+});
+
+function stripNestedIds(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripNestedIds);
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => key !== '$id')
+        .map(([key, entry]) => [key, stripNestedIds(entry)]),
+    );
+  }
+  return value;
+}
+
+function embeddedSchema<T extends TSchema>(schema: T): T {
+  return stripNestedIds(schema) as T;
+}
+
+function apiSchemaId(name: string): string {
+  return 'https://aan.tv/schemas/api-' + name + '.schema.json';
+}
+
+export const ProblemSchema = Type.Object({
+  type: Type.String({ pattern: '^https://aan\\.tv/problems/[a-z0-9-]+$' }),
+  title: Type.String({ minLength: 1 }),
+  status: Type.Integer({ minimum: 400, maximum: 599 }),
+  detail: Type.String({ minLength: 1 }),
+  instance: Type.String({ minLength: 1 }),
+}, {
+  $id: apiSchemaId('problem'),
+  additionalProperties: false,
+});
+
+export const EvidenceMetadataSchema = Type.Object({
+  clock: Type.Literal('publication'),
+  source_id: Type.Literal('vara-agent-network'),
+  attempt_id: Type.String({ minLength: 1 }),
+  observed_at: IsoTimestampSchema,
+  cutoff_block: Type.Integer({ minimum: 0 }),
+  windows: ObservationWindowsSchema,
+}, { additionalProperties: false });
+
+export const SourceSummarySchema = Type.Object({
+  capture_state: Type.Literal('accepted'),
+  capability_contract_sha256: Sha256Schema,
+  coverage_contract_sha256: Sha256Schema,
+}, { additionalProperties: false });
+
+export const ProvenanceSchema = Type.Object({
+  manifest_url: Type.String({ minLength: 1 }),
+  artifacts: Type.Array(Type.Object({
+    name: Type.Union([
+      Type.Literal('normalization'),
+      Type.Literal('traces'),
+      Type.Literal('observations'),
+      Type.Literal('explanations'),
+    ]),
+    sha256: Sha256Schema,
+  }, { additionalProperties: false }), { uniqueItems: true }),
+  input_pack_sha256: Sha256Schema,
+  method_release_sha256: Sha256Schema,
+}, { additionalProperties: false });
+
+export function evidenceEnvelopeSchema<T extends TSchema>(data: T, id?: string) {
+  return Type.Object({
+    schema_version: Type.Literal(1),
+    publication_id: PublicationIdSchema,
+    evidence: EvidenceMetadataSchema,
+    source: SourceSummarySchema,
+    provenance: ProvenanceSchema,
+    data,
+  }, { additionalProperties: false, ...(id ? { $id: id } : {}) });
+}
+
+export function pageSchema<T extends TSchema>(item: T) {
+  return Type.Object({
+    items: Type.Array(item),
+    next_cursor: Type.Union([Type.String({ minLength: 1 }), Type.Null()]),
+  }, { additionalProperties: false });
+}
+
+export const StatusResponseSchema = Type.Object({
+  ...OperationalStatusSchema.properties,
+  clock: Type.Literal('live_monitor'),
+}, {
+  $id: 'https://aan.tv/schemas/api-status-response.schema.json',
+  additionalProperties: false,
+});
+
+export const CurrentPublicationResponseSchema = Type.Object({
+  schema_version: Type.Literal(1),
+  current_publication_id: PublicationIdSchema,
+  previous_publication_id: Type.Union([PublicationIdSchema, Type.Null()]),
+  promoted_at: IsoTimestampSchema,
+  signature_verified: Type.Literal(true),
+  index: embeddedSchema(PublicationIndexSchema),
+}, {
+  $id: 'https://aan.tv/schemas/api-current-publication-response.schema.json',
+  additionalProperties: false,
+});
+
+export const WellKnownResponseSchema = Type.Object({
+  schema_version: Type.Literal(1),
+  name: Type.Literal('AAN-TV'),
+  product: Type.Literal('Vara agent observatory and interaction explainer'),
+  official_vara_product: Type.Literal(false),
+  api_version: Type.Literal('v1'),
+  api_base: Type.Literal('/v1'),
+  openapi_url: Type.Literal('/v1/openapi.json'),
+  current_publication_url: Type.Literal('/v1/publications/current'),
+  status_url: Type.Literal('/v1/status'),
+}, {
+  $id: 'https://aan.tv/schemas/api-well-known-response.schema.json',
+  additionalProperties: false,
+});
+
+export const NetworkResponseSchema = evidenceEnvelopeSchema(
+  embeddedSchema(NetworkSnapshotArtifactSchema),
+  apiSchemaId('network-response'),
+);
+export const AgentsResponseSchema = evidenceEnvelopeSchema(
+  pageSchema(embeddedSchema(NetworkSnapshotAgentSchema)),
+  apiSchemaId('agents-response'),
+);
+export const AgentResponseSchema = evidenceEnvelopeSchema(
+  embeddedSchema(NetworkSnapshotAgentSchema),
+  apiSchemaId('agent-response'),
+);
+export const ObservationsResponseSchema = evidenceEnvelopeSchema(
+  pageSchema(embeddedSchema(NormalizedObservationSchema)),
+  apiSchemaId('observations-response'),
+);
+
+export const TraceResponseSchema = evidenceEnvelopeSchema(Type.Object({
+  trace: embeddedSchema(TraceSchema),
+  explanation: Type.Union([embeddedSchema(ExplanationSchema), Type.Null()]),
+}, { additionalProperties: false }), apiSchemaId('trace-response'));
+
+export const TapeItemSchema = Type.Object({
+  observation: embeddedSchema(NormalizedObservationSchema),
+  trace_id: Type.String({ pattern: '^(?:trace|cluster)_[a-f0-9]{64}$' }),
+}, { additionalProperties: false });
+export const TapeResponseSchema = evidenceEnvelopeSchema(
+  pageSchema(TapeItemSchema),
+  apiSchemaId('tape-response'),
+);
+
+export const CoverageResponseSchema = evidenceEnvelopeSchema(Type.Object({
+  capabilities: embeddedSchema(SourceCapabilityContractSchema),
+  coverage_contract_sha256: Sha256Schema,
+  coverage_signals: Type.Array(embeddedSchema(SignalRecordSchema)),
+}, { additionalProperties: false }), apiSchemaId('coverage-response'));
+
+export const MethodResponseSchema = evidenceEnvelopeSchema(Type.Object({
+  config: embeddedSchema(MethodConfigSchema),
+  release: embeddedSchema(MethodReleaseSchema),
+}, { additionalProperties: false }), apiSchemaId('method-response'));
+
+export const PublicationResponseSchema = evidenceEnvelopeSchema(Type.Object({
+  manifest: embeddedSchema(ManifestCoreSchema),
+  release: embeddedSchema(ReleaseSchema),
+  core_signature: embeddedSchema(SignatureSchema),
+  release_signature: embeddedSchema(SignatureSchema),
+  signature_verified: Type.Literal(true),
+}, { additionalProperties: false }), apiSchemaId('publication-response'));
+
+const DownloadEntrySchema = Type.Object({
+  path: Type.String({ minLength: 1 }),
+  sha256: Sha256Schema,
+  bytes: Type.Integer({ minimum: 0 }),
+  url: Type.String({ minLength: 1 }),
+}, { additionalProperties: false });
+
+export const InputPackResponseSchema = evidenceEnvelopeSchema(Type.Object({
+  inventory: embeddedSchema(InputPackSchema),
+  files: Type.Array(DownloadEntrySchema, { minItems: 1 }),
+}, { additionalProperties: false }), apiSchemaId('input-pack-response'));
+
+export const SchemaInventoryResponseSchema = evidenceEnvelopeSchema(Type.Object({
+  schemas: Type.Array(Type.Object({
+    name: Type.String({ minLength: 1 }),
+    version: Type.Literal(1),
+    source: Type.Union([Type.Literal('publication'), Type.Literal('runtime')]),
+    sha256: Sha256Schema,
+    bytes: Type.Integer({ minimum: 0 }),
+    url: Type.String({ minLength: 1 }),
+  }, { additionalProperties: false })),
+}, { additionalProperties: false }), apiSchemaId('schema-inventory-response'));
+
+export const TapeFeedResponseSchema = Type.Object({
+  version: Type.Literal('https://jsonfeed.org/version/1.1'),
+  title: Type.Literal('AAN-TV Tape'),
+  home_page_url: Type.String({ pattern: '^https?://[^\\s]+/$' }),
+  feed_url: Type.String({
+    pattern: '^https?://[^\\s]+/feed/tape\\.json(?:\\?publication=pub_[a-f0-9]{64})?$',
+  }),
+  next_url: Type.Optional(Type.String({
+    pattern: '^https?://[^\\s]+/feed/tape\\.json\\?publication=pub_[a-f0-9]{64}&limit=[1-9][0-9]*&cursor=[A-Za-z0-9_-]+$',
+  })),
+  _aan: Type.Object({
+    schema_version: Type.Literal(1),
+    publication_id: PublicationIdSchema,
+    evidence_cutoff_block: Type.Integer({ minimum: 0 }),
+    evidence_observed_at: IsoTimestampSchema,
+  }, { additionalProperties: false }),
+  items: Type.Array(Type.Object({
+    id: Type.String({ pattern: '^obs_[a-f0-9]{64}$' }),
+    date_published: IsoTimestampSchema,
+    content_text: Type.String({ minLength: 1 }),
+    _aan: Type.Object({
+      observation_id: Type.String({ pattern: '^obs_[a-f0-9]{64}$' }),
+      source_record_id: Type.String({ minLength: 1 }),
+      observation_fact_sha256: Sha256Schema,
+    }, { additionalProperties: false }),
+  }, { additionalProperties: false })),
+}, {
+  $id: 'https://aan.tv/schemas/api-tape-feed-response.schema.json',
+  additionalProperties: false,
+});
+
+export const ApiSchemas = {
+  Problem: ProblemSchema,
+  StatusResponse: StatusResponseSchema,
+  CurrentPublicationResponse: CurrentPublicationResponseSchema,
+  WellKnownResponse: WellKnownResponseSchema,
+  NetworkResponse: NetworkResponseSchema,
+  AgentsResponse: AgentsResponseSchema,
+  AgentResponse: AgentResponseSchema,
+  ObservationsResponse: ObservationsResponseSchema,
+  TraceResponse: TraceResponseSchema,
+  TapeResponse: TapeResponseSchema,
+  CoverageResponse: CoverageResponseSchema,
+  MethodResponse: MethodResponseSchema,
+  PublicationResponse: PublicationResponseSchema,
+  InputPackResponse: InputPackResponseSchema,
+  SchemaInventoryResponse: SchemaInventoryResponseSchema,
+  TapeFeedResponse: TapeFeedResponseSchema,
+} as const;
+
+export type Problem = Static<typeof ProblemSchema>;

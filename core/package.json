@@ -13,7 +13,9 @@
   "scripts": {
     "aan": "tsx src/cli/main.ts",
     "build": "tsc -p tsconfig.build.json",
+    "check:contracts": "tsx scripts/generate-contracts.ts --check",
     "check:schemas": "tsx scripts/generate-schemas.ts --check",
+    "generate:contracts": "tsx scripts/generate-contracts.ts",
     "generate:schemas": "tsx scripts/generate-schemas.ts",
     "lint": "eslint .",
     "test": "vitest run",
@@ -26,7 +28,8 @@
   },
   "dependencies": {
     "@sinclair/typebox": "0.34.52",
-    "better-sqlite3": "13.0.3"
+    "better-sqlite3": "13.0.3",
+    "fastify": "5.12.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
