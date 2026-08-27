@@ -19,6 +19,7 @@ describe('JSON Schema generation', () => {
       'context-cluster.schema.json',
       'signals.schema.json',
       'network-snapshot.schema.json',
+      'explanation.schema.json',
     ]);
     expect(first).toEqual(second);
     expect(first.get('operational-status.schema.json')).toContain('"additionalProperties": false');
@@ -33,5 +34,14 @@ describe('JSON Schema generation', () => {
       expect(() => assertNeutralObservationVocabulary(JSON.parse(rendered) as unknown))
         .not.toThrow();
     }
+  });
+
+  test('emits an explanation schema accepted by a standard JSON Schema validator', async () => {
+    const { Ajv } = await import('ajv');
+    const rendered = renderPublicSchemas().get('explanation.schema.json');
+    if (rendered === undefined) throw new Error('Missing generated explanation schema');
+
+    const ajv = new Ajv({ allErrors: true, strict: true });
+    expect(() => ajv.compile(JSON.parse(rendered) as object)).not.toThrow();
   });
 });

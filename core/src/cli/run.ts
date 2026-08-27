@@ -14,6 +14,10 @@ import {
 import { openIdentityIndex } from '../identity/index.js';
 import { deriveAndPersistTraces } from '../traces/index.js';
 import { deriveAndPersistObservations } from '../observations/derive.js';
+import {
+  deriveAndPersistExplanations,
+  type ExplanationDerivationResult,
+} from '../explanations/persist.js';
 
 export interface CliIO {
   args: string[];
@@ -53,6 +57,10 @@ export interface CliDependencies {
     attempt_id: string;
     cutoff_at: string;
   }) => Promise<unknown>;
+  explanationBuild?: (input: {
+    database_path: string;
+    attempt_id: string;
+  }) => Promise<ExplanationDerivationResult>;
 }
 
 async function defaultSourceProbe(): Promise<unknown> {
@@ -83,6 +91,7 @@ const DefaultDependencies: Required<CliDependencies> = {
   identityBuild: async (input) => (await openIdentityIndex(input)).snapshot,
   traceBuild: deriveAndPersistTraces,
   observationBuild: deriveAndPersistObservations,
+  explanationBuild: deriveAndPersistExplanations,
 };
 
 function parseFlags(args: string[], allowed: ReadonlySet<string>): Map<string, string> {
@@ -197,6 +206,7 @@ export async function runCli(
       '  identity build  Resolve captured registry declarations and coverage',
       '  trace build     Normalize, construct, and persist evidence-bounded traces',
       '  observe         Derive and persist neutral signals at a frozen cutoff',
+      '  explain         Render one persisted trace or exact-window explanation',
     ].join('\n'));
     return 0;
   }
@@ -287,6 +297,64 @@ export async function runCli(
         attempt_id: attemptId,
         cutoff_at: cutoffAt,
       }));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'explain') {
+    try {
+      const flags = parseFlags(
+        args.slice(1),
+        new Set(['--database', '--attempt', '--trace', '--window', '--format']),
+      );
+      const databasePath = resolve(requireFlag(flags, '--database'));
+      const attemptId = requireFlag(flags, '--attempt');
+      const format = requireFlag(flags, '--format');
+      if (format !== 'json') throw new Error('Unsupported explanation format: ' + format);
+      const traceId = flags.get('--trace');
+      const windowKind = flags.get('--window');
+      if ((traceId === undefined) === (windowKind === undefined)) {
+        throw new Error('Provide exactly one of --trace or --window');
+      }
+      if (traceId !== undefined && !/^(?:trace|cluster)_[a-f0-9]{64}$/.test(traceId)) {
+        throw new Error('Invalid explanation trace ID');
+      }
+      if (windowKind !== undefined && windowKind !== 'current' && windowKind !== 'previous') {
+        throw new Error('Explanation window must be current or previous');
+      }
+      return emitCommand(io, async () => {
+        const result = await resolvedDependencies.explanationBuild({
+          database_path: databasePath,
+          attempt_id: attemptId,
+        });
+        const explanation = result.artifact.explanations.find((item) => (
+          traceId !== undefined
+            ? item.subject.kind === 'trace' && item.subject.trace_id === traceId
+            : item.subject.kind === 'network_window'
+              && item.subject.window_kind === windowKind
+        ));
+        if (!explanation) throw new Error('Requested explanation subject was not found');
+        const artifactAnchors = {
+          schema_version: result.artifact.schema_version,
+          explanation_method_version: result.artifact.explanation_method_version,
+          method_config_sha256: result.artifact.method_config_sha256,
+          attempt_id: result.artifact.attempt_id,
+          normalization_input_sha256: result.artifact.normalization_input_sha256,
+          trace_semantic_sha256: result.artifact.trace_semantic_sha256,
+          observation_semantic_sha256: result.artifact.observation_semantic_sha256,
+          capability_contract_sha256: result.artifact.capability_contract_sha256,
+          coverage_contract_sha256: result.artifact.coverage_contract_sha256,
+          explanation_input_sha256: result.artifact.explanation_input_sha256,
+          semantic_sha256: result.artifact.semantic_sha256,
+        };
+        return {
+          ...artifactAnchors,
+          explanation,
+          persistence: result.persistence,
+        };
+      });
     } catch (error) {
       io.stderr(error instanceof Error ? error.message : String(error));
       return 2;

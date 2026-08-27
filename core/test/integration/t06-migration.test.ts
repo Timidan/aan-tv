@@ -102,13 +102,13 @@ afterEach(async () => {
 });
 
 describe('T06 signal-observation migration', () => {
-  test('creates the exact version-three history and constrained observation tables', async () => {
+  test('preserves the constrained T06 tables in the current forward history', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-t06-fresh-'));
     temporaryRoots.push(root);
     const databasePath = join(root, 'evidence.db');
 
     const report = await migrateEvidenceDatabase(databasePath);
-    expect(report.schema_version).toBe(3);
+    expect(report.schema_version).toBe(4);
 
     const database = new Database(databasePath);
     try {
@@ -119,6 +119,7 @@ describe('T06 signal-observation migration', () => {
         { version: 1, name: 'capture-foundation' },
         { version: 2, name: 'normalized-traces' },
         { version: 3, name: 'signal-observations' },
+        { version: 4, name: 'deterministic-explanations' },
       ]);
       expect(database.prepare([
         "select name from sqlite_master where type = 'table'",
@@ -162,7 +163,7 @@ describe('T06 signal-observation migration', () => {
     const first = await migrateEvidenceDatabase(databasePath);
     const second = await migrateEvidenceDatabase(databasePath);
     expect(first).toEqual(second);
-    expect(first.schema_version).toBe(3);
+    expect(first.schema_version).toBe(4);
 
     const database = new Database(databasePath, { readonly: true });
     try {

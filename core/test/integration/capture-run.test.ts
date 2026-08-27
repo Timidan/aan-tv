@@ -78,7 +78,7 @@ describe('evidence capture', () => {
 
     const database = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
-      expect(database.pragma('user_version', { simple: true })).toBe(3);
+      expect(database.pragma('user_version', { simple: true })).toBe(4);
       expect(database.pragma('journal_mode', { simple: true })).toBe('wal');
       expect(database.prepare(
         'select disposition from source_attempts where attempt_id = ?',
@@ -454,7 +454,7 @@ describe('evidence capture', () => {
 
     const before = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
-      expect(before.pragma('user_version', { simple: true })).toBe(3);
+      expect(before.pragma('user_version', { simple: true })).toBe(4);
       expect(before.prepare(
         'select disposition from source_attempts where attempt_id = ?',
       ).get('attempt_interrupted')).toEqual({ disposition: 'running' });
@@ -466,12 +466,13 @@ describe('evidence capture', () => {
     expect(recovery.recovered_attempt_ids).toEqual(['attempt_interrupted']);
     const after = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
-      expect(after.pragma('user_version', { simple: true })).toBe(3);
+      expect(after.pragma('user_version', { simple: true })).toBe(4);
       expect(after.prepare('select version, name from schema_migrations order by version').all())
         .toEqual([
           { version: 1, name: 'capture-foundation' },
           { version: 2, name: 'normalized-traces' },
           { version: 3, name: 'signal-observations' },
+          { version: 4, name: 'deterministic-explanations' },
         ]);
     } finally {
       after.close();
@@ -876,6 +877,8 @@ describe('evidence capture', () => {
     try {
       downgrade.transaction(() => {
         downgrade.exec([
+          'drop table explanation_values;',
+          'drop table explanation_runs;',
           'drop table observation_values;',
           'drop table observation_runs;',
           'drop table context_clusters;',
@@ -885,7 +888,7 @@ describe('evidence capture', () => {
           'drop table trace_runs;',
           'drop table normalized_observations;',
         ].join(' '));
-        downgrade.prepare('delete from schema_migrations where version in (2, 3)').run();
+        downgrade.prepare('delete from schema_migrations where version in (2, 3, 4)').run();
         downgrade.pragma('user_version = 1');
       })();
     } finally {

@@ -44,6 +44,12 @@ const MIGRATIONS: readonly MigrationDefinition[] = Object.freeze([
     applied_at: '2026-08-23T00:00:00.000Z',
     resource: new URL('../../migrations/0003_signal_observations.sql', import.meta.url),
   }),
+  Object.freeze({
+    version: 4,
+    name: 'deterministic-explanations',
+    applied_at: '2026-08-27T00:00:00.000Z',
+    resource: new URL('../../migrations/0004_explanations.sql', import.meta.url),
+  }),
 ]);
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

@@ -18,6 +18,7 @@ import {
   NetworkSnapshotArtifactSchema,
   SignalsArtifactSchema,
 } from '../src/observations/types.js';
+import { ExplanationArtifactSchema } from '../src/explanations/types.js';
 
 const schemaDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
 
@@ -51,6 +52,7 @@ export function renderPublicSchemas(): Map<string, string> {
     ['context-cluster.schema.json', render(ContextClusterSchema)],
     ['signals.schema.json', render(SignalsArtifactSchema)],
     ['network-snapshot.schema.json', render(NetworkSnapshotArtifactSchema)],
+    ['explanation.schema.json', render(ExplanationArtifactSchema)],
   ]);
 }
 

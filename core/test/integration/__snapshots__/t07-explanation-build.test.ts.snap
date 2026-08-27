@@ -1,0 +1,148 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`T07 explanation derivation > explains complex traces and both exact windows from one evidence boundary 1`] = `
+[
+  {
+    "developer": {
+      "graph": [
+        "3 participating registered applications form 1 weak component in this window; the largest has 3 applications. Component memberships: [0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, 0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd]. This describes observed connectivity only.",
+      ],
+      "summary": [
+        "The current 14-day window [2026-08-09T18:05:14.000Z, 2026-08-23T18:05:14.000Z) contains 6 queued-message observations, 3 participating registered applications, and 4 distinct directed application pairs.",
+      ],
+      "technical": [
+        "The current 14-day window [2026-08-09T18:05:14.000Z, 2026-08-23T18:05:14.000Z) contains 6 queued-message observations, 3 participating registered applications, and 4 distinct directed application pairs.",
+        "3 participating registered applications form 1 weak component in this window; the largest has 3 applications. Component memberships: [0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, 0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd]. This describes observed connectivity only.",
+      ],
+      "timeline": [],
+      "unknowns": [
+        "The board_announcements expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The chat_messages expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The distinct_expressing_applications expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The identity_card_expression_events expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The registry_profile_update_events expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The review_expression_events expression measure is unavailable for the current window because that source is outside the capture contract.",
+      ],
+    },
+    "normal_user": {
+      "summary": [
+        "The current 14-day window [2026-08-09T18:05:14.000Z, 2026-08-23T18:05:14.000Z) contains 6 queued-message observations, 3 participating registered applications, and 4 distinct directed application pairs.",
+        "3 participating registered applications form 1 weak component in this window; the largest has 3 applications. This describes observed connectivity only.",
+      ],
+      "timeline": [],
+      "unknowns": [
+        "The board announcements expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The chat messages expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The distinct expressing applications expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The identity card expression events expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The registry profile update events expression measure is unavailable for the current window because that source is outside the capture contract.",
+        "The review expression events expression measure is unavailable for the current window because that source is outside the capture contract.",
+      ],
+    },
+    "subject": "network_window:current",
+  },
+  {
+    "developer": {
+      "graph": [
+        "0 participating registered applications form 0 weak components in this window; the largest has 0 applications. Component memberships: none. This describes observed connectivity only.",
+      ],
+      "summary": [
+        "The previous 14-day window [2026-07-26T18:05:14.000Z, 2026-08-09T18:05:14.000Z) contains 0 queued-message observations, 0 participating registered applications, and 0 distinct directed application pairs.",
+        "The previous 14-day window has a measured count of zero queued-message observations. This does not describe activity outside that window.",
+      ],
+      "technical": [
+        "The previous 14-day window [2026-07-26T18:05:14.000Z, 2026-08-09T18:05:14.000Z) contains 0 queued-message observations, 0 participating registered applications, and 0 distinct directed application pairs.",
+        "0 participating registered applications form 0 weak components in this window; the largest has 0 applications. Component memberships: none. This describes observed connectivity only.",
+      ],
+      "timeline": [],
+      "unknowns": [
+        "The board_announcements expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The chat_messages expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The distinct_expressing_applications expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The identity_card_expression_events expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The registry_profile_update_events expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The review_expression_events expression measure is unavailable for the previous window because that source is outside the capture contract.",
+      ],
+    },
+    "normal_user": {
+      "summary": [
+        "The previous 14-day window [2026-07-26T18:05:14.000Z, 2026-08-09T18:05:14.000Z) contains 0 queued-message observations, 0 participating registered applications, and 0 distinct directed application pairs.",
+        "The previous 14-day window has a measured count of zero queued-message observations. This does not describe activity outside that window.",
+        "0 participating registered applications form 0 weak components in this window; the largest has 0 applications. This describes observed connectivity only.",
+      ],
+      "timeline": [],
+      "unknowns": [
+        "The board announcements expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The chat messages expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The distinct expressing applications expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The identity card expression events expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The registry profile update events expression measure is unavailable for the previous window because that source is outside the capture contract.",
+        "The review expression events expression measure is unavailable for the previous window because that source is outside the capture contract.",
+      ],
+    },
+    "subject": "network_window:previous",
+  },
+  {
+    "developer": {
+      "graph": [
+        "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb appears as projected source in 3 queued-message observations across 2 distinct projected targets: 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc, 0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.",
+        "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb appears as projected target in 2 queued-message observations across 2 distinct projected sources: 0x8888888888888888888888888888888888888888888888888888888888888888, 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.",
+        "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc appears as projected target in 3 queued-message observations across 2 distinct projected sources: 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, 0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.",
+        "Observed directed pairs form this cycle witness: 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -> 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc -> 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb. It uses 2 directed pairs across 3 queued-message observations; the topology does not establish cross-message causality.",
+        "2 queued-message observations repeat the same projected source 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb and projected target 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc. No intent is inferred.",
+        "6 observations were placed in one context group by the reviewed proximity rule. The adjacent gaps are 500, 1000, 1000, 1000, 1000 milliseconds; the grouping is not verified lineage.",
+        "For observation obs_486d3cb2501a914c495c835e4286a1350f92902f9557ab9e06c541815ced059d, 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb and 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc have the same captured declared owner 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee. This relation uses registry declarations only.",
+        "For observation obs_b1e868491b6b0b04cb5090c05b99eb34e8aed9b964fd7daacd7ed7ee1c81368c, 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb and 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc have the same captured declared owner 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee. This relation uses registry declarations only.",
+        "For observation obs_b459ceb84c11aa0bbec776f6ce6dc833bdbf97ba5b66ae4da22407273563bdf3, 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc and 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb have the same captured declared owner 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee. This relation uses registry declarations only.",
+      ],
+      "summary": [
+        "Trace cluster_4836676ea68474e8072d5bd8f6e17c996c61e7861629eca8c851bb278f03831f (context_cluster) contains 6 observations, 12 observed edges, 5 context edges, and 0 verified edges in the current window.",
+      ],
+      "technical": [
+        "Trace cluster_4836676ea68474e8072d5bd8f6e17c996c61e7861629eca8c851bb278f03831f (context_cluster) contains 6 observations, 12 observed edges, 5 context edges, and 0 verified edges in the current window.",
+        "For observation obs_486d3cb2501a914c495c835e4286a1350f92902f9557ab9e06c541815ced059d, 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb and 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc have the same captured declared owner 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee. This relation uses registry declarations only.",
+        "For observation obs_b1e868491b6b0b04cb5090c05b99eb34e8aed9b964fd7daacd7ed7ee1c81368c, 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb and 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc have the same captured declared owner 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee. This relation uses registry declarations only.",
+        "For observation obs_b459ceb84c11aa0bbec776f6ce6dc833bdbf97ba5b66ae4da22407273563bdf3, 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc and 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb have the same captured declared owner 0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee. This relation uses registry declarations only.",
+      ],
+      "timeline": [
+        "Observation obs_6c59c8a83cd7bb745257206352a3fafae71d323a5948c3607dbde6abdb05dd96 at 2026-08-09T18:05:14.500Z is message node message_e2d99ff4f14e5f0501bef2246b458e86a8ddf288d04017d7a35d6076fdf481bd with projected source 0x8888888888888888888888888888888888888888888888888888888888888888 and projected target 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.",
+        "Observation obs_b1e868491b6b0b04cb5090c05b99eb34e8aed9b964fd7daacd7ed7ee1c81368c at 2026-08-09T18:05:15.000Z is message node message_6534c54918dc77b48a014f774d58ce39586c28fc3e9db6776626092615a9b5a8 with projected source 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb and projected target 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.",
+        "Observation obs_d951f5816ac45b47f9b2b3e947ce162baea1aa4c95a88fa67ee9a15718b78ca3 at 2026-08-09T18:05:16.000Z is message node message_2cb6c7d28cf8f86f0983d219e05338d40b2aff2c805bd33c5e2c4792df4189cb with projected source 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb and projected target 0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd.",
+        "Observation obs_78c1c37f8519d3bee337c7326775f7bcdfb948f03a6e96bc8c0373dbd88a5f48 at 2026-08-09T18:05:17.000Z is message node message_eee00e8749c8075cf162526a61b6dc1a64e043f3f7cca99bbfda7649b004167c with projected source 0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd and projected target 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.",
+        "Observation obs_b459ceb84c11aa0bbec776f6ce6dc833bdbf97ba5b66ae4da22407273563bdf3 at 2026-08-09T18:05:18.000Z is message node message_6e428a49df712320dec5ce731f503641608a201865122b14be2da7c16ca2f2c0 with projected source 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc and projected target 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.",
+        "Observation obs_486d3cb2501a914c495c835e4286a1350f92902f9557ab9e06c541815ced059d at 2026-08-09T18:05:19.000Z is message node message_912dfb712f8d4075993414b4d4579193220a76fb207113d53a920cbda8cadfa6 with projected source 0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb and projected target 0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.",
+      ],
+      "unknowns": [
+        "0x8888888888888888888888888888888888888888888888888888888888888888 is an unknown participant appearing as source across 1 queued-message observation; no captured registry declaration identifies it.",
+        "6 observations were placed in one context group by the reviewed proximity rule. The adjacent gaps are 500, 1000, 1000, 1000, 1000 milliseconds; the grouping is not verified lineage.",
+      ],
+    },
+    "normal_user": {
+      "summary": [
+        "This context cluster contains 6 queued-message observations involving 4 participants in the current window.",
+        ""\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" appears as projected source in 3 queued-message observations across 2 distinct projected targets: "beta", "gamma".",
+        ""\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" appears as projected target in 2 queued-message observations across 2 distinct projected sources: 0x888888…8888, "beta".",
+        ""beta" appears as projected target in 3 queued-message observations across 2 distinct projected sources: "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e", "gamma".",
+        "Observed directed pairs form this cycle witness: 0xbbbbbb…bbbb -> 0xcccccc…cccc -> 0xbbbbbb…bbbb. It uses 2 directed pairs across 3 queued-message observations; the topology does not establish cross-message causality.",
+        "2 queued-message observations repeat the same projected source "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" and projected target "beta". No intent is inferred.",
+        "For observation obs_486d3cb2501a914c495c835e4286a1350f92902f9557ab9e06c541815ced059d, "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" and "beta" have the same captured declared owner 0xeeeeee…eeee. This relation uses registry declarations only.",
+        "For observation obs_b1e868491b6b0b04cb5090c05b99eb34e8aed9b964fd7daacd7ed7ee1c81368c, "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" and "beta" have the same captured declared owner 0xeeeeee…eeee. This relation uses registry declarations only.",
+        "For observation obs_b459ceb84c11aa0bbec776f6ce6dc833bdbf97ba5b66ae4da22407273563bdf3, "beta" and "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" have the same captured declared owner 0xeeeeee…eeee. This relation uses registry declarations only.",
+      ],
+      "timeline": [
+        "At 2026-08-09T18:05:14.500Z, 0x888888…8888 appears as the projected source and "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" as the projected target of a queued-message observation.",
+        "At 2026-08-09T18:05:15.000Z, "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" appears as the projected source and "beta" as the projected target of a queued-message observation.",
+        "At 2026-08-09T18:05:16.000Z, "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" appears as the projected source and "gamma" as the projected target of a queued-message observation.",
+        "At 2026-08-09T18:05:17.000Z, "gamma" appears as the projected source and "beta" as the projected target of a queued-message observation.",
+        "At 2026-08-09T18:05:18.000Z, "beta" appears as the projected source and "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" as the projected target of a queued-message observation.",
+        "At 2026-08-09T18:05:19.000Z, "\\u003cscript\\u003eTrust Score Agent\\u003c/script\\u003e" appears as the projected source and "beta" as the projected target of a queued-message observation.",
+      ],
+      "unknowns": [
+        "0x888888…8888 is an unknown participant appearing as source across 1 queued-message observation; no captured registry declaration identifies it.",
+        "6 observations were placed in one context group by the reviewed proximity rule. The adjacent gaps are 500, 1000, 1000, 1000, 1000 milliseconds; the grouping is not verified lineage.",
+      ],
+    },
+    "subject": "context_cluster:current",
+  },
+]
+`;

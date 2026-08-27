@@ -213,7 +213,7 @@ describe('SQLite runtime', () => {
     const first = await migrateCaptureDatabase(databasePath);
     const second = await migrateCaptureDatabase(databasePath);
     expect(first).toEqual({
-      schema_version: 3,
+      schema_version: 4,
       journal_mode: 'wal',
       busy_timeout_ms: 5_000,
       foreign_keys: true,
@@ -223,10 +223,13 @@ describe('SQLite runtime', () => {
 
     const database = new Database(databasePath, { readonly: true });
     try {
-      expect(database.prepare('select version, name from schema_migrations').all()).toEqual([
+      expect(database.prepare(
+        'select version, name from schema_migrations order by version',
+      ).all()).toEqual([
         { version: 1, name: 'capture-foundation' },
         { version: 2, name: 'normalized-traces' },
         { version: 3, name: 'signal-observations' },
+        { version: 4, name: 'deterministic-explanations' },
       ]);
       expect(database.prepare(
         "select name from sqlite_master where type = 'table' and name = 'trace_runs'",
@@ -239,7 +242,7 @@ describe('SQLite runtime', () => {
 
     const reader = await openEvidenceReader(databasePath);
     try {
-      expect(reader.pragma('user_version', { simple: true })).toBe(3);
+      expect(reader.pragma('user_version', { simple: true })).toBe(4);
       expect(reader.pragma('query_only', { simple: true })).toBe(1);
     } finally {
       reader.close();
@@ -310,7 +313,7 @@ describe('SQLite runtime', () => {
 
     const writer = await openEvidenceWriter(databasePath, 'existing');
     try {
-      expect(writer.pragma('user_version', { simple: true })).toBe(3);
+      expect(writer.pragma('user_version', { simple: true })).toBe(4);
       expect(writer.prepare([
         'select disposition, evidence_cutoff_block, capability_contract_sha256,',
         'report_sha256, inventory_sha256 from source_attempts where attempt_id = ?',
@@ -443,19 +446,19 @@ describe('SQLite runtime', () => {
     temporaryRoots.push(stateRoot);
     const databasePath = join(stateRoot, 'capture.db');
     const database = new Database(databasePath);
-    database.pragma('user_version = 4');
+    database.pragma('user_version = 5');
     database.close();
 
     await expect(openEvidenceReader(databasePath)).rejects.toThrow(
-      'Unsupported evidence database version: 4',
+      'Unsupported evidence database version: 5',
     );
     await expect(migrateCaptureDatabase(databasePath)).rejects.toThrow(
-      'Unsupported evidence database version: 4',
+      'Unsupported evidence database version: 5',
     );
 
     const reopened = new Database(databasePath, { readonly: true });
     try {
-      expect(reopened.pragma('user_version', { simple: true })).toBe(4);
+      expect(reopened.pragma('user_version', { simple: true })).toBe(5);
     } finally {
       reopened.close();
     }

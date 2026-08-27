@@ -22,6 +22,7 @@ describe('AAN-TV backend CLI', () => {
     expect(stdout.join('\n')).toContain('identity build');
     expect(stdout.join('\n')).toContain('trace build');
     expect(stdout.join('\n')).toContain('observe');
+    expect(stdout.join('\n')).toContain('explain');
     expect(stderr).toEqual([]);
   });
 
@@ -259,6 +260,79 @@ describe('AAN-TV backend CLI', () => {
 
     expect(exitCode).toBe(2);
     expect(stderr).toEqual(['Missing required option: --at']);
+  });
+
+  test('selects one exact trace or network-window explanation from the persisted artifact', async () => {
+    const stdout: string[] = [];
+    const calls: unknown[] = [];
+    const explanation = {
+      explanation_id: 'explanation_' + '1'.repeat(64),
+      subject: {
+        kind: 'network_window',
+        window_id: 'window_' + '2'.repeat(64),
+        window_kind: 'current',
+        start: '2026-08-09T18:05:14.000Z',
+        end: '2026-08-23T18:05:14.000Z',
+      },
+    };
+    const exitCode = await runCli({
+      args: [
+        'explain',
+        '--database', '/srv/aan/state.db',
+        '--attempt', 'attempt-01',
+        '--window', 'current',
+        '--format', 'json',
+      ],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, {
+      explanationBuild: async (input) => {
+        calls.push(input);
+        return {
+          artifact: {
+            schema_version: 1,
+            explanation_method_version: 'explanation-v1',
+            method_config_sha256: '3'.repeat(64),
+            attempt_id: 'attempt-01',
+            normalization_input_sha256: '4'.repeat(64),
+            trace_semantic_sha256: '5'.repeat(64),
+            observation_semantic_sha256: '6'.repeat(64),
+            capability_contract_sha256: '7'.repeat(64),
+            coverage_contract_sha256: '8'.repeat(64),
+            explanation_input_sha256: '9'.repeat(64),
+            semantic_sha256: 'a'.repeat(64),
+            explanations: [explanation],
+          },
+          persistence: { reused: false },
+        } as never;
+      },
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calls).toEqual([{
+      database_path: '/srv/aan/state.db',
+      attempt_id: 'attempt-01',
+    }]);
+    expect(JSON.parse(stdout.join('\n'))).toMatchObject({
+      attempt_id: 'attempt-01',
+      explanation,
+      persistence: { reused: false },
+    });
+  });
+
+  test('requires exactly one explanation subject selector and JSON format', async () => {
+    const stderr: string[] = [];
+    const exitCode = await runCli({
+      args: [
+        'explain', '--database', '/srv/aan/state.db', '--attempt', 'attempt-01',
+        '--trace', 'trace_' + '1'.repeat(64), '--window', 'current', '--format', 'json',
+      ],
+      stdout: () => undefined,
+      stderr: (line) => stderr.push(line),
+    });
+
+    expect(exitCode).toBe(2);
+    expect(stderr).toEqual(['Provide exactly one of --trace or --window']);
   });
 
   test('does not treat a flag value that resembles help as global help', async () => {
