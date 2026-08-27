@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
 import { renderPublicSchemas } from '../../scripts/generate-schemas.js';
+import { assertNeutralObservationVocabulary } from '../../src/observations/types.js';
 
 describe('JSON Schema generation', () => {
   test('renders a deterministic file set from the TypeBox authority', () => {
@@ -16,8 +17,21 @@ describe('JSON Schema generation', () => {
       'trace.schema.json',
       'trace-artifact.schema.json',
       'context-cluster.schema.json',
+      'signals.schema.json',
+      'network-snapshot.schema.json',
     ]);
     expect(first).toEqual(second);
     expect(first.get('operational-status.schema.json')).toContain('"additionalProperties": false');
+  });
+
+  test('keeps generated observation schema property names judgment-free', () => {
+    const schemas = renderPublicSchemas();
+
+    for (const filename of ['signals.schema.json', 'network-snapshot.schema.json']) {
+      const rendered = schemas.get(filename);
+      if (rendered === undefined) throw new Error('Missing generated schema: ' + filename);
+      expect(() => assertNeutralObservationVocabulary(JSON.parse(rendered) as unknown))
+        .not.toThrow();
+    }
   });
 });

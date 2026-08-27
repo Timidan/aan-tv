@@ -14,6 +14,10 @@ import {
   TraceArtifactSchema,
   TraceSchema,
 } from '../src/traces/index.js';
+import {
+  NetworkSnapshotArtifactSchema,
+  SignalsArtifactSchema,
+} from '../src/observations/types.js';
 
 const schemaDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
 
@@ -45,6 +49,8 @@ export function renderPublicSchemas(): Map<string, string> {
     ['trace.schema.json', render(TraceSchema)],
     ['trace-artifact.schema.json', render(TraceArtifactSchema)],
     ['context-cluster.schema.json', render(ContextClusterSchema)],
+    ['signals.schema.json', render(SignalsArtifactSchema)],
+    ['network-snapshot.schema.json', render(NetworkSnapshotArtifactSchema)],
   ]);
 }
 

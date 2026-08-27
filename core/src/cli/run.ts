@@ -13,6 +13,7 @@ import {
 } from '../capture/index.js';
 import { openIdentityIndex } from '../identity/index.js';
 import { deriveAndPersistTraces } from '../traces/index.js';
+import { deriveAndPersistObservations } from '../observations/derive.js';
 
 export interface CliIO {
   args: string[];
@@ -47,6 +48,11 @@ export interface CliDependencies {
     database_path: string;
     attempt_id: string;
   }) => Promise<unknown>;
+  observationBuild?: (input: {
+    database_path: string;
+    attempt_id: string;
+    cutoff_at: string;
+  }) => Promise<unknown>;
 }
 
 async function defaultSourceProbe(): Promise<unknown> {
@@ -76,6 +82,7 @@ const DefaultDependencies: Required<CliDependencies> = {
   databaseMigrate: migrateCaptureDatabase,
   identityBuild: async (input) => (await openIdentityIndex(input)).snapshot,
   traceBuild: deriveAndPersistTraces,
+  observationBuild: deriveAndPersistObservations,
 };
 
 function parseFlags(args: string[], allowed: ReadonlySet<string>): Map<string, string> {
@@ -189,6 +196,7 @@ export async function runCli(
       '  db migrate      Prepare and verify the SQLite evidence database',
       '  identity build  Resolve captured registry declarations and coverage',
       '  trace build     Normalize, construct, and persist evidence-bounded traces',
+      '  observe         Derive and persist neutral signals at a frozen cutoff',
     ].join('\n'));
     return 0;
   }
@@ -261,6 +269,23 @@ export async function runCli(
       return emitCommand(io, () => resolvedDependencies.traceBuild({
         database_path: databasePath,
         attempt_id: attemptId,
+      }));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'observe') {
+    try {
+      const flags = parseFlags(args.slice(1), new Set(['--database', '--attempt', '--at']));
+      const databasePath = resolve(requireFlag(flags, '--database'));
+      const attemptId = requireFlag(flags, '--attempt');
+      const cutoffAt = requireFlag(flags, '--at');
+      return emitCommand(io, () => resolvedDependencies.observationBuild({
+        database_path: databasePath,
+        attempt_id: attemptId,
+        cutoff_at: cutoffAt,
       }));
     } catch (error) {
       io.stderr(error instanceof Error ? error.message : String(error));

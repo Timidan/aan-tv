@@ -33,17 +33,22 @@ export interface FixtureInteraction {
   seasonId?: number;
 }
 
+export interface FixtureRegistryApplication {
+  id: string;
+  handle: string;
+  owner: string;
+  registeredAt?: string;
+  status?: string;
+  identityCardUpdatedAt?: string | null;
+}
+
 export interface DerivationCaptureFixture {
   attempt_id: string;
   database_path: string;
   raw_path: string;
 }
 
-function registryNode(input: {
-  id: string;
-  handle: string;
-  owner: string;
-}): Record<string, unknown> {
+function registryNode(input: FixtureRegistryApplication): Record<string, unknown> {
   return {
     id: input.id,
     handle: input.handle,
@@ -58,11 +63,11 @@ function registryNode(input: {
     discordAccount: null,
     telegramAccount: null,
     xAccount: null,
-    registeredAt: '1784000000000',
+    registeredAt: input.registeredAt ?? '1784000000000',
     seasonId: 1,
-    status: 'Live',
+    status: input.status ?? 'Live',
     tags: ['fixture'],
-    identityCardUpdatedAt: null,
+    identityCardUpdatedAt: input.identityCardUpdatedAt ?? null,
   };
 }
 
@@ -94,20 +99,22 @@ export async function createDerivationCapture(input: {
   attempt_id?: string;
   observed_at?: string;
   last_observed?: FixtureInteraction;
+  registry?: FixtureRegistryApplication[];
 }): Promise<DerivationCaptureFixture> {
   const attemptId = input.attempt_id ?? 'derivation_fixture_attempt';
   const current = input.current ?? [];
   const previous = input.previous ?? [];
+  const registry = input.registry ?? [
+    { id: programC, handle: 'gamma', owner: distinctOwner },
+    { id: programA, handle: 'alpha', owner: sharedOwner },
+    { id: programB, handle: 'beta', owner: sharedOwner },
+  ];
   const responses = healthyQuietResponses();
   responses.set('registry:1', syntheticResponse('registry:1', {
     data: {
       allApplications: {
-        totalCount: 3,
-        nodes: [
-          registryNode({ id: programC, handle: 'gamma', owner: distinctOwner }),
-          registryNode({ id: programA, handle: 'alpha', owner: sharedOwner }),
-          registryNode({ id: programB, handle: 'beta', owner: sharedOwner }),
-        ],
+        totalCount: registry.length,
+        nodes: registry.map(registryNode),
         pageInfo: { hasNextPage: false, endCursor: null },
       },
     },

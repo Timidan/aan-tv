@@ -21,6 +21,7 @@ describe('AAN-TV backend CLI', () => {
     expect(stdout.join('\n')).toContain('source recover');
     expect(stdout.join('\n')).toContain('identity build');
     expect(stdout.join('\n')).toContain('trace build');
+    expect(stdout.join('\n')).toContain('observe');
     expect(stderr).toEqual([]);
   });
 
@@ -216,6 +217,48 @@ describe('AAN-TV backend CLI', () => {
       attempt_id: 'attempt-01',
     }]);
     expect(JSON.parse(stdout.join('\n'))).toMatchObject({ reused: false });
+  });
+
+  test('routes a frozen observation cutoff through the accepted attempt', async () => {
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const calls: unknown[] = [];
+    const exitCode = await runCli({
+      args: [
+        'observe',
+        '--database', '/srv/aan/state.db',
+        '--attempt', 'attempt-01',
+        '--at', '2026-08-23T18:05:14.000Z',
+      ],
+      stdout: (line) => stdout.push(line),
+      stderr: (line) => stderr.push(line),
+    }, {
+      observationBuild: async (input) => {
+        calls.push(input);
+        return { semantic_sha256: 'a'.repeat(64), reused: false };
+      },
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calls).toEqual([{
+      database_path: '/srv/aan/state.db',
+      attempt_id: 'attempt-01',
+      cutoff_at: '2026-08-23T18:05:14.000Z',
+    }]);
+    expect(JSON.parse(stdout.join('\n'))).toMatchObject({ reused: false });
+    expect(stderr).toEqual([]);
+  });
+
+  test('requires an explicit observation cutoff instead of silently re-windowing', async () => {
+    const stderr: string[] = [];
+    const exitCode = await runCli({
+      args: ['observe', '--database', '/srv/aan/state.db', '--attempt', 'attempt-01'],
+      stdout: () => undefined,
+      stderr: (line) => stderr.push(line),
+    });
+
+    expect(exitCode).toBe(2);
+    expect(stderr).toEqual(['Missing required option: --at']);
   });
 
   test('does not treat a flag value that resembles help as global help', async () => {

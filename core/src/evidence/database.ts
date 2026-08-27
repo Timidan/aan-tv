@@ -38,6 +38,12 @@ const MIGRATIONS: readonly MigrationDefinition[] = Object.freeze([
     applied_at: '2026-08-23T00:00:00.000Z',
     resource: new URL('../../migrations/0002_normalized_traces.sql', import.meta.url),
   }),
+  Object.freeze({
+    version: 3,
+    name: 'signal-observations',
+    applied_at: '2026-08-23T00:00:00.000Z',
+    resource: new URL('../../migrations/0003_signal_observations.sql', import.meta.url),
+  }),
 ]);
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS.length;
