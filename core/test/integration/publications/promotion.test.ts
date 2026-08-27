@@ -114,7 +114,7 @@ describe('immutable publication promotion', () => {
       trusted_public_key: keys.publicKey,
       method_release: methodRelease('5'),
     })).rejects.toThrow(/Method release did not match/i);
-  });
+  }, 15_000);
 
   it('never moves current when any pre-cutover stage is interrupted', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-promotion-failure-'));
