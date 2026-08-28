@@ -57,6 +57,13 @@ if [[ "${phase}" == "ops" ]]; then
     fi
   done
 
+  for required_path in /usr/bin/bash /usr/bin/flock; do
+    if [[ ! -x "${required_path}" ]]; then
+      printf 'Systemd unit dependency is missing at its pinned path: %s\n' "${required_path}" >&2
+      exit 1
+    fi
+  done
+
   if [[ ! -f "${repo_dir}/web/pnpm-lock.yaml" ]]; then
     printf 'Missing web/pnpm-lock.yaml\n' >&2
     exit 1
