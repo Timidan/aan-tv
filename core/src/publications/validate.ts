@@ -1,5 +1,5 @@
 import { createPublicKey, type KeyObject } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 
 import { Value } from '@sinclair/typebox/value';
@@ -13,6 +13,13 @@ import { validateExplanationArtifact } from '../explanations/validator.js';
 import { ObservationArtifactSchema, type ObservationArtifact } from '../observations/types.js';
 import { TraceArtifactSchema, type TraceArtifact } from '../traces/types.js';
 import { buildTraceArtifact } from '../traces/builder.js';
+import {
+  CorrectionArtifactCollectionSchema,
+  EditionArtifactCollectionSchema,
+  type CorrectionArtifactCollection,
+  type EditionArtifactCollection,
+} from '../editorial/types.js';
+import { buildEditorialArtifacts } from '../editorial/build.js';
 import {
   canonicalManifestCoreBytes,
   canonicalReleaseBytes,
@@ -79,6 +86,32 @@ async function verifyBundledSchemas(publicationPath: string): Promise<void> {
     const bytes = await readFile(join(publicationPath, 'schemas', name));
     if (!bytes.equals(Buffer.from(canonicalJson(schema)))) {
       throw new Error('Bundled publication schema did not match Method code: ' + name);
+    }
+  }
+  const editorial = new Map<string, TSchema>([
+    ['editions.schema.json', EditionArtifactCollectionSchema],
+    ['corrections.schema.json', CorrectionArtifactCollectionSchema],
+  ]);
+  const present = await Promise.all([...editorial].map(async ([name]) => {
+    try {
+      await access(join(publicationPath, 'schemas', name));
+      return true;
+    } catch (error) {
+      if (error !== null && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
+        return false;
+      }
+      throw error;
+    }
+  }));
+  if (present.some(Boolean) && !present.every(Boolean)) {
+    throw new Error('Bundled publication editorial schema set was incomplete');
+  }
+  if (present.every(Boolean)) {
+    for (const [name, schema] of editorial) {
+      const bytes = await readFile(join(publicationPath, 'schemas', name));
+      if (!bytes.equals(Buffer.from(canonicalJson(schema)))) {
+        throw new Error('Bundled publication schema did not match Method code: ' + name);
+      }
     }
   }
 }
@@ -181,8 +214,12 @@ export async function verifyPublicationDirectory(
     throw new Error('Core manifest method-release checksum mismatch');
   }
 
-  const expectedNames = ['explanations', 'normalization', 'observations', 'traces'];
-  if (JSON.stringify(Object.keys(manifest.artifacts).sort()) !== JSON.stringify(expectedNames)) {
+  const baseNames = ['explanations', 'normalization', 'observations', 'traces'];
+  const editorialNames = ['corrections', 'editions', ...baseNames].sort();
+  const actualNames = Object.keys(manifest.artifacts).sort();
+  const hasBaseSet = JSON.stringify(actualNames) === JSON.stringify(baseNames);
+  const hasEditorialSet = JSON.stringify(actualNames) === JSON.stringify(editorialNames);
+  if (!hasBaseSet && !hasEditorialSet) {
     throw new Error('Core manifest artifact set was incomplete');
   }
   const normalization = await exactCanonicalArtifact<NormalizationArtifact>({
@@ -211,6 +248,28 @@ export async function verifyPublicationDirectory(
   });
   validateDerivedArtifactHashes({ normalization, traces, observations });
   validateExplanationArtifact(explanations);
+  const recomputedEditorial = buildEditorialArtifacts(inputPack.editorial_inputs);
+  if (hasEditorialSet) {
+    const editions = await exactCanonicalArtifact<EditionArtifactCollection>({
+      publication_path: publicationPath,
+      manifest,
+      name: 'editions',
+      schema: EditionArtifactCollectionSchema,
+    });
+    const corrections = await exactCanonicalArtifact<CorrectionArtifactCollection>({
+      publication_path: publicationPath,
+      manifest,
+      name: 'corrections',
+      schema: CorrectionArtifactCollectionSchema,
+    });
+    if (canonicalJson(recomputedEditorial.editions) !== canonicalJson(editions)
+      || canonicalJson(recomputedEditorial.corrections) !== canonicalJson(corrections)) {
+      throw new Error('Publication editorial artifact derivation failed');
+    }
+  } else if (recomputedEditorial.editions.editions.length > 0
+    || recomputedEditorial.corrections.corrections.length > 0) {
+    throw new Error('Legacy Publication omitted non-empty editorial artifacts');
+  }
 
   if (normalization.attempt_id !== inputPack.attempt_id
     || normalization.attempt_id !== manifest.evidence.attempt_id

@@ -7,6 +7,11 @@ import { sha256Bytes, syncDirectory, writeDurableFile } from '../capture/files.j
 import { CaptureStore } from '../capture/store.js';
 import { CaptureAttemptSchema, type CaptureAttempt } from '../contracts/index.js';
 import { canonicalJson } from '../evidence/canonical.js';
+import {
+  type CorrectionArtifactCollection,
+  type EditionArtifactCollection,
+} from '../editorial/types.js';
+import { buildEditorialArtifacts } from '../editorial/build.js';
 import type { NormalizationArtifact } from '../evidence/normalize.js';
 import {
   deriveAndPersistExplanations,
@@ -23,6 +28,8 @@ export interface PublicationArtifacts {
   traces: TraceArtifact;
   observations: ObservationArtifact;
   explanations: ExplanationDerivationResult['artifact'];
+  editions: EditionArtifactCollection;
+  corrections: CorrectionArtifactCollection;
 }
 
 export interface DerivedPublicationArtifacts {
@@ -113,6 +120,7 @@ export async function derivePublicationArtifacts(input: {
     traces: traceResult.trace_artifact,
     observations: observationResult.artifact,
     explanations: explanationResult.artifact,
+    ...buildEditorialArtifacts(pack.editorial_inputs),
   };
   const outputPath = join(input.clean_path, 'artifacts');
   await mkdir(outputPath);

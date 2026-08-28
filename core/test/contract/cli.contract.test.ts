@@ -372,6 +372,9 @@ describe('AAN-TV backend CLI', () => {
         'publish', 'build', '--database', '/srv/aan/state.db', '--attempt', 'attempt-01',
         '--out', '/srv/aan/publications', '--key', '/run/keys/publication.pem',
         '--key-id', 'key-01', '--publisher', 'aan-tv',
+        '--editorial-root', '/srv/aan/editorial',
+        '--predecessor', 'pub_' + 'a'.repeat(64),
+        '--correction-of', 'pub_' + 'a'.repeat(64),
       ],
       stdout: (line) => stdout.push(line),
       stderr: () => undefined,
@@ -400,6 +403,9 @@ describe('AAN-TV backend CLI', () => {
         private_key_path: '/run/keys/publication.pem',
         key_id: 'key-01',
         publisher_id: 'aan-tv',
+        editorial_root: '/srv/aan/editorial',
+        predecessor_publication_id: 'pub_' + 'a'.repeat(64),
+        correction_of_publication_id: 'pub_' + 'a'.repeat(64),
       } },
       { verify: {
         publication_path: '/srv/aan/publications/pub_01',
@@ -446,6 +452,142 @@ describe('AAN-TV backend CLI', () => {
       public_base_url: 'https://aan.tv',
     }]);
     expect(JSON.parse(output[0]!)).toMatchObject({ listening: true });
+  });
+
+  test('routes the isolated intake server and dispute lifecycle through explicit spool paths', async () => {
+    const calls: unknown[] = [];
+    const output: string[] = [];
+    const dependencies = {
+      intakeServerServe: async (input: unknown) => {
+        calls.push({ serve: input });
+        return { listening: true, origin: 'http://127.0.0.1:4318' };
+      },
+      disputeTriage: async (input: unknown) => {
+        calls.push({ triage: input });
+        return { state: 'triaged' };
+      },
+      disputeClose: async (input: unknown) => {
+        calls.push({ close: input });
+        return { state: 'closed' };
+      },
+      disputeRetain: async (input: unknown) => {
+        calls.push({ retain: input });
+        return { rejected_private_deleted: 0, closed_contacts_deleted: 0 };
+      },
+      disputeIngest: async (input: unknown) => {
+        calls.push({ ingest: input });
+        return { receipt_count: 0, public_case_count: 0 };
+      },
+    };
+    expect(await runCli({
+      args: [
+        'intake', 'serve', '--spool', '/srv/aan/intake',
+        '--rate-limit-secret-file', '/run/keys/intake-rate-limit',
+        '--host', '127.0.0.1', '--port', '4318', '--cors-origin', 'https://aan.tv',
+      ],
+      stdout: (line) => output.push(line),
+      stderr: (line) => output.push(line),
+    }, dependencies)).toBe(0);
+    expect(await runCli({
+      args: [
+        'dispute', 'triage', 'receipt_' + 'A'.repeat(43),
+        '--spool', '/srv/aan/intake', '--decision', 'open', '--operator', 'editor-01',
+      ],
+      stdout: (line) => output.push(line),
+      stderr: (line) => output.push(line),
+    }, dependencies)).toBe(0);
+    expect(await runCli({
+      args: [
+        'dispute', 'close', 'case_' + 'b'.repeat(32),
+        '--spool', '/srv/aan/intake', '--operator', 'editor-02',
+        '--correction-publication', 'pub_' + 'c'.repeat(64),
+      ],
+      stdout: (line) => output.push(line),
+      stderr: (line) => output.push(line),
+    }, dependencies)).toBe(0);
+    expect(await runCli({
+      args: ['dispute', 'retain', '--spool', '/srv/aan/intake'],
+      stdout: (line) => output.push(line),
+      stderr: (line) => output.push(line),
+    }, dependencies)).toBe(0);
+    expect(await runCli({
+      args: [
+        'dispute', 'ingest', '--spool', '/srv/aan/intake',
+        '--database', '/srv/aan/state.sqlite',
+      ],
+      stdout: (line) => output.push(line),
+      stderr: (line) => output.push(line),
+    }, dependencies)).toBe(0);
+    expect(calls).toEqual([
+      { serve: {
+        spool_root: '/srv/aan/intake',
+        rate_limit_secret_path: '/run/keys/intake-rate-limit',
+        host: '127.0.0.1',
+        port: 4318,
+        cors_origin: 'https://aan.tv',
+      } },
+      { triage: {
+        spool_root: '/srv/aan/intake',
+        receipt_token: 'receipt_' + 'A'.repeat(43),
+        decision: 'open',
+        operator_id: 'editor-01',
+      } },
+      { close: {
+        spool_root: '/srv/aan/intake',
+        public_case_id: 'case_' + 'b'.repeat(32),
+        operator_id: 'editor-02',
+        correction_publication_id: 'pub_' + 'c'.repeat(64),
+      } },
+      { retain: { spool_root: '/srv/aan/intake' } },
+      { ingest: {
+        spool_root: '/srv/aan/intake',
+        database_path: '/srv/aan/state.sqlite',
+      } },
+    ]);
+  });
+
+  test('routes Edition and correction validation through explicit trust anchors', async () => {
+    const calls: unknown[] = [];
+    const dependencies = {
+      editionValidate: async (input: unknown) => {
+        calls.push({ edition: input });
+        return { valid: true };
+      },
+      correctionValidate: async (input: unknown) => {
+        calls.push({ correction: input });
+        return { valid: true };
+      },
+    };
+    expect(await runCli({
+      args: [
+        'edition', 'validate', 'editorial/editions/edition-0.md',
+        '--publication-root', '/srv/aan/publications',
+        '--public-key', '/etc/aan/publication.pub',
+      ],
+      stdout: () => undefined,
+      stderr: () => undefined,
+    }, dependencies)).toBe(0);
+    expect(await runCli({
+      args: [
+        'correction', 'validate', 'editorial/corrections/fix-001.json',
+        '--publication-root', '/srv/aan/publications',
+        '--public-key', '/etc/aan/publication.pub',
+      ],
+      stdout: () => undefined,
+      stderr: () => undefined,
+    }, dependencies)).toBe(0);
+    expect(calls).toEqual([
+      { edition: {
+        edition_path: process.cwd().replace(/\/core$/, '') + '/editorial/editions/edition-0.md',
+        publication_root: '/srv/aan/publications',
+        public_key_path: '/etc/aan/publication.pub',
+      } },
+      { correction: {
+        correction_path: process.cwd().replace(/\/core$/, '') + '/editorial/corrections/fix-001.json',
+        publication_root: '/srv/aan/publications',
+        public_key_path: '/etc/aan/publication.pub',
+      } },
+    ]);
   });
 
   test('uses a distinct exit code for an expected withheld capture', async () => {

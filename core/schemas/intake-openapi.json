@@ -1,0 +1,627 @@
+{
+  "components": {
+    "schemas": {
+      "DisputeIntake": {
+        "$id": "https://aan.tv/schemas/dispute-intake.schema.json",
+        "additionalProperties": false,
+        "properties": {
+          "honeypot": {
+            "const": "",
+            "type": "string"
+          },
+          "private_contact": {
+            "anyOf": [
+              {
+                "maxLength": 320,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "const": "incorrect_fact",
+                "type": "string"
+              },
+              {
+                "const": "missing_context",
+                "type": "string"
+              },
+              {
+                "const": "identity_declaration",
+                "type": "string"
+              },
+              {
+                "const": "source_coverage",
+                "type": "string"
+              },
+              {
+                "const": "other",
+                "type": "string"
+              }
+            ]
+          },
+          "schema_version": {
+            "const": 1,
+            "type": "number"
+          },
+          "supporting_text": {
+            "maxLength": 4000,
+            "minLength": 20,
+            "type": "string"
+          },
+          "supporting_urls": {
+            "items": {
+              "maxLength": 2048,
+              "minLength": 8,
+              "pattern": "^https://[^\\s]+$",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array",
+            "uniqueItems": true
+          },
+          "target": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^pub_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "publication",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^0x[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "agent",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^(?:trace|cluster)_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "trace",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^obs_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "observation",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "schema_version",
+          "target",
+          "reason",
+          "supporting_text",
+          "supporting_urls",
+          "private_contact",
+          "honeypot"
+        ],
+        "type": "object"
+      },
+      "DisputePublicCase": {
+        "$id": "https://aan.tv/schemas/dispute-public.schema.json",
+        "additionalProperties": false,
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "correction_publication_id": {
+            "anyOf": [
+              {
+                "pattern": "^pub_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "opened_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "public_case_id": {
+            "pattern": "^case_[a-f0-9]{32}$",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "const": "incorrect_fact",
+                "type": "string"
+              },
+              {
+                "const": "missing_context",
+                "type": "string"
+              },
+              {
+                "const": "identity_declaration",
+                "type": "string"
+              },
+              {
+                "const": "source_coverage",
+                "type": "string"
+              },
+              {
+                "const": "other",
+                "type": "string"
+              }
+            ]
+          },
+          "schema_version": {
+            "const": 1,
+            "type": "number"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "const": "open",
+                "type": "string"
+              },
+              {
+                "const": "under_review",
+                "type": "string"
+              },
+              {
+                "const": "resolved",
+                "type": "string"
+              },
+              {
+                "const": "closed",
+                "type": "string"
+              }
+            ]
+          },
+          "target": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^pub_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "publication",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^0x[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "agent",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^(?:trace|cluster)_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "trace",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^obs_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "observation",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "updated_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "public_case_id",
+          "state",
+          "target",
+          "reason",
+          "opened_at",
+          "updated_at",
+          "closed_at",
+          "correction_publication_id"
+        ],
+        "type": "object"
+      },
+      "DisputeReceipt": {
+        "$id": "https://aan.tv/schemas/dispute-receipt.schema.json",
+        "additionalProperties": false,
+        "properties": {
+          "public_case_id": {
+            "anyOf": [
+              {
+                "pattern": "^case_[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receipt_token": {
+            "pattern": "^receipt_[A-Za-z0-9_-]{43}$",
+            "type": "string"
+          },
+          "received_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "type": "number"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "const": "received",
+                "type": "string"
+              },
+              {
+                "const": "triaged",
+                "type": "string"
+              },
+              {
+                "const": "rejected",
+                "type": "string"
+              },
+              {
+                "const": "expired",
+                "type": "string"
+              },
+              {
+                "const": "closed",
+                "type": "string"
+              }
+            ]
+          },
+          "updated_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "receipt_token",
+          "state",
+          "received_at",
+          "updated_at",
+          "public_case_id"
+        ],
+        "type": "object"
+      },
+      "Problem": {
+        "$id": "https://aan.tv/schemas/api-problem.schema.json",
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "instance": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "maximum": 599,
+            "minimum": 400,
+            "type": "integer"
+          },
+          "title": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": {
+            "pattern": "^https://aan\\.tv/problems/[a-z0-9-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Bounded anonymous dispute intake isolated from the canonical read API. Submitted text, links, contact data, IP hashes, and operator notes are never returned by public status resources.",
+    "title": "AAN-TV dispute intake interface",
+    "version": "1.0.0-rc.1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/intake/v1/cases/{publicCaseId}": {
+      "get": {
+        "operationId": "getPublicDisputeCase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "publicCaseId",
+            "required": true,
+            "schema": {
+              "pattern": "^case_[a-f0-9]{32}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputePublicCase"
+                }
+              }
+            },
+            "description": "Public dispute case"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Public case was not found"
+          }
+        },
+        "summary": "Read one triaged public case without private submission fields"
+      }
+    },
+    "/intake/v1/disputes": {
+      "post": {
+        "operationId": "submitDispute",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisputeIntake"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeReceipt"
+                }
+              }
+            },
+            "description": "Private non-enumerable receipt accepted"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid dispute submission"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Origin policy rejected the request"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request exceeded 16 KiB"
+          },
+          "415": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request was not strict JSON"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Rotating IP-hash limit exceeded"
+          }
+        },
+        "summary": "Submit one bounded dispute without remote URL fetching"
+      }
+    },
+    "/intake/v1/disputes/{receiptToken}/status": {
+      "get": {
+        "operationId": "getDisputeReceiptStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receiptToken",
+            "required": true,
+            "schema": {
+              "pattern": "^receipt_[A-Za-z0-9_-]{43}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisputeReceipt"
+                }
+              }
+            },
+            "description": "Dispute receipt status"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Receipt was not found"
+          }
+        },
+        "summary": "Read only receipt state, timestamps, and an optional public case ID"
+      }
+    },
+    "/intake/v1/openapi.json": {
+      "get": {
+        "operationId": "getIntakeOpenApi",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "required": [
+                    "openapi",
+                    "info",
+                    "paths"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OpenAPI 3.1 document"
+          }
+        },
+        "summary": "Download this isolated OpenAPI 3.1 contract"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

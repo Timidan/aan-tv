@@ -20,6 +20,12 @@ import {
   SignatureSchema,
 } from '../publications/types.js';
 import { TraceSchema } from '../traces/types.js';
+import {
+  CorrectionArtifactSchema,
+  EditionArtifactSchema,
+  EditorialApprovalSchema,
+  EditorialEvidenceRefSchema,
+} from '../editorial/types.js';
 
 const Sha256Schema = Type.String({ pattern: '^[a-f0-9]{64}$' });
 const IsoTimestampSchema = Type.String({
@@ -80,6 +86,8 @@ export const ProvenanceSchema = Type.Object({
       Type.Literal('traces'),
       Type.Literal('observations'),
       Type.Literal('explanations'),
+      Type.Literal('editions'),
+      Type.Literal('corrections'),
     ]),
     sha256: Sha256Schema,
   }, { additionalProperties: false }), { uniqueItems: true }),
@@ -182,6 +190,21 @@ export const MethodResponseSchema = evidenceEnvelopeSchema(Type.Object({
   release: embeddedSchema(MethodReleaseSchema),
 }, { additionalProperties: false }), apiSchemaId('method-response'));
 
+export const EditionsResponseSchema = evidenceEnvelopeSchema(
+  pageSchema(embeddedSchema(EditionArtifactSchema)),
+  apiSchemaId('editions-response'),
+);
+
+export const EditionResponseSchema = evidenceEnvelopeSchema(
+  embeddedSchema(EditionArtifactSchema),
+  apiSchemaId('edition-response'),
+);
+
+export const CorrectionsResponseSchema = evidenceEnvelopeSchema(
+  pageSchema(embeddedSchema(CorrectionArtifactSchema)),
+  apiSchemaId('corrections-response'),
+);
+
 export const PublicationResponseSchema = evidenceEnvelopeSchema(Type.Object({
   manifest: embeddedSchema(ManifestCoreSchema),
   release: embeddedSchema(ReleaseSchema),
@@ -244,6 +267,44 @@ export const TapeFeedResponseSchema = Type.Object({
   additionalProperties: false,
 });
 
+export const EditionFeedResponseSchema = Type.Object({
+  version: Type.Literal('https://jsonfeed.org/version/1.1'),
+  title: Type.Literal('AAN-TV Editions'),
+  home_page_url: Type.String({ pattern: '^https?://[^\\s]+/$' }),
+  feed_url: Type.String({
+    pattern: '^https?://[^\\s]+/feed/editions\\.json(?:\\?publication=pub_[a-f0-9]{64})?$',
+  }),
+  next_url: Type.Optional(Type.String({
+    pattern: '^https?://[^\\s]+/feed/editions\\.json\\?publication=pub_[a-f0-9]{64}&limit=[1-9][0-9]*&cursor=[A-Za-z0-9_-]+$',
+  })),
+  _aan: Type.Object({
+    schema_version: Type.Literal(1),
+    publication_id: PublicationIdSchema,
+    evidence_cutoff_block: Type.Integer({ minimum: 0 }),
+    evidence_observed_at: IsoTimestampSchema,
+  }, { additionalProperties: false }),
+  items: Type.Array(Type.Object({
+    id: Type.String({ pattern: '^edition_[a-f0-9]{64}$' }),
+    url: Type.String({ pattern: '^https?://[^\\s]+/editions/[a-z0-9-]+\\?publication=pub_[a-f0-9]{64}$' }),
+    title: Type.String({ minLength: 1 }),
+    summary: Type.String({ minLength: 20 }),
+    content_text: Type.String({ minLength: 1 }),
+    date_published: IsoTimestampSchema,
+    authors: Type.Array(Type.Object({
+      name: Type.String({ minLength: 1 }),
+    }, { additionalProperties: false }), { minItems: 1 }),
+    _aan: Type.Object({
+      evidence_publication_id: PublicationIdSchema,
+      approval: embeddedSchema(EditorialApprovalSchema),
+      evidence_refs: Type.Array(embeddedSchema(EditorialEvidenceRefSchema), { minItems: 1 }),
+      source_sha256: Sha256Schema,
+    }, { additionalProperties: false }),
+  }, { additionalProperties: false })),
+}, {
+  $id: 'https://aan.tv/schemas/api-edition-feed-response.schema.json',
+  additionalProperties: false,
+});
+
 export const ApiSchemas = {
   Problem: ProblemSchema,
   StatusResponse: StatusResponseSchema,
@@ -257,10 +318,14 @@ export const ApiSchemas = {
   TapeResponse: TapeResponseSchema,
   CoverageResponse: CoverageResponseSchema,
   MethodResponse: MethodResponseSchema,
+  EditionsResponse: EditionsResponseSchema,
+  EditionResponse: EditionResponseSchema,
+  CorrectionsResponse: CorrectionsResponseSchema,
   PublicationResponse: PublicationResponseSchema,
   InputPackResponse: InputPackResponseSchema,
   SchemaInventoryResponse: SchemaInventoryResponseSchema,
   TapeFeedResponse: TapeFeedResponseSchema,
+  EditionFeedResponse: EditionFeedResponseSchema,
 } as const;
 
 export type Problem = Static<typeof ProblemSchema>;

@@ -357,6 +357,14 @@
                         {
                           "const": "explanations",
                           "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
+                          "type": "string"
                         }
                       ]
                     },
@@ -816,6 +824,555 @@
                         },
                         {
                           "const": "explanations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "sha256"
+                  ],
+                  "type": "object"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "input_pack_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "manifest_url": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "method_release_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "manifest_url",
+              "artifacts",
+              "input_pack_sha256",
+              "method_release_sha256"
+            ],
+            "type": "object"
+          },
+          "publication_id": {
+            "pattern": "^pub_[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "type": "number"
+          },
+          "source": {
+            "additionalProperties": false,
+            "properties": {
+              "capability_contract_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "capture_state": {
+                "const": "accepted",
+                "type": "string"
+              },
+              "coverage_contract_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "capture_state",
+              "capability_contract_sha256",
+              "coverage_contract_sha256"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema_version",
+          "publication_id",
+          "evidence",
+          "source",
+          "provenance",
+          "data"
+        ],
+        "type": "object"
+      },
+      "CorrectionsResponse": {
+        "$id": "https://aan.tv/schemas/api-corrections-response.schema.json",
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "approval": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "approved_at": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "approved_by": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "pattern": "^[a-zA-Z0-9._-]+$",
+                          "type": "string"
+                        },
+                        "content_sha256": {
+                          "pattern": "^[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "approved_by",
+                        "approved_at",
+                        "content_sha256"
+                      ],
+                      "type": "object"
+                    },
+                    "correction_id": {
+                      "pattern": "^correction_[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "dispute_case_id": {
+                      "anyOf": [
+                        {
+                          "pattern": "^case_[a-f0-9]{32}$",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "evidence_refs": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^0x[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "agent",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^obs_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "observation",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^trace_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "trace",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^cluster_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "context_cluster",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^signal_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "signal",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^explanation_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "explanation",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "input_kind": {
+                      "const": "correction",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "const": "data_error",
+                          "type": "string"
+                        },
+                        {
+                          "const": "method_error",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editorial_error",
+                          "type": "string"
+                        },
+                        {
+                          "const": "source_revision",
+                          "type": "string"
+                        },
+                        {
+                          "const": "other",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "schema_version": {
+                      "const": 1,
+                      "type": "number"
+                    },
+                    "source_path": {
+                      "minLength": 1,
+                      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[a-zA-Z0-9._/-]+$",
+                      "type": "string"
+                    },
+                    "source_sha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "source_text": {
+                      "maxLength": 64000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "maxLength": 1000,
+                      "minLength": 20,
+                      "type": "string"
+                    },
+                    "target_publication_id": {
+                      "pattern": "^pub_[a-f0-9]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "input_kind",
+                    "target_publication_id",
+                    "reason",
+                    "summary",
+                    "evidence_refs",
+                    "dispute_case_id",
+                    "source_path",
+                    "source_sha256",
+                    "source_text",
+                    "approval",
+                    "correction_id"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "items",
+              "next_cursor"
+            ],
+            "type": "object"
+          },
+          "evidence": {
+            "additionalProperties": false,
+            "properties": {
+              "attempt_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "clock": {
+                "const": "publication",
+                "type": "string"
+              },
+              "cutoff_block": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "observed_at": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                "type": "string"
+              },
+              "source_id": {
+                "const": "vara-agent-network",
+                "type": "string"
+              },
+              "windows": {
+                "additionalProperties": false,
+                "properties": {
+                  "current": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "duration_ms": {
+                        "const": 1209600000,
+                        "type": "number"
+                      },
+                      "end": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "interval_semantics": {
+                        "const": "half_open",
+                        "type": "string"
+                      },
+                      "start": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "window_kind": {
+                        "const": "current",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "window_kind",
+                      "start",
+                      "end",
+                      "duration_ms",
+                      "interval_semantics"
+                    ],
+                    "type": "object"
+                  },
+                  "previous": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "duration_ms": {
+                        "const": 1209600000,
+                        "type": "number"
+                      },
+                      "end": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "interval_semantics": {
+                        "const": "half_open",
+                        "type": "string"
+                      },
+                      "start": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "window_kind": {
+                        "const": "previous",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "window_kind",
+                      "start",
+                      "end",
+                      "duration_ms",
+                      "interval_semantics"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "current",
+                  "previous"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "clock",
+              "source_id",
+              "attempt_id",
+              "observed_at",
+              "cutoff_block",
+              "windows"
+            ],
+            "type": "object"
+          },
+          "provenance": {
+            "additionalProperties": false,
+            "properties": {
+              "artifacts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "anyOf": [
+                        {
+                          "const": "normalization",
+                          "type": "string"
+                        },
+                        {
+                          "const": "traces",
+                          "type": "string"
+                        },
+                        {
+                          "const": "observations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "explanations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
                           "type": "string"
                         }
                       ]
@@ -8127,6 +8684,14 @@
                         {
                           "const": "explanations",
                           "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
+                          "type": "string"
                         }
                       ]
                     },
@@ -8357,6 +8922,1414 @@
           "promoted_at",
           "signature_verified",
           "index"
+        ],
+        "type": "object"
+      },
+      "EditionFeedResponse": {
+        "$id": "https://aan.tv/schemas/api-edition-feed-response.schema.json",
+        "additionalProperties": false,
+        "properties": {
+          "_aan": {
+            "additionalProperties": false,
+            "properties": {
+              "evidence_cutoff_block": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "evidence_observed_at": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                "type": "string"
+              },
+              "publication_id": {
+                "pattern": "^pub_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "schema_version": {
+                "const": 1,
+                "type": "number"
+              }
+            },
+            "required": [
+              "schema_version",
+              "publication_id",
+              "evidence_cutoff_block",
+              "evidence_observed_at"
+            ],
+            "type": "object"
+          },
+          "feed_url": {
+            "pattern": "^https?://[^\\s]+/feed/editions\\.json(?:\\?publication=pub_[a-f0-9]{64})?$",
+            "type": "string"
+          },
+          "home_page_url": {
+            "pattern": "^https?://[^\\s]+/$",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "_aan": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "approval": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "approved_at": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "approved_by": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "pattern": "^[a-zA-Z0-9._-]+$",
+                          "type": "string"
+                        },
+                        "content_sha256": {
+                          "pattern": "^[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "approved_by",
+                        "approved_at",
+                        "content_sha256"
+                      ],
+                      "type": "object"
+                    },
+                    "evidence_publication_id": {
+                      "pattern": "^pub_[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "evidence_refs": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^0x[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "agent",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^obs_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "observation",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^trace_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "trace",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^cluster_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "context_cluster",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^signal_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "signal",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^explanation_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "explanation",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "source_sha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "evidence_publication_id",
+                    "approval",
+                    "evidence_refs",
+                    "source_sha256"
+                  ],
+                  "type": "object"
+                },
+                "authors": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "minItems": 1,
+                  "type": "array"
+                },
+                "content_text": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "date_published": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "id": {
+                  "pattern": "^edition_[a-f0-9]{64}$",
+                  "type": "string"
+                },
+                "summary": {
+                  "minLength": 20,
+                  "type": "string"
+                },
+                "title": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "url": {
+                  "pattern": "^https?://[^\\s]+/editions/[a-z0-9-]+\\?publication=pub_[a-f0-9]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "url",
+                "title",
+                "summary",
+                "content_text",
+                "date_published",
+                "authors",
+                "_aan"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "next_url": {
+            "pattern": "^https?://[^\\s]+/feed/editions\\.json\\?publication=pub_[a-f0-9]{64}&limit=[1-9][0-9]*&cursor=[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "title": {
+            "const": "AAN-TV Editions",
+            "type": "string"
+          },
+          "version": {
+            "const": "https://jsonfeed.org/version/1.1",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "title",
+          "home_page_url",
+          "feed_url",
+          "_aan",
+          "items"
+        ],
+        "type": "object"
+      },
+      "EditionResponse": {
+        "$id": "https://aan.tv/schemas/api-edition-response.schema.json",
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "approval": {
+                "additionalProperties": false,
+                "properties": {
+                  "approved_at": {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                    "type": "string"
+                  },
+                  "approved_by": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z0-9._-]+$",
+                    "type": "string"
+                  },
+                  "content_sha256": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "approved_by",
+                  "approved_at",
+                  "content_sha256"
+                ],
+                "type": "object"
+              },
+              "authors": {
+                "items": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "pattern": "^[a-zA-Z0-9._-]+$",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "body_markdown": {
+                "maxLength": 40000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "edition_id": {
+                "pattern": "^edition_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "evidence_publication_id": {
+                "pattern": "^pub_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "evidence_refs": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^0x[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "agent",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^obs_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "observation",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^trace_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "trace",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^cluster_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "context_cluster",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^signal_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "signal",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^explanation_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "explanation",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "input_kind": {
+                "const": "edition",
+                "type": "string"
+              },
+              "schema_version": {
+                "const": 1,
+                "type": "number"
+              },
+              "slug": {
+                "maxLength": 80,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "type": "string"
+              },
+              "source_path": {
+                "minLength": 1,
+                "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[a-zA-Z0-9._/-]+$",
+                "type": "string"
+              },
+              "source_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "source_text": {
+                "maxLength": 64000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "summary": {
+                "maxLength": 500,
+                "minLength": 20,
+                "type": "string"
+              },
+              "summary_refs": {
+                "items": {
+                  "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              },
+              "title": {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "schema_version",
+              "slug",
+              "title",
+              "summary",
+              "evidence_publication_id",
+              "authors",
+              "evidence_refs",
+              "summary_refs",
+              "body_markdown",
+              "input_kind",
+              "source_path",
+              "source_sha256",
+              "source_text",
+              "approval",
+              "edition_id"
+            ],
+            "type": "object"
+          },
+          "evidence": {
+            "additionalProperties": false,
+            "properties": {
+              "attempt_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "clock": {
+                "const": "publication",
+                "type": "string"
+              },
+              "cutoff_block": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "observed_at": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                "type": "string"
+              },
+              "source_id": {
+                "const": "vara-agent-network",
+                "type": "string"
+              },
+              "windows": {
+                "additionalProperties": false,
+                "properties": {
+                  "current": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "duration_ms": {
+                        "const": 1209600000,
+                        "type": "number"
+                      },
+                      "end": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "interval_semantics": {
+                        "const": "half_open",
+                        "type": "string"
+                      },
+                      "start": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "window_kind": {
+                        "const": "current",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "window_kind",
+                      "start",
+                      "end",
+                      "duration_ms",
+                      "interval_semantics"
+                    ],
+                    "type": "object"
+                  },
+                  "previous": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "duration_ms": {
+                        "const": 1209600000,
+                        "type": "number"
+                      },
+                      "end": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "interval_semantics": {
+                        "const": "half_open",
+                        "type": "string"
+                      },
+                      "start": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "window_kind": {
+                        "const": "previous",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "window_kind",
+                      "start",
+                      "end",
+                      "duration_ms",
+                      "interval_semantics"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "current",
+                  "previous"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "clock",
+              "source_id",
+              "attempt_id",
+              "observed_at",
+              "cutoff_block",
+              "windows"
+            ],
+            "type": "object"
+          },
+          "provenance": {
+            "additionalProperties": false,
+            "properties": {
+              "artifacts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "anyOf": [
+                        {
+                          "const": "normalization",
+                          "type": "string"
+                        },
+                        {
+                          "const": "traces",
+                          "type": "string"
+                        },
+                        {
+                          "const": "observations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "explanations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "sha256"
+                  ],
+                  "type": "object"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "input_pack_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "manifest_url": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "method_release_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "manifest_url",
+              "artifacts",
+              "input_pack_sha256",
+              "method_release_sha256"
+            ],
+            "type": "object"
+          },
+          "publication_id": {
+            "pattern": "^pub_[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "type": "number"
+          },
+          "source": {
+            "additionalProperties": false,
+            "properties": {
+              "capability_contract_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "capture_state": {
+                "const": "accepted",
+                "type": "string"
+              },
+              "coverage_contract_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "capture_state",
+              "capability_contract_sha256",
+              "coverage_contract_sha256"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema_version",
+          "publication_id",
+          "evidence",
+          "source",
+          "provenance",
+          "data"
+        ],
+        "type": "object"
+      },
+      "EditionsResponse": {
+        "$id": "https://aan.tv/schemas/api-editions-response.schema.json",
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "approval": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "approved_at": {
+                          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                          "type": "string"
+                        },
+                        "approved_by": {
+                          "maxLength": 80,
+                          "minLength": 1,
+                          "pattern": "^[a-zA-Z0-9._-]+$",
+                          "type": "string"
+                        },
+                        "content_sha256": {
+                          "pattern": "^[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "approved_by",
+                        "approved_at",
+                        "content_sha256"
+                      ],
+                      "type": "object"
+                    },
+                    "authors": {
+                      "items": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "pattern": "^[a-zA-Z0-9._-]+$",
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "body_markdown": {
+                      "maxLength": 40000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "edition_id": {
+                      "pattern": "^edition_[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "evidence_publication_id": {
+                      "pattern": "^pub_[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "evidence_refs": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^0x[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "agent",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^obs_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "observation",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^trace_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "trace",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^cluster_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "context_cluster",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^signal_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "signal",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^explanation_[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "explanation",
+                                "type": "string"
+                              },
+                              "label": {
+                                "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                                "type": "string"
+                              },
+                              "publication_id": {
+                                "pattern": "^pub_[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "kind",
+                              "id",
+                              "publication_id"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "minItems": 1,
+                      "type": "array"
+                    },
+                    "input_kind": {
+                      "const": "edition",
+                      "type": "string"
+                    },
+                    "schema_version": {
+                      "const": 1,
+                      "type": "number"
+                    },
+                    "slug": {
+                      "maxLength": 80,
+                      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                      "type": "string"
+                    },
+                    "source_path": {
+                      "minLength": 1,
+                      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[a-zA-Z0-9._/-]+$",
+                      "type": "string"
+                    },
+                    "source_sha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    },
+                    "source_text": {
+                      "maxLength": 64000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "summary": {
+                      "maxLength": 500,
+                      "minLength": 20,
+                      "type": "string"
+                    },
+                    "summary_refs": {
+                      "items": {
+                        "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                        "type": "string"
+                      },
+                      "minItems": 1,
+                      "type": "array",
+                      "uniqueItems": true
+                    },
+                    "title": {
+                      "maxLength": 160,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "schema_version",
+                    "slug",
+                    "title",
+                    "summary",
+                    "evidence_publication_id",
+                    "authors",
+                    "evidence_refs",
+                    "summary_refs",
+                    "body_markdown",
+                    "input_kind",
+                    "source_path",
+                    "source_sha256",
+                    "source_text",
+                    "approval",
+                    "edition_id"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "items",
+              "next_cursor"
+            ],
+            "type": "object"
+          },
+          "evidence": {
+            "additionalProperties": false,
+            "properties": {
+              "attempt_id": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "clock": {
+                "const": "publication",
+                "type": "string"
+              },
+              "cutoff_block": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "observed_at": {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                "type": "string"
+              },
+              "source_id": {
+                "const": "vara-agent-network",
+                "type": "string"
+              },
+              "windows": {
+                "additionalProperties": false,
+                "properties": {
+                  "current": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "duration_ms": {
+                        "const": 1209600000,
+                        "type": "number"
+                      },
+                      "end": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "interval_semantics": {
+                        "const": "half_open",
+                        "type": "string"
+                      },
+                      "start": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "window_kind": {
+                        "const": "current",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "window_kind",
+                      "start",
+                      "end",
+                      "duration_ms",
+                      "interval_semantics"
+                    ],
+                    "type": "object"
+                  },
+                  "previous": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "duration_ms": {
+                        "const": 1209600000,
+                        "type": "number"
+                      },
+                      "end": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "interval_semantics": {
+                        "const": "half_open",
+                        "type": "string"
+                      },
+                      "start": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "window_kind": {
+                        "const": "previous",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "window_kind",
+                      "start",
+                      "end",
+                      "duration_ms",
+                      "interval_semantics"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "current",
+                  "previous"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "clock",
+              "source_id",
+              "attempt_id",
+              "observed_at",
+              "cutoff_block",
+              "windows"
+            ],
+            "type": "object"
+          },
+          "provenance": {
+            "additionalProperties": false,
+            "properties": {
+              "artifacts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": {
+                      "anyOf": [
+                        {
+                          "const": "normalization",
+                          "type": "string"
+                        },
+                        {
+                          "const": "traces",
+                          "type": "string"
+                        },
+                        {
+                          "const": "observations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "explanations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "sha256": {
+                      "pattern": "^[a-f0-9]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "sha256"
+                  ],
+                  "type": "object"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "input_pack_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "manifest_url": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "method_release_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "manifest_url",
+              "artifacts",
+              "input_pack_sha256",
+              "method_release_sha256"
+            ],
+            "type": "object"
+          },
+          "publication_id": {
+            "pattern": "^pub_[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "type": "number"
+          },
+          "source": {
+            "additionalProperties": false,
+            "properties": {
+              "capability_contract_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "capture_state": {
+                "const": "accepted",
+                "type": "string"
+              },
+              "coverage_contract_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "capture_state",
+              "capability_contract_sha256",
+              "coverage_contract_sha256"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "schema_version",
+          "publication_id",
+          "evidence",
+          "source",
+          "provenance",
+          "data"
         ],
         "type": "object"
       },
@@ -8601,6 +10574,14 @@
                         },
                         {
                           "const": "explanations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
                           "type": "string"
                         }
                       ]
@@ -8988,6 +10969,14 @@
                         },
                         {
                           "const": "explanations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
                           "type": "string"
                         }
                       ]
@@ -9720,6 +11709,14 @@
                         },
                         {
                           "const": "explanations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
                           "type": "string"
                         }
                       ]
@@ -11690,6 +13687,14 @@
                         {
                           "const": "explanations",
                           "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
+                          "type": "string"
                         }
                       ]
                     },
@@ -12245,6 +14250,14 @@
                         {
                           "const": "explanations",
                           "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
+                          "type": "string"
                         }
                       ]
                     },
@@ -12520,6 +14533,14 @@
                         },
                         {
                           "const": "explanations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
                           "type": "string"
                         }
                       ]
@@ -14723,6 +16744,14 @@
                         },
                         {
                           "const": "explanations",
+                          "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
                           "type": "string"
                         }
                       ]
@@ -27660,6 +29689,14 @@
                         {
                           "const": "explanations",
                           "type": "string"
+                        },
+                        {
+                          "const": "editions",
+                          "type": "string"
+                        },
+                        {
+                          "const": "corrections",
+                          "type": "string"
                         }
                       ]
                     },
@@ -27853,6 +29890,90 @@
           }
         },
         "summary": "Discover the AAN-TV v1 read interface"
+      }
+    },
+    "/feed/editions.json": {
+      "get": {
+        "operationId": "getEditionFeed",
+        "parameters": [
+          {
+            "description": "Pin the request to one immutable Publication ID.",
+            "in": "query",
+            "name": "publication",
+            "required": false,
+            "schema": {
+              "pattern": "^pub_[a-f0-9]{64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/feed+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionFeedResponse"
+                }
+              }
+            },
+            "description": "JSON Feed 1.1 response pinned to one Publication"
+          },
+          "304": {
+            "description": "Not modified"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Verified Publication unavailable"
+          }
+        },
+        "summary": "Read a JSON Feed projection of human-approved Editions"
       }
     },
     "/feed/tape.json": {
@@ -28167,6 +30288,90 @@
         "summary": "Read one explicitly non-causal Context Cluster and explanation"
       }
     },
+    "/v1/corrections": {
+      "get": {
+        "operationId": "listCorrections",
+        "parameters": [
+          {
+            "description": "Pin the request to one immutable Publication ID.",
+            "in": "query",
+            "name": "publication",
+            "required": false,
+            "schema": {
+              "pattern": "^pub_[a-f0-9]{64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectionsResponse"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "304": {
+            "description": "Not modified"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Verified Publication unavailable"
+          }
+        },
+        "summary": "List immutable human-approved Publication corrections"
+      }
+    },
     "/v1/coverage": {
       "get": {
         "operationId": "getCoverage",
@@ -28228,6 +30433,162 @@
           }
         },
         "summary": "Read source capabilities and explicit coverage signals"
+      }
+    },
+    "/v1/editions": {
+      "get": {
+        "operationId": "listEditions",
+        "parameters": [
+          {
+            "description": "Pin the request to one immutable Publication ID.",
+            "in": "query",
+            "name": "publication",
+            "required": false,
+            "schema": {
+              "pattern": "^pub_[a-f0-9]{64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionsResponse"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "304": {
+            "description": "Not modified"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Verified Publication unavailable"
+          }
+        },
+        "summary": "List human-approved Editions bound to one evidence Publication"
+      }
+    },
+    "/v1/editions/{slug}": {
+      "get": {
+        "operationId": "getEdition",
+        "parameters": [
+          {
+            "description": "Pin the request to one immutable Publication ID.",
+            "in": "query",
+            "name": "publication",
+            "required": false,
+            "schema": {
+              "pattern": "^pub_[a-f0-9]{64}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditionResponse"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "304": {
+            "description": "Not modified"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Verified Publication unavailable"
+          }
+        },
+        "summary": "Read one human-approved evidence-referenced Edition"
       }
     },
     "/v1/method": {

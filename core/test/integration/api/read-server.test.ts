@@ -8,6 +8,10 @@ import { createReadServer } from '../../../src/api/server.js';
 import {
   AgentsResponseSchema,
   CurrentPublicationResponseSchema,
+  CorrectionsResponseSchema,
+  EditionFeedResponseSchema,
+  EditionResponseSchema,
+  EditionsResponseSchema,
   NetworkResponseSchema,
   StatusResponseSchema,
   TapeFeedResponseSchema,
@@ -214,6 +218,53 @@ describe('publication-bound read server', () => {
     expect(secondFeedPage.statusCode).toBe(200);
     expect(secondFeedPage.json().items).toHaveLength(1);
     expect(secondFeedPage.json().items[0].id).not.toBe(firstFeedPage.items[0].id);
+  });
+
+  it('serves approved Editions, their feed, and immutable correction history', async () => {
+    const editionsResponse = await server.inject({ method: 'GET', url: '/v1/editions' });
+    expect(editionsResponse.statusCode).toBe(200);
+    const editions = editionsResponse.json();
+    expect(matches(EditionsResponseSchema, editions)).toBe(true);
+    expect(editions.data.items).toHaveLength(1);
+    expect(editions.data.items[0]).toMatchObject({
+      slug: fixture.edition_slug,
+      approval: { approved_by: 'publisher-01' },
+      evidence_publication_id: fixture.first_publication_id,
+    });
+    expect(editions.provenance.artifacts).toEqual([
+      expect.objectContaining({ name: 'editions' }),
+    ]);
+
+    const editionResponse = await server.inject({
+      method: 'GET',
+      url: '/v1/editions/' + fixture.edition_slug,
+    });
+    expect(editionResponse.statusCode).toBe(200);
+    expect(matches(EditionResponseSchema, editionResponse.json())).toBe(true);
+    expect(editionResponse.json().data.body_markdown).toContain('[[evidence:trace]]');
+
+    const corrections = await server.inject({ method: 'GET', url: '/v1/corrections' });
+    expect(corrections.statusCode).toBe(200);
+    expect(matches(CorrectionsResponseSchema, corrections.json())).toBe(true);
+    expect(corrections.json().data.items).toEqual([]);
+
+    const feedResponse = await server.inject({ method: 'GET', url: '/feed/editions.json' });
+    expect(feedResponse.statusCode).toBe(200);
+    expect(feedResponse.headers['content-type']).toContain('application/feed+json');
+    const feed = feedResponse.json();
+    expect(matches(EditionFeedResponseSchema, feed)).toBe(true);
+    expect(feed.items).toHaveLength(1);
+    expect(feed.items[0]).toMatchObject({
+      title: 'Edition 0',
+      _aan: { evidence_publication_id: fixture.first_publication_id },
+    });
+
+    const predecessorEditions = await server.inject({
+      method: 'GET',
+      url: '/v1/editions?publication=' + fixture.first_publication_id,
+    });
+    expect(predecessorEditions.statusCode).toBe(200);
+    expect(predecessorEditions.json().data.items).toEqual([]);
   });
 
   it('allows the live monitor clock to advance without changing immutable evidence', async () => {

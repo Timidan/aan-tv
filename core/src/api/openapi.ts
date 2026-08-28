@@ -237,6 +237,35 @@ export function renderOpenApiDocument() {
           parameters: pageParameters,
         }),
       },
+      '/v1/editions': {
+        get: getOperation({
+          operationId: 'listEditions',
+          summary: 'List human-approved Editions bound to one evidence Publication',
+          schema: 'EditionsResponse',
+          parameters: pageParameters,
+        }),
+      },
+      '/v1/editions/{slug}': {
+        get: getOperation({
+          operationId: 'getEdition',
+          summary: 'Read one human-approved evidence-referenced Edition',
+          schema: 'EditionResponse',
+          parameters: [publicationParameter, {
+            name: 'slug',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' },
+          }],
+        }),
+      },
+      '/v1/corrections': {
+        get: getOperation({
+          operationId: 'listCorrections',
+          summary: 'List immutable human-approved Publication corrections',
+          schema: 'CorrectionsResponse',
+          parameters: pageParameters,
+        }),
+      },
       '/v1/schemas': {
         get: getOperation({
           operationId: 'listSchemas',
@@ -288,6 +317,25 @@ export function renderOpenApiDocument() {
               content: {
                 'application/feed+json': {
                   schema: { $ref: '#/components/schemas/TapeFeedResponse' },
+                },
+              },
+            },
+            '304': { description: 'Not modified' },
+            ...problemResponses,
+          },
+        },
+      },
+      '/feed/editions.json': {
+        get: {
+          operationId: 'getEditionFeed',
+          summary: 'Read a JSON Feed projection of human-approved Editions',
+          parameters: pageParameters,
+          responses: {
+            '200': {
+              description: 'JSON Feed 1.1 response pinned to one Publication',
+              content: {
+                'application/feed+json': {
+                  schema: { $ref: '#/components/schemas/EditionFeedResponse' },
                 },
               },
             },

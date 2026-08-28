@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createPrivateKey, createPublicKey } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -12,6 +12,9 @@ import {
   type MethodConfig,
   type MethodRelease,
 } from '../../publications/index.js';
+import { parseEditionMarkdown } from '../../editorial/parse.js';
+import { parseCorrectionJson } from '../../editorial/correction.js';
+import type { EditorialInput } from '../../editorial/types.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -22,6 +25,39 @@ export interface CliPublicationBuildInput {
   private_key_path: string;
   key_id: string;
   publisher_id: string;
+  editorial_root?: string;
+  predecessor_publication_id?: string;
+  correction_of_publication_id?: string;
+}
+
+async function editorialFiles(path: string, suffix: string): Promise<string[]> {
+  try {
+    return (await readdir(path, { withFileTypes: true }))
+      .filter((entry) => entry.isFile() && entry.name.endsWith(suffix))
+      .map((entry) => entry.name)
+      .sort(compareText);
+  } catch (error) {
+    if (error !== null && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+}
+
+async function loadEditorialInputs(root: string | undefined): Promise<EditorialInput[]> {
+  if (!root) return [];
+  const editions = await editorialFiles(join(root, 'editions'), '.md');
+  const corrections = await editorialFiles(join(root, 'corrections'), '.json');
+  return [
+    ...await Promise.all(editions.map(async (name) => parseEditionMarkdown(
+      await readFile(join(root, 'editions', name), 'utf8'),
+      'editorial/editions/' + name,
+    ))),
+    ...await Promise.all(corrections.map(async (name) => parseCorrectionJson(
+      await readFile(join(root, 'corrections', name), 'utf8'),
+      'editorial/corrections/' + name,
+    ))),
+  ];
 }
 
 async function methodConfigFromDatabase(input: {
@@ -131,6 +167,7 @@ export async function publishFromLocalCheckout(
     throw new Error('Publication private key must not be accessible to group or other users');
   }
   const privateKey = createPrivateKey(await readFile(input.private_key_path));
+  const editorialInputs = await loadEditorialInputs(input.editorial_root);
   return buildAndPromotePublication({
     database_path: input.database_path,
     attempt_id: input.attempt_id,
@@ -138,10 +175,12 @@ export async function publishFromLocalCheckout(
     method_config: await methodConfigFromDatabase(input),
     method_release: method.release,
     method_source: method.source,
-    editorial_inputs: [],
+    editorial_inputs: editorialInputs,
     publisher_id: input.publisher_id,
     key_id: input.key_id,
     private_key: privateKey,
     public_key: createPublicKey(privateKey),
+    predecessor_publication_id: input.predecessor_publication_id ?? null,
+    correction_of_publication_id: input.correction_of_publication_id ?? null,
   });
 }

@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,6 +13,7 @@ import {
   programA,
   programB,
 } from './derivation-fixture.js';
+import { editionApprovalContentSha256, parseEditionMarkdown } from '../../src/editorial/parse.js';
 
 const methodSource = Buffer.from('api fixture method source');
 
@@ -40,6 +41,7 @@ export interface PublicationFixture {
   public_key: ReturnType<typeof generateKeyPairSync>['publicKey'];
   first_publication_id: string;
   second_publication_id: string;
+  edition_slug: string;
   cleanup: () => Promise<void>;
 }
 
@@ -100,8 +102,46 @@ export async function createPublicationFixture(): Promise<PublicationFixture> {
     method_release: methodRelease('1'),
     now: () => new Date('2026-08-27T08:00:00.000Z'),
   });
+  const traces = JSON.parse(
+    await readFile(join(first.publication_path, 'traces.json'), 'utf8'),
+  ) as { traces: Array<{ trace_id: string }> };
+  const trace = traces.traces.find((item) => item.trace_id.startsWith('trace_'))!;
+  const body = '# Edition 0\n\nOne observed trace appears in the captured window. [[evidence:trace]]\n';
+  const editionContent = {
+    schema_version: 1 as const,
+    slug: 'edition-0',
+    title: 'Edition 0',
+    summary: 'A human-approved baseline bound to one verified Publication.',
+    evidence_publication_id: first.publication_id,
+    authors: ['editor-01'],
+    evidence_refs: [{
+      label: 'trace',
+      kind: 'trace' as const,
+      id: trace.trace_id,
+      publication_id: first.publication_id,
+    }],
+    summary_refs: ['trace'],
+    body_markdown: body,
+  };
+  const edition = parseEditionMarkdown([
+    '---',
+    ...Object.entries({
+      ...editionContent,
+      body_markdown: undefined,
+      approval: {
+        approved_by: 'publisher-01',
+        approved_at: '2026-08-27T08:30:00.000Z',
+        content_sha256: editionApprovalContentSha256(editionContent),
+      },
+    }).filter(([, value]) => value !== undefined)
+      .map(([key, value]) => `${key}: ${JSON.stringify(value)}`),
+    '---',
+    body,
+  ].join('\n'), 'editorial/editions/edition-0.md');
   const second = await buildAndPromotePublication({
     ...common,
+    editorial_inputs: [edition],
+    predecessor_publication_id: first.publication_id,
     method_release: methodRelease('2'),
     now: () => new Date('2026-08-27T09:00:00.000Z'),
   });
@@ -112,6 +152,7 @@ export async function createPublicationFixture(): Promise<PublicationFixture> {
     public_key: keys.publicKey,
     first_publication_id: first.publication_id,
     second_publication_id: second.publication_id,
+    edition_slug: edition.slug,
     cleanup: () => rm(root, { recursive: true, force: true }),
   };
 }

@@ -56,6 +56,18 @@ const MIGRATIONS: readonly MigrationDefinition[] = Object.freeze([
     applied_at: '2026-08-27T00:00:00.000Z',
     resource: new URL('../../migrations/0005_publications.sql', import.meta.url),
   }),
+  Object.freeze({
+    version: 6,
+    name: 'editorial-corrections',
+    applied_at: '2026-08-28T00:00:00.000Z',
+    resource: new URL('../../migrations/0006_editorial_corrections.sql', import.meta.url),
+  }),
+  Object.freeze({
+    version: 7,
+    name: 'dispute-projection',
+    applied_at: '2026-08-28T00:00:00.000Z',
+    resource: new URL('../../migrations/0007_disputes.sql', import.meta.url),
+  }),
 ]);
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

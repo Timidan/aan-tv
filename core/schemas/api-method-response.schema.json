@@ -305,6 +305,14 @@
                   {
                     "const": "explanations",
                     "type": "string"
+                  },
+                  {
+                    "const": "editions",
+                    "type": "string"
+                  },
+                  {
+                    "const": "corrections",
+                    "type": "string"
                   }
                 ]
               },

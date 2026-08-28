@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
 import {
   CaptureRejectedError,
@@ -28,6 +28,24 @@ import {
   type CliPublicationVerifyInput,
 } from './commands/verify-publication.js';
 import { serveReadApi, type CliReadServerInput } from './commands/serve.js';
+import {
+  closeDispute,
+  retainDisputes,
+  serveDisputeIntake,
+  triageDispute,
+  type CliDisputeCloseInput,
+  type CliDisputeTriageInput,
+  type CliIntakeServerInput,
+} from './commands/dispute.js';
+import {
+  validateEditionFromCli,
+  type CliEditionValidateInput,
+} from './commands/edition.js';
+import {
+  validateCorrectionFromCli,
+  type CliCorrectionValidateInput,
+} from './commands/correction.js';
+import { ingestDisputeSpool } from '../disputes/ingest.js';
 
 export interface CliIO {
   args: string[];
@@ -79,6 +97,13 @@ export interface CliDependencies {
     public_key_path: string;
   }) => Promise<unknown>;
   readServerServe?: (input: CliReadServerInput) => Promise<unknown>;
+  intakeServerServe?: (input: CliIntakeServerInput) => Promise<unknown>;
+  disputeTriage?: (input: CliDisputeTriageInput) => Promise<unknown>;
+  disputeClose?: (input: CliDisputeCloseInput) => Promise<unknown>;
+  disputeRetain?: (input: { spool_root: string }) => Promise<unknown>;
+  editionValidate?: (input: CliEditionValidateInput) => Promise<unknown>;
+  correctionValidate?: (input: CliCorrectionValidateInput) => Promise<unknown>;
+  disputeIngest?: (input: { spool_root: string; database_path: string }) => Promise<unknown>;
 }
 
 async function defaultSourceProbe(): Promise<unknown> {
@@ -114,6 +139,13 @@ const DefaultDependencies: Required<CliDependencies> = {
   publicationVerify: verifyPublicationFromCli,
   publicationRecompute: recomputePublicationFromCli,
   readServerServe: serveReadApi,
+  intakeServerServe: serveDisputeIntake,
+  disputeTriage: triageDispute,
+  disputeClose: closeDispute,
+  disputeRetain: retainDisputes,
+  editionValidate: validateEditionFromCli,
+  correctionValidate: validateCorrectionFromCli,
+  disputeIngest: ingestDisputeSpool,
 };
 
 function parseFlags(args: string[], allowed: ReadonlySet<string>): Map<string, string> {
@@ -133,6 +165,19 @@ function requireFlag(flags: Map<string, string>, name: string): string {
   const value = flags.get(name);
   if (!value) throw new Error('Missing required option: ' + name);
   return value;
+}
+
+function parsePort(value: string): number {
+  if (!/^[1-9][0-9]*$/.test(value)) throw new Error('Port must be an integer');
+  const port = Number(value);
+  if (port > 65_535) throw new Error('Port must be between 1 and 65535');
+  return port;
+}
+
+function resolveEditorialPath(value: string): string {
+  return value.startsWith('editorial/') && basename(process.cwd()) === 'core'
+    ? resolve(process.cwd(), '..', value)
+    : resolve(value);
 }
 
 function captureInput(args: string[]): CliCaptureInput {
@@ -233,6 +278,13 @@ export async function runCli(
       '  publish verify  Verify an immutable publication entirely from disk',
       '  recompute       Reproduce a publication core from its public input pack',
       '  serve           Serve the verified publication-bound v1 read interface',
+      '  intake serve    Serve the isolated bounded dispute intake interface',
+      '  dispute triage  Open or reject a private dispute receipt',
+      '  dispute close   Close a public dispute case, optionally with a correction',
+      '  dispute retain  Delete private dispute material at policy cutoffs',
+      '  dispute ingest  Project sanitized receipt and public-case state into SQLite',
+      '  edition validate  Validate approval and evidence for one Edition source',
+      '  correction validate  Validate one immutable correction source',
     ].join('\n'));
     return 0;
   }
@@ -391,6 +443,7 @@ export async function runCli(
     try {
       const flags = parseFlags(args.slice(2), new Set([
         '--database', '--attempt', '--out', '--key', '--key-id', '--publisher',
+        '--editorial-root', '--predecessor', '--correction-of',
       ]));
       const input: CliPublicationBuildInput = {
         database_path: resolve(requireFlag(flags, '--database')),
@@ -399,7 +452,24 @@ export async function runCli(
         private_key_path: resolve(requireFlag(flags, '--key')),
         key_id: requireFlag(flags, '--key-id'),
         publisher_id: requireFlag(flags, '--publisher'),
+        ...(flags.get('--editorial-root')
+          ? { editorial_root: resolveEditorialPath(flags.get('--editorial-root')!) }
+          : {}),
+        ...(flags.get('--predecessor')
+          ? { predecessor_publication_id: flags.get('--predecessor')! }
+          : {}),
+        ...(flags.get('--correction-of')
+          ? { correction_of_publication_id: flags.get('--correction-of')! }
+          : {}),
       };
+      if (input.predecessor_publication_id
+        && !/^pub_[a-f0-9]{64}$/.test(input.predecessor_publication_id)) {
+        throw new Error('Predecessor Publication ID was invalid');
+      }
+      if (input.correction_of_publication_id
+        && !/^pub_[a-f0-9]{64}$/.test(input.correction_of_publication_id)) {
+        throw new Error('Correction target Publication ID was invalid');
+      }
       return emitCommand(io, () => resolvedDependencies.publicationBuild(input));
     } catch (error) {
       io.stderr(error instanceof Error ? error.message : String(error));
@@ -442,22 +512,163 @@ export async function runCli(
     }
   }
 
+  if (args[0] === 'edition' && args[1] === 'validate') {
+    try {
+      const editionPath = args[2];
+      if (!editionPath || editionPath.startsWith('--')) {
+        throw new Error('Edition validate requires a Markdown path');
+      }
+      const flags = parseFlags(
+        args.slice(3),
+        new Set(['--publication-root', '--public-key']),
+      );
+      const input: CliEditionValidateInput = {
+        edition_path: resolveEditorialPath(editionPath),
+        publication_root: resolve(requireFlag(flags, '--publication-root')),
+        public_key_path: resolve(requireFlag(flags, '--public-key')),
+      };
+      return emitCommand(io, () => resolvedDependencies.editionValidate(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'correction' && args[1] === 'validate') {
+    try {
+      const correctionPath = args[2];
+      if (!correctionPath || correctionPath.startsWith('--')) {
+        throw new Error('Correction validate requires a JSON path');
+      }
+      const flags = parseFlags(
+        args.slice(3),
+        new Set(['--publication-root', '--public-key']),
+      );
+      const input: CliCorrectionValidateInput = {
+        correction_path: resolveEditorialPath(correctionPath),
+        publication_root: resolve(requireFlag(flags, '--publication-root')),
+        public_key_path: resolve(requireFlag(flags, '--public-key')),
+      };
+      return emitCommand(io, () => resolvedDependencies.correctionValidate(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'intake' && args[1] === 'serve') {
+    try {
+      const flags = parseFlags(args.slice(2), new Set([
+        '--spool', '--rate-limit-secret-file', '--host', '--port', '--cors-origin',
+      ]));
+      const input: CliIntakeServerInput = {
+        spool_root: resolve(requireFlag(flags, '--spool')),
+        rate_limit_secret_path: resolve(requireFlag(flags, '--rate-limit-secret-file')),
+        host: flags.get('--host') ?? '127.0.0.1',
+        port: parsePort(flags.get('--port') ?? '3001'),
+        cors_origin: requireFlag(flags, '--cors-origin'),
+      };
+      return emitCommand(io, () => resolvedDependencies.intakeServerServe(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'dispute' && args[1] === 'triage') {
+    try {
+      const receiptToken = args[2];
+      if (!receiptToken || !/^receipt_[A-Za-z0-9_-]{43}$/.test(receiptToken)) {
+        throw new Error('Dispute receipt token was invalid');
+      }
+      const flags = parseFlags(
+        args.slice(3),
+        new Set(['--spool', '--decision', '--operator']),
+      );
+      const decision = requireFlag(flags, '--decision');
+      if (decision !== 'open' && decision !== 'reject') {
+        throw new Error('Dispute decision must be open or reject');
+      }
+      const input: CliDisputeTriageInput = {
+        spool_root: resolve(requireFlag(flags, '--spool')),
+        receipt_token: receiptToken,
+        decision,
+        operator_id: requireFlag(flags, '--operator'),
+      };
+      return emitCommand(io, () => resolvedDependencies.disputeTriage(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'dispute' && args[1] === 'close') {
+    try {
+      const publicCaseId = args[2];
+      if (!publicCaseId || !/^case_[a-f0-9]{32}$/.test(publicCaseId)) {
+        throw new Error('Public dispute case ID was invalid');
+      }
+      const flags = parseFlags(
+        args.slice(3),
+        new Set(['--spool', '--operator', '--correction-publication']),
+      );
+      const correctionPublicationId = flags.get('--correction-publication') ?? null;
+      if (
+        correctionPublicationId !== null
+        && !/^pub_[a-f0-9]{64}$/.test(correctionPublicationId)
+      ) {
+        throw new Error('Correction publication ID was invalid');
+      }
+      const input: CliDisputeCloseInput = {
+        spool_root: resolve(requireFlag(flags, '--spool')),
+        public_case_id: publicCaseId,
+        operator_id: requireFlag(flags, '--operator'),
+        correction_publication_id: correctionPublicationId,
+      };
+      return emitCommand(io, () => resolvedDependencies.disputeClose(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'dispute' && args[1] === 'retain') {
+    try {
+      const flags = parseFlags(args.slice(2), new Set(['--spool']));
+      const input = { spool_root: resolve(requireFlag(flags, '--spool')) };
+      return emitCommand(io, () => resolvedDependencies.disputeRetain(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
+  if (args[0] === 'dispute' && args[1] === 'ingest') {
+    try {
+      const flags = parseFlags(args.slice(2), new Set(['--spool', '--database']));
+      const input = {
+        spool_root: resolve(requireFlag(flags, '--spool')),
+        database_path: resolve(requireFlag(flags, '--database')),
+      };
+      return emitCommand(io, () => resolvedDependencies.disputeIngest(input));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
+  }
+
   if (args[0] === 'serve') {
     try {
       const flags = parseFlags(args.slice(1), new Set([
         '--publication-root', '--status', '--public-key', '--host', '--port', '--cors-origin',
         '--public-base-url',
       ]));
-      const portText = flags.get('--port') ?? '3000';
-      if (!/^[1-9][0-9]*$/.test(portText)) throw new Error('Port must be an integer');
-      const port = Number(portText);
-      if (port > 65_535) throw new Error('Port must be between 1 and 65535');
       const input: CliReadServerInput = {
         publication_root: resolve(requireFlag(flags, '--publication-root')),
         operational_status_path: resolve(requireFlag(flags, '--status')),
         public_key_path: resolve(requireFlag(flags, '--public-key')),
         host: flags.get('--host') ?? '127.0.0.1',
-        port,
+        port: parsePort(flags.get('--port') ?? '3000'),
         cors_origin: requireFlag(flags, '--cors-origin'),
         public_base_url: requireFlag(flags, '--public-base-url'),
       };

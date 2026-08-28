@@ -1,0 +1,344 @@
+{
+  "$id": "https://aan.tv/schemas/api-edition-feed-response.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "_aan": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_cutoff_block": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evidence_observed_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        },
+        "publication_id": {
+          "pattern": "^pub_[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "type": "number"
+        }
+      },
+      "required": [
+        "schema_version",
+        "publication_id",
+        "evidence_cutoff_block",
+        "evidence_observed_at"
+      ],
+      "type": "object"
+    },
+    "feed_url": {
+      "pattern": "^https?://[^\\s]+/feed/editions\\.json(?:\\?publication=pub_[a-f0-9]{64})?$",
+      "type": "string"
+    },
+    "home_page_url": {
+      "pattern": "^https?://[^\\s]+/$",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "_aan": {
+            "additionalProperties": false,
+            "properties": {
+              "approval": {
+                "additionalProperties": false,
+                "properties": {
+                  "approved_at": {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                    "type": "string"
+                  },
+                  "approved_by": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "pattern": "^[a-zA-Z0-9._-]+$",
+                    "type": "string"
+                  },
+                  "content_sha256": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "approved_by",
+                  "approved_at",
+                  "content_sha256"
+                ],
+                "type": "object"
+              },
+              "evidence_publication_id": {
+                "pattern": "^pub_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "evidence_refs": {
+                "items": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^0x[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "agent",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^obs_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "observation",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^trace_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "trace",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^cluster_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "context_cluster",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^signal_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "signal",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "id": {
+                          "pattern": "^explanation_[a-f0-9]{64}$",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "const": "explanation",
+                          "type": "string"
+                        },
+                        "label": {
+                          "pattern": "^[a-z][a-z0-9-]{0,31}$",
+                          "type": "string"
+                        },
+                        "publication_id": {
+                          "pattern": "^pub_[a-f0-9]{64}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "kind",
+                        "id",
+                        "publication_id"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              "source_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "evidence_publication_id",
+              "approval",
+              "evidence_refs",
+              "source_sha256"
+            ],
+            "type": "object"
+          },
+          "authors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "content_text": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "date_published": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^edition_[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "summary": {
+            "minLength": 20,
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "pattern": "^https?://[^\\s]+/editions/[a-z0-9-]+\\?publication=pub_[a-f0-9]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "summary",
+          "content_text",
+          "date_published",
+          "authors",
+          "_aan"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "next_url": {
+      "pattern": "^https?://[^\\s]+/feed/editions\\.json\\?publication=pub_[a-f0-9]{64}&limit=[1-9][0-9]*&cursor=[A-Za-z0-9_-]+$",
+      "type": "string"
+    },
+    "title": {
+      "const": "AAN-TV Editions",
+      "type": "string"
+    },
+    "version": {
+      "const": "https://jsonfeed.org/version/1.1",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "title",
+    "home_page_url",
+    "feed_url",
+    "_aan",
+    "items"
+  ],
+  "type": "object"
+}

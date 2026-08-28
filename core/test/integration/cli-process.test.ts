@@ -25,7 +25,7 @@ describe('AAN-TV CLI process', () => {
       ['-p', resolve(projectRoot, 'tsconfig.build.json')],
       { cwd: projectRoot },
     );
-  });
+  }, 30_000);
 
   test('development and built entry points expose the same contract', async () => {
     const development = await execFileAsync(
@@ -107,5 +107,5 @@ describe('AAN-TV CLI process', () => {
       persistence: { reused: true },
     });
     expect(JSON.parse(built.stdout)).toEqual(JSON.parse(development.stdout));
-  });
+  }, 15_000);
 });

@@ -7,6 +7,7 @@ import { ApiProblem, problemDocument } from './errors.js';
 import { registerEvidenceRoutes } from './routes/evidence.js';
 import { registerFileRoutes } from './routes/files.js';
 import { registerOperationalRoutes } from './routes/operational.js';
+import { registerEditorialRoutes } from './routes/editorial.js';
 
 export interface ReadServerOptions {
   publication_root: string;
@@ -81,6 +82,7 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   });
   registerEvidenceRoutes(server, reader);
   registerFileRoutes(server, reader, { public_base_url: publicBaseUrl });
+  registerEditorialRoutes(server, reader, { public_base_url: publicBaseUrl });
 
   server.setNotFoundHandler((request, reply) => {
     const document = problemDocument({

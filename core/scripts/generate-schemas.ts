@@ -28,6 +28,15 @@ import {
 } from '../src/publications/types.js';
 import { ApiSchemas } from '../src/api/types.js';
 import { renderSchemaJson } from '../src/api/schema-json.js';
+import {
+  DisputeIntakeSchema,
+  DisputePublicCaseSchema,
+  DisputeReceiptSchema,
+} from '../src/disputes/types.js';
+import {
+  CorrectionArtifactSchema,
+  EditionArtifactSchema,
+} from '../src/editorial/types.js';
 
 const schemaDirectory = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'schemas');
 
@@ -49,6 +58,11 @@ export function renderPublicSchemas(): Map<string, string> {
     ['publication-index.schema.json', renderSchemaJson(PublicationIndexSchema)],
     ['release.schema.json', renderSchemaJson(ReleaseSchema)],
     ['signature.schema.json', renderSchemaJson(SignatureSchema)],
+    ['dispute-intake.schema.json', renderSchemaJson(DisputeIntakeSchema)],
+    ['dispute-receipt.schema.json', renderSchemaJson(DisputeReceiptSchema)],
+    ['dispute-public.schema.json', renderSchemaJson(DisputePublicCaseSchema)],
+    ['edition.schema.json', renderSchemaJson(EditionArtifactSchema)],
+    ['correction.schema.json', renderSchemaJson(CorrectionArtifactSchema)],
     ...Object.entries(ApiSchemas).map(([name, schema]) => [
       'api-' + name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase() + '.schema.json',
       renderSchemaJson(schema),

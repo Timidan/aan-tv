@@ -1,15 +1,21 @@
 export type ProblemCode =
   | 'invalid-request'
+  | 'forbidden'
   | 'not-found'
   | 'publication-unavailable'
   | 'payload-too-large'
+  | 'too-many-requests'
+  | 'unsupported-media-type'
   | 'internal-error';
 
 const Titles: Record<ProblemCode, string> = {
   'invalid-request': 'Invalid request',
+  forbidden: 'Forbidden request',
   'not-found': 'Resource not found',
   'publication-unavailable': 'Publication unavailable',
   'payload-too-large': 'Payload too large',
+  'too-many-requests': 'Too many requests',
+  'unsupported-media-type': 'Unsupported media type',
   'internal-error': 'Internal server error',
 };
 

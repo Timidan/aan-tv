@@ -16,6 +16,10 @@ import {
 } from '../capture/files.js';
 import type { CaptureAttempt } from '../contracts/index.js';
 import { canonicalJson, compareText } from '../evidence/canonical.js';
+import {
+  EditorialInputCollectionSchema,
+  type EditorialInput,
+} from '../editorial/types.js';
 import { checksumFiles, listRegularFiles, verifyChecksumEntries } from './checksums.js';
 import {
   InputPackSchema,
@@ -44,7 +48,7 @@ export interface ExportInputPackInput {
   method_config: MethodConfig;
   method_release: MethodRelease;
   method_source: Uint8Array;
-  editorial_inputs: readonly unknown[];
+  editorial_inputs: readonly EditorialInput[];
 }
 
 export interface InputPackVerification {
@@ -53,6 +57,7 @@ export interface InputPackVerification {
   method_config: MethodConfig;
   method_release: MethodRelease;
   raw_path: string;
+  editorial_inputs: EditorialInput[];
 }
 
 function safePublicUrl(value: string, context: string): void {
@@ -165,6 +170,9 @@ export async function exportInputPack(input: ExportInputPackInput): Promise<Inpu
   if (sha256Bytes(input.method_source) !== input.method_release.source_release.sha256) {
     throw new Error('Embedded method source did not match method release');
   }
+  if (!Value.Check(EditorialInputCollectionSchema, input.editorial_inputs)) {
+    throw new Error('Editorial inputs failed their public contract');
+  }
   const accepted = await openAcceptedCapture({
     database_path: input.database_path,
     attempt_id: input.attempt_id,
@@ -242,8 +250,14 @@ export async function verifyInputPack(path: string): Promise<InputPackVerificati
   const methodRelease = JSON.parse(
     await readFile(join(root, 'method-release.json'), 'utf8'),
   ) as unknown;
+  const editorialInputs = JSON.parse(
+    await readFile(join(root, 'editorial-inputs.json'), 'utf8'),
+  ) as unknown;
   if (!Value.Check(MethodConfigSchema, methodConfig)) throw new Error('Method config failed its public contract');
   if (!Value.Check(MethodReleaseSchema, methodRelease)) throw new Error('Method release failed its public contract');
+  if (!Value.Check(EditorialInputCollectionSchema, editorialInputs)) {
+    throw new Error('Editorial inputs failed their public contract');
+  }
   const release = methodRelease as MethodRelease;
   const sourceBytes = await readFile(join(root, release.source_release.path));
   if (sha256Bytes(sourceBytes) !== release.source_release.sha256) {
@@ -262,5 +276,6 @@ export async function verifyInputPack(path: string): Promise<InputPackVerificati
     method_config: methodConfig as MethodConfig,
     method_release: release,
     raw_path: join(root, pack.raw_root),
+    editorial_inputs: editorialInputs as EditorialInput[],
   };
 }

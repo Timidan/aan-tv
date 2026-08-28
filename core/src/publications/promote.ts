@@ -18,13 +18,25 @@ import {
   writeChecksumInventory,
   writeDurableFile,
 } from '../capture/files.js';
-import { NormalizationArtifactSchema } from '../evidence/normalize.js';
+import { NormalizationArtifactSchema, type NormalizationArtifact } from '../evidence/normalize.js';
 import { openEvidenceWriter } from '../evidence/database.js';
 import { OperationalStatusSchema, type OperationalStatus } from '../contracts/index.js';
 import { canonicalJson } from '../evidence/canonical.js';
-import { ExplanationArtifactSchema } from '../explanations/types.js';
-import { ObservationArtifactSchema } from '../observations/types.js';
-import { TraceArtifactSchema } from '../traces/types.js';
+import { ExplanationArtifactSchema, type ExplanationArtifact } from '../explanations/types.js';
+import { ObservationArtifactSchema, type ObservationArtifact } from '../observations/types.js';
+import { TraceArtifactSchema, type TraceArtifact } from '../traces/types.js';
+import {
+  CorrectionArtifactCollectionSchema,
+  EditionArtifactCollectionSchema,
+  type CorrectionArtifactCollection,
+  type EditionArtifactCollection,
+  type EditorialInput,
+} from '../editorial/types.js';
+import { assertEditorialPublicationBoundary } from '../editorial/build.js';
+import {
+  assertEditorialEvidenceExists,
+  buildEditorialEvidenceIndex,
+} from '../editorial/validate.js';
 import { canonicalManifestCoreBytes, canonicalReleaseBytes } from './canonicalize.js';
 import { derivePublicationArtifacts } from './export.js';
 import { exportInputPack } from './input-pack.js';
@@ -61,7 +73,7 @@ export interface BuildAndPromotePublicationInput {
   method_config: MethodConfig;
   method_release: MethodRelease;
   method_source: Uint8Array;
-  editorial_inputs: readonly unknown[];
+  editorial_inputs: readonly EditorialInput[];
   publisher_id: string;
   key_id: string;
   private_key: KeyObject;
@@ -121,6 +133,8 @@ async function writePublicationSchemas(path: string): Promise<void> {
     ['traces.schema.json', TraceArtifactSchema],
     ['observations.schema.json', ObservationArtifactSchema],
     ['explanations.schema.json', ExplanationArtifactSchema],
+    ['editions.schema.json', EditionArtifactCollectionSchema],
+    ['corrections.schema.json', CorrectionArtifactCollectionSchema],
   ]);
   for (const [name, schema] of schemas) await writeCanonical(join(path, name), schema);
   await syncDirectory(path);
@@ -154,6 +168,8 @@ async function recordVerifiedPublication(input: {
   publication_path: string;
   manifest: ManifestCore;
   release: Release;
+  editions: EditionArtifactCollection;
+  corrections: CorrectionArtifactCollection;
 }): Promise<void> {
   const database = await openEvidenceWriter(input.database_path, 'existing');
   try {
@@ -205,16 +221,131 @@ async function recordVerifiedPublication(input: {
       if (!stored || canonicalJson(stored) !== canonicalJson(expected)) {
         throw new Error('Publication ledger conflicted with the immutable directory');
       }
+      const insertEdition = database.prepare([
+        'insert into editions (edition_id, publication_id, evidence_publication_id, slug,',
+        'content_sha256, source_sha256, approved_by, approved_at, edition_json)',
+        'values (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'on conflict(publication_id, edition_id) do nothing',
+      ].join(' '));
+      for (const edition of input.editions.editions) {
+        insertEdition.run(
+          edition.edition_id,
+          input.release.publication_id,
+          edition.evidence_publication_id,
+          edition.slug,
+          edition.approval.content_sha256,
+          edition.source_sha256,
+          edition.approval.approved_by,
+          edition.approval.approved_at,
+          canonicalJson(edition),
+        );
+        const storedEdition = database.prepare([
+          'select publication_id, evidence_publication_id, slug, content_sha256, source_sha256,',
+          'approved_by, approved_at, edition_json from editions',
+          'where publication_id = ? and edition_id = ?',
+        ].join(' ')).get(
+          input.release.publication_id,
+          edition.edition_id,
+        ) as Record<string, unknown> | undefined;
+        const expectedEdition = {
+          publication_id: input.release.publication_id,
+          evidence_publication_id: edition.evidence_publication_id,
+          slug: edition.slug,
+          content_sha256: edition.approval.content_sha256,
+          source_sha256: edition.source_sha256,
+          approved_by: edition.approval.approved_by,
+          approved_at: edition.approval.approved_at,
+          edition_json: canonicalJson(edition),
+        };
+        if (!storedEdition || canonicalJson(storedEdition) !== canonicalJson(expectedEdition)) {
+          throw new Error('Edition ledger conflicted with the immutable Publication');
+        }
+      }
+      const insertCorrection = database.prepare([
+        'insert into corrections (correction_id, publication_id, target_publication_id, reason,',
+        'content_sha256, source_sha256, dispute_case_id, approved_by, approved_at, correction_json)',
+        'values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'on conflict(publication_id, correction_id) do nothing',
+      ].join(' '));
+      for (const correction of input.corrections.corrections) {
+        insertCorrection.run(
+          correction.correction_id,
+          input.release.publication_id,
+          correction.target_publication_id,
+          correction.reason,
+          correction.approval.content_sha256,
+          correction.source_sha256,
+          correction.dispute_case_id,
+          correction.approval.approved_by,
+          correction.approval.approved_at,
+          canonicalJson(correction),
+        );
+        const storedCorrection = database.prepare([
+          'select publication_id, target_publication_id, reason, content_sha256, source_sha256,',
+          'dispute_case_id, approved_by, approved_at, correction_json',
+          'from corrections where publication_id = ? and correction_id = ?',
+        ].join(' ')).get(
+          input.release.publication_id,
+          correction.correction_id,
+        ) as Record<string, unknown> | undefined;
+        const expectedCorrection = {
+          publication_id: input.release.publication_id,
+          target_publication_id: correction.target_publication_id,
+          reason: correction.reason,
+          content_sha256: correction.approval.content_sha256,
+          source_sha256: correction.source_sha256,
+          dispute_case_id: correction.dispute_case_id,
+          approved_by: correction.approval.approved_by,
+          approved_at: correction.approval.approved_at,
+          correction_json: canonicalJson(correction),
+        };
+        if (!storedCorrection
+          || canonicalJson(storedCorrection) !== canonicalJson(expectedCorrection)) {
+          throw new Error('Correction ledger conflicted with the immutable Publication');
+        }
+      }
     }).immediate();
   } finally {
     database.close();
   }
 }
 
+async function validateEditorialInputs(input: BuildAndPromotePublicationInput): Promise<void> {
+  if (input.editorial_inputs.length === 0) return;
+  const publicationId = input.predecessor_publication_id;
+  if (!publicationId) throw new Error('Editorial inputs require a predecessor Publication');
+  const publicationPath = join(input.publication_root, publicationId);
+  await verifyPublicationDirectory(publicationPath, {
+    trusted_public_key: input.public_key,
+    expected_publication_id: publicationId,
+  });
+  const [normalization, traces, observations, explanations] = await Promise.all([
+    readFile(join(publicationPath, 'normalization.json'), 'utf8')
+      .then((value) => JSON.parse(value) as NormalizationArtifact),
+    readFile(join(publicationPath, 'traces.json'), 'utf8')
+      .then((value) => JSON.parse(value) as TraceArtifact),
+    readFile(join(publicationPath, 'observations.json'), 'utf8')
+      .then((value) => JSON.parse(value) as ObservationArtifact),
+    readFile(join(publicationPath, 'explanations.json'), 'utf8')
+      .then((value) => JSON.parse(value) as ExplanationArtifact),
+  ]);
+  assertEditorialEvidenceExists(
+    input.editorial_inputs,
+    publicationId,
+    buildEditorialEvidenceIndex({ normalization, traces, observations, explanations }),
+  );
+}
+
 export async function buildAndPromotePublication(
   input: BuildAndPromotePublicationInput,
 ): Promise<PublicationBuildResult> {
   const now = input.now ?? (() => new Date());
+  assertEditorialPublicationBoundary({
+    editorial_inputs: input.editorial_inputs,
+    predecessor_publication_id: input.predecessor_publication_id ?? null,
+    correction_of_publication_id: input.correction_of_publication_id ?? null,
+  });
+  await validateEditorialInputs(input);
   const initialOperationalStatus = await readOperationalStatus(input.database_path);
   await mkdir(input.publication_root, { recursive: true });
   const stagingRoot = join(input.publication_root, '.staging');
@@ -339,6 +470,8 @@ export async function buildAndPromotePublication(
     publication_path: publicationPath,
     manifest,
     release: selectedRelease,
+    editions: derived.artifacts.editions,
+    corrections: derived.artifacts.corrections,
   });
   await input.failpoint?.('before_current_pointer');
   const currentPath = join(input.publication_root, 'current.json');

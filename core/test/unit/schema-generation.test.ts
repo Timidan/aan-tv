@@ -25,6 +25,11 @@ describe('JSON Schema generation', () => {
       'publication-index.schema.json',
       'release.schema.json',
       'signature.schema.json',
+      'dispute-intake.schema.json',
+      'dispute-receipt.schema.json',
+      'dispute-public.schema.json',
+      'edition.schema.json',
+      'correction.schema.json',
       'api-problem.schema.json',
       'api-status-response.schema.json',
       'api-current-publication-response.schema.json',
@@ -37,10 +42,14 @@ describe('JSON Schema generation', () => {
       'api-tape-response.schema.json',
       'api-coverage-response.schema.json',
       'api-method-response.schema.json',
+      'api-editions-response.schema.json',
+      'api-edition-response.schema.json',
+      'api-corrections-response.schema.json',
       'api-publication-response.schema.json',
       'api-input-pack-response.schema.json',
       'api-schema-inventory-response.schema.json',
       'api-tape-feed-response.schema.json',
+      'api-edition-feed-response.schema.json',
     ]);
     expect(first).toEqual(second);
     expect(first.get('operational-status.schema.json')).toContain('"additionalProperties": false');

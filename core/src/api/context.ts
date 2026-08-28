@@ -32,6 +32,12 @@ import {
 } from '../publications/index.js';
 import { TraceArtifactSchema, type TraceArtifact } from '../traces/types.js';
 import { BoundedLruCache } from './lru.js';
+import {
+  CorrectionArtifactCollectionSchema,
+  EditionArtifactCollectionSchema,
+  type CorrectionArtifactCollection,
+  type EditionArtifactCollection,
+} from '../editorial/types.js';
 
 interface FileEntry {
   path: string;
@@ -54,6 +60,8 @@ export interface SelectedPublication {
   method_config: MethodConfig;
   method_release: MethodRelease;
   input_pack: InputPack;
+  editions: EditionArtifactCollection;
+  corrections: CorrectionArtifactCollection;
   files: ReadonlyMap<string, FileEntry>;
 }
 
@@ -155,8 +163,11 @@ export class PublicationReader {
       trusted_public_key: this.#trustedPublicKey,
       expected_publication_id: publicationId,
     });
+    const manifest = await readTypedJson(
+      join(publicationPath, 'manifest.core.json'),
+      ManifestCoreSchema,
+    );
     const [
-      manifest,
       release,
       coreSignature,
       releaseSignature,
@@ -169,8 +180,9 @@ export class PublicationReader {
       methodRelease,
       inputPack,
       checksums,
+      editions,
+      corrections,
     ] = await Promise.all([
-      readTypedJson(join(publicationPath, 'manifest.core.json'), ManifestCoreSchema),
       readTypedJson(join(publicationPath, 'release.json'), ReleaseSchema),
       readTypedJson(join(publicationPath, 'signature.json'), SignatureSchema),
       readTypedJson(join(publicationPath, 'release.signature.json'), SignatureSchema),
@@ -183,6 +195,23 @@ export class PublicationReader {
       readTypedJson(join(publicationPath, 'input-pack', 'method-release.json'), MethodReleaseSchema),
       readTypedJson(join(publicationPath, 'input-pack', 'checksums.json'), InputPackSchema),
       readFile(join(publicationPath, 'checksums.json'), 'utf8').then((bytes) => JSON.parse(bytes) as unknown),
+      manifest.artifacts.editions
+        ? readTypedJson(join(publicationPath, 'editions.json'), EditionArtifactCollectionSchema)
+        : Promise.resolve({
+          schema_version: 1 as const,
+          editorial_version: 'editorial-v1' as const,
+          editions: [],
+        }),
+      manifest.artifacts.corrections
+        ? readTypedJson(
+          join(publicationPath, 'corrections.json'),
+          CorrectionArtifactCollectionSchema,
+        )
+        : Promise.resolve({
+          schema_version: 1 as const,
+          editorial_version: 'editorial-v1' as const,
+          corrections: [],
+        }),
     ]);
     return {
       publication_id: publicationId,
@@ -199,6 +228,8 @@ export class PublicationReader {
       method_config: methodConfig,
       method_release: methodRelease,
       input_pack: inputPack,
+      editions,
+      corrections,
       files: fileEntries(checksums),
     };
   }
