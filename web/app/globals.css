@@ -1,0 +1,1136 @@
+/*
+ * AAN-TV runtime design system.
+ *
+ * Carried from the active prototype at design/ui/explanation-observatory.html
+ * and the rules in DESIGN.md. Token values are imported from the brand package
+ * rather than restated, so brand/tokens.css stays the single source.
+ *
+ * Structure follows the prototype: hairline rules and regions, not nested
+ * cards; one vermilion accent per view; evidence-state colours always paired
+ * with a text label or a non-colour marker.
+ */
+
+/*
+ * Bundled from the package's own copy of the brand tokens, so the values are
+ * inlined at build time rather than fetched as a second stylesheet.
+ */
+@import '../public/brand/tokens.css';
+
+@font-face {
+  font-family: 'League Gothic';
+  src: url('/brand/LeagueGothic.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --pad: clamp(16px, 2.4vw, 28px);
+  --measure: 64ch;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--aan-black);
+  color: var(--aan-bone);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+p {
+  margin: 0;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+dl,
+dd {
+  margin: 0;
+}
+
+a {
+  color: var(--aan-proof);
+  text-decoration: none;
+  border-bottom: 1px solid rgb(120 183 255 / 35%);
+}
+
+a:hover {
+  border-bottom-color: var(--aan-proof);
+}
+
+/* One focus treatment everywhere, always visible, never removed. */
+:focus-visible {
+  outline: 2px solid var(--aan-vermilion);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---------- primitives ---------- */
+
+.mono {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Secondary text uses --aan-bone-2 (#A9A49A, 7.98:1 on --aan-black).
+ * --aan-bone-3 is reserved for non-semantic rules and diagram strokes, where
+ * it never carries meaning on its own.
+ */
+.cap {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+}
+
+.sec-ink {
+  color: var(--aan-bone-2);
+}
+
+.prose {
+  max-width: var(--measure);
+  font-size: 15.5px;
+}
+
+.rule {
+  border: 0;
+  border-top: 1px solid var(--aan-rule);
+  margin: 0;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(38px, 7vw, 74px);
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link:focus {
+  position: fixed;
+  z-index: 1000;
+  top: 10px;
+  left: 10px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 8px 12px;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  background: var(--aan-bone);
+  color: var(--aan-black);
+  border: 0;
+}
+
+/* ---------- tags ---------- */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid var(--aan-rule);
+  padding: 3px 7px;
+  border-radius: 2px;
+  color: var(--aan-bone-2);
+}
+
+.tag-proof {
+  color: var(--aan-proof);
+  border-color: rgb(120 183 255 / 40%);
+}
+
+.tag-unknown {
+  color: var(--aan-unknown);
+  border-color: rgb(143 138 130 / 45%);
+}
+
+.tag-context {
+  color: var(--aan-context);
+  border-color: rgb(217 181 105 / 45%);
+}
+
+.tag-live {
+  color: var(--aan-vermilion);
+  border-color: rgb(255 61 0 / 50%);
+}
+
+.tag-correction {
+  color: var(--aan-correction);
+  border-color: rgb(255 107 74 / 45%);
+}
+
+/* ---------- controls ---------- */
+
+.btn {
+  font: inherit;
+  font-size: 12.5px;
+  background: transparent;
+  color: var(--aan-bone-2);
+  border: 1px solid var(--aan-rule);
+  border-radius: 3px;
+  padding: 5px 10px;
+  cursor: pointer;
+}
+
+.btn:hover {
+  color: var(--aan-bone);
+  border-color: #3a3a3a;
+}
+
+.btn[aria-disabled='true'] {
+  border-style: dashed;
+  color: var(--aan-bone-2);
+  cursor: default;
+}
+
+/*
+ * A row of links that load a new page.
+ *
+ * These are not tabs. Nothing here swaps a panel inside the document under
+ * arrow-key control, so the markup is a nav of anchors and the active one is
+ * marked `aria-current="page"` rather than selected.
+ */
+.control-links {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--aan-rule);
+  border-radius: 3px;
+  overflow: hidden;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.control-link {
+  font: inherit;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: transparent;
+  color: var(--aan-bone-2);
+  border: 0;
+  border-right: 1px solid var(--aan-rule);
+  border-bottom: 0;
+  padding: 7px 12px;
+  white-space: nowrap;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  transition:
+    color 180ms var(--ease-out),
+    background-color 180ms var(--ease-out);
+}
+
+.control-link:last-child {
+  border-right: 0;
+}
+
+.control-link[aria-current='page'] {
+  background: var(--aan-ground-2);
+  color: var(--aan-bone);
+  box-shadow: inset 0 -2px 0 var(--aan-vermilion);
+}
+
+/* ---------- shell ---------- */
+
+.masthead {
+  border-bottom: 1px solid var(--aan-rule);
+  background: var(--aan-ground-2);
+}
+
+.masthead-in {
+  padding: var(--pad);
+  display: grid;
+  gap: 18px;
+}
+
+.brandline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 10px 16px;
+}
+
+.brandline .wordmark {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  color: var(--aan-bone-2);
+}
+
+.deck {
+  max-width: 62ch;
+  color: var(--aan-bone-2);
+  font-size: 15.5px;
+}
+
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  align-items: center;
+}
+
+.strip .cap {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 26px;
+  align-items: flex-end;
+}
+
+.control-group {
+  display: grid;
+  gap: 6px;
+}
+
+.region {
+  padding: var(--pad);
+  border-top: 1px solid var(--aan-rule);
+  min-width: 0;
+}
+
+.region-head {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.region-head h2,
+.region-head h3 {
+  font-size: 13px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+}
+
+/* Navigation is a plain list of links: no script, no menu state to get wrong. */
+.site-nav {
+  padding: 10px var(--pad);
+  border-top: 1px solid var(--aan-rule);
+  display: grid;
+  gap: 8px;
+}
+
+.site-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  align-items: center;
+}
+
+.site-nav a {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+  border-bottom: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+.site-nav a:hover {
+  color: var(--aan-bone);
+  border-bottom-color: var(--aan-rule);
+}
+
+.site-nav a[aria-current='page'] {
+  color: var(--aan-bone);
+  border-bottom-color: var(--aan-vermilion);
+}
+
+.site-footer {
+  padding: var(--pad);
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--aan-rule);
+  color: var(--aan-bone-2);
+}
+
+.site-footer p {
+  max-width: 76ch;
+  font-size: 13px;
+}
+
+/* ---------- source state ---------- */
+
+.source-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.06em;
+  color: var(--aan-bone);
+}
+
+.source-state .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--aan-bone-2);
+  flex: none;
+}
+
+/* Vermilion is the live channel: one accent, on the monitor state only. */
+.source-state[data-state='healthy'],
+.source-state[data-state='quiet'] {
+  color: var(--aan-vermilion);
+}
+
+.source-state[data-state='healthy'] .dot,
+.source-state[data-state='quiet'] .dot {
+  background: var(--aan-vermilion);
+}
+
+.source-state[data-state='degraded'],
+.source-state[data-state='unavailable'] {
+  color: var(--aan-unknown);
+}
+
+.source-state[data-state='degraded'] .dot,
+.source-state[data-state='unavailable'] .dot {
+  background: var(--aan-unknown);
+}
+
+/* ---------- clocks ---------- */
+
+.clocks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--aan-rule);
+  border: 1px solid var(--aan-rule);
+}
+
+.clock {
+  background: var(--aan-black);
+  padding: 14px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.clock .t {
+  font-family: var(--font-mono);
+  font-size: clamp(14px, 1.5vw, 18px);
+  color: var(--aan-bone);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock .why {
+  font-size: 13px;
+  color: var(--aan-bone-2);
+  max-width: 56ch;
+}
+
+/* ---------- key/value and reference lists ---------- */
+
+.kv {
+  display: grid;
+  gap: 3px;
+  padding: 12px 0;
+  border-top: 1px solid var(--aan-rule);
+}
+
+.kv:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.kv dt {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+}
+
+.kv dd {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--aan-bone);
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.kv-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+}
+
+.window-line {
+  display: grid;
+  gap: 2px;
+}
+
+/* ---------- hashes ---------- */
+
+.hash {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--aan-proof);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-variant-numeric: tabular-nums;
+}
+
+.idline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.proof-block {
+  display: grid;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--aan-rule);
+  min-width: 0;
+}
+
+.proof-block:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.proof-block > .cap {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.cmd {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--aan-bone);
+  background: var(--aan-ground-2);
+  border: 1px solid var(--aan-rule);
+  border-radius: 3px;
+  padding: 12px;
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- measures ---------- */
+
+.measures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--aan-rule);
+  border: 1px solid var(--aan-rule);
+}
+
+.measure {
+  background: var(--aan-black);
+  padding: 14px 14px 12px;
+  display: grid;
+  gap: 5px;
+}
+
+.measure .num {
+  font-family: var(--font-mono);
+  font-size: 30px;
+  line-height: 1;
+  color: var(--aan-bone);
+  font-variant-numeric: tabular-nums;
+}
+
+.measure .name {
+  font-size: 13px;
+  color: var(--aan-bone-2);
+}
+
+.measure .scope {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+}
+
+.measure .why {
+  font-size: 13px;
+  color: var(--aan-bone-2);
+}
+
+/* ---------- claims and disclosure ---------- */
+
+.claims {
+  display: grid;
+  gap: 0;
+  border-top: 1px solid var(--aan-rule);
+}
+
+.claim {
+  border-bottom: 1px solid var(--aan-rule);
+  padding: 16px 12px 14px;
+  margin: 0 -12px;
+}
+
+.claim > p {
+  font-size: 15.5px;
+  max-width: var(--measure);
+}
+
+.claim-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.claim-id {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--aan-bone-2);
+  overflow-wrap: anywhere;
+}
+
+details.disclosure {
+  margin-top: 10px;
+}
+
+details.disclosure > summary {
+  cursor: pointer;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid var(--aan-rule);
+  border-radius: 3px;
+  padding: 4px 9px;
+}
+
+details.disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.disclosure > summary::after {
+  content: '+';
+  color: var(--aan-bone-2);
+}
+
+details.disclosure[open] > summary::after {
+  content: '\2013';
+}
+
+.disclosure-body {
+  margin-top: 10px;
+  padding: 12px;
+  background: var(--aan-ground-2);
+  border: 1px solid var(--aan-rule);
+  border-radius: 3px;
+  display: grid;
+  gap: 10px;
+}
+
+/* ---------- limitations ---------- */
+
+.limits li {
+  padding: 12px 10px;
+  margin: 0 -10px;
+  border-top: 1px solid var(--aan-rule);
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.limits li:first-child {
+  border-top: 0;
+}
+
+.limits li > .cap {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* ---------- relationship classes ---------- */
+
+.legend {
+  display: grid;
+  gap: 1px;
+  background: var(--aan-rule);
+  border: 1px solid var(--aan-rule);
+}
+
+.legend li {
+  background: var(--aan-black);
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+}
+
+.legend .name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+  color: var(--aan-bone);
+}
+
+.legend .meaning,
+.legend .boundary {
+  font-size: 13px;
+  color: var(--aan-bone-2);
+  max-width: 60ch;
+}
+
+/* The stroke sample repeats the marker word next to it; it is never alone. */
+.stroke-sample {
+  width: 28px;
+  height: 0;
+  border-top-width: 2px;
+  border-top-style: solid;
+  flex: none;
+}
+
+.stroke-sample[data-edge-class='verified'] {
+  border-top-color: var(--aan-proof);
+}
+
+.stroke-sample[data-edge-class='observed'] {
+  border-top-color: var(--aan-bone-2);
+}
+
+.stroke-sample[data-edge-class='context'] {
+  border-top-color: var(--aan-context);
+  border-top-style: dashed;
+}
+
+/* ---------- graph and its text alternative ---------- */
+
+.graph-shell {
+  border: 1px solid var(--aan-rule);
+  background: var(--aan-black);
+  padding: 12px;
+  display: grid;
+  gap: 12px;
+}
+
+svg.graph {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+svg.graph .node circle {
+  fill: var(--aan-ground-2);
+  stroke: var(--aan-rule);
+}
+
+svg.graph .node text {
+  fill: var(--aan-bone-2);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+svg.graph .node[data-identity='unknown'] circle {
+  stroke: var(--aan-unknown);
+  stroke-dasharray: 3 3;
+}
+
+svg.graph .edge {
+  stroke: var(--aan-bone-2);
+  stroke-width: 1.2;
+  fill: none;
+}
+
+svg.graph .edge[data-edge-class='verified'] {
+  stroke: var(--aan-proof);
+}
+
+svg.graph .edge[data-edge-class='context'] {
+  stroke: var(--aan-context);
+  stroke-dasharray: 4 3;
+}
+
+.graph-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.graph-table caption {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+  padding-bottom: 8px;
+}
+
+.graph-table th,
+.graph-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid var(--aan-rule);
+  color: var(--aan-bone-2);
+  overflow-wrap: anywhere;
+}
+
+.graph-table th {
+  color: var(--aan-bone);
+  font-weight: 500;
+}
+
+.graph-table tbody th {
+  font-weight: 400;
+}
+
+/* ---------- shared states ---------- */
+
+.state {
+  border: 1px solid var(--aan-rule);
+  background: var(--aan-ground-2);
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+
+.state h3 {
+  font-size: 13px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+}
+
+.state p {
+  font-size: 13.5px;
+  color: var(--aan-bone-2);
+  max-width: 60ch;
+}
+
+.state[data-tone='withheld'] {
+  border-color: rgb(255 107 74 / 45%);
+}
+
+.state[data-tone='withheld'] .withheld {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--aan-correction);
+}
+
+.state[data-tone='unknown'] {
+  border-color: rgb(143 138 130 / 45%);
+}
+
+.state .quiet-zero {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  color: var(--aan-bone);
+  font-variant-numeric: tabular-nums;
+}
+
+.state-grid {
+  padding: var(--pad);
+  display: grid;
+  gap: var(--pad);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.state-grid > header {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 6px;
+  max-width: 70ch;
+}
+
+/* ---------- editions ---------- */
+
+.edition-body {
+  display: grid;
+  gap: 14px;
+  max-width: var(--measure);
+}
+
+.edition-body h3 {
+  font-size: 19px;
+  margin-top: 8px;
+}
+
+.edition-body h4 {
+  font-size: 16px;
+  margin-top: 6px;
+}
+
+.edition-body blockquote {
+  margin: 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--aan-rule);
+  color: var(--aan-bone-2);
+}
+
+.edition-list {
+  display: grid;
+  gap: 6px;
+  list-style: disc;
+  padding-left: 20px;
+}
+
+/* ---------- intake form ---------- */
+
+/*
+ * A plain form. Every control has a visible label, a described-by hint, and a
+ * 44px target on a coarse pointer, so the one place a person types something
+ * private is also the least clever thing on the site.
+ */
+.intake-form {
+  display: grid;
+  gap: 18px;
+  max-width: 62ch;
+}
+
+.intake-form .field {
+  display: grid;
+  gap: 6px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.intake-form legend {
+  padding: 0;
+}
+
+.intake-form input[type='text'],
+.intake-form input[type='url'],
+.intake-form select,
+.intake-form textarea {
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--aan-bone);
+  background: var(--aan-ground-2);
+  border: 1px solid var(--aan-rule);
+  border-radius: 3px;
+  padding: 10px 12px;
+  min-height: 44px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.intake-form textarea {
+  line-height: 1.6;
+  resize: vertical;
+}
+
+.intake-form input:focus-visible,
+.intake-form select:focus-visible,
+.intake-form textarea:focus-visible {
+  border-color: var(--aan-vermilion);
+}
+
+.intake-form [aria-invalid='true'] {
+  border-color: var(--aan-correction);
+}
+
+.intake-form .field-problem {
+  font-size: 13px;
+  color: var(--aan-correction);
+}
+
+.intake-form .choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: start;
+  padding: 6px 0;
+}
+
+.intake-form .choice input {
+  margin-top: 4px;
+  width: 18px;
+  height: 18px;
+}
+
+.intake-form .choice label {
+  display: grid;
+  gap: 2px;
+  min-height: 32px;
+}
+
+/*
+ * The honeypot is part of the intake contract, not a trick played on a person:
+ * it is out of the tab order, hidden from assistive technology, and off screen
+ * rather than `display: none`, which some automated clients skip.
+ */
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* ---------- audience projection ---------- */
+
+/*
+ * Projection is a container attribute, not a body class, so a route can choose
+ * its audience from the request and still be server-rendered whole.
+ */
+[data-audience='normal_user'] .dev-only {
+  display: none !important;
+}
+
+[data-audience='developer'] .normal-only {
+  display: none !important;
+}
+
+/* ---------- responsive ---------- */
+
+@media (width <= 1399px) {
+  .state-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 1099px) {
+  .state-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 719px) {
+  .clocks,
+  .measures,
+  .legend,
+  .kv-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .state-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* 44px minimum on anything a finger has to hit. Desktop density is untouched. */
+  .control-links {
+    width: 100%;
+  }
+
+  .control-link {
+    flex: 1 1 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  details.disclosure > summary,
+  .btn {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+
+  .site-nav a {
+    min-height: 44px;
+  }
+}
+
+@media (pointer: coarse) {
+  .control-link,
+  details.disclosure > summary,
+  .site-nav a,
+  .btn {
+    min-height: 44px;
+  }
+
+  .control-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Reduced motion resolves immediately to the final state. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

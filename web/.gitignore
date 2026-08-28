@@ -1,0 +1,3 @@
+# Build artifacts this package produces. The repository root already ignores
+# node_modules/ and .next/; this covers what the type checker writes beside them.
+tsconfig.tsbuildinfo

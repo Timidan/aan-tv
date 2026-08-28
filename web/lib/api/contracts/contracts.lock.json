@@ -1,0 +1,228 @@
+{
+  "generator": "web-contracts-v1",
+  "openapi_version": "1.0.0-rc.1",
+  "inputs": [
+    {
+      "path": "core/schemas/api-agent-response.schema.json",
+      "sha256": "a3cd66a3fd14712f4e053489d0d4f2a25f04ab0618958a0252a6fa3c4b007a0a"
+    },
+    {
+      "path": "core/schemas/api-agents-response.schema.json",
+      "sha256": "f21b83580ddb53924a44da5c663fd1ce8a3e9e13583807af20b0a8b262eced4e"
+    },
+    {
+      "path": "core/schemas/api-corrections-response.schema.json",
+      "sha256": "26e77423bb3938a697c777b6cfb6c75de1a7269fb47eecca45d37532123ee12d"
+    },
+    {
+      "path": "core/schemas/api-coverage-response.schema.json",
+      "sha256": "353c457e0f6771105490fabc9f8de88228260f6ead43614813061d7a753f8740"
+    },
+    {
+      "path": "core/schemas/api-current-publication-response.schema.json",
+      "sha256": "67809df336d3bc224e7025c0b32403e0bcf464e87563cdf09a16048240c1f5e1"
+    },
+    {
+      "path": "core/schemas/api-edition-feed-response.schema.json",
+      "sha256": "f648ed0dc1f6cd28f31a898354cbd5e296cba40526bd32f0080b0c33acfa7388"
+    },
+    {
+      "path": "core/schemas/api-edition-response.schema.json",
+      "sha256": "e8ee5ac9a6899a114cdc735322bf6552d9a505a181aeba7cb81ac0cfae7bc017"
+    },
+    {
+      "path": "core/schemas/api-editions-response.schema.json",
+      "sha256": "ec10073e8f9b4b3b1722edb70e81d31c84e996db3b8093ff0c9b654a3c294bbe"
+    },
+    {
+      "path": "core/schemas/api-input-pack-response.schema.json",
+      "sha256": "21412534a4f46c5abae2371f0f2201caf25a04558b94849cab5b36f2e47c7dce"
+    },
+    {
+      "path": "core/schemas/api-method-response.schema.json",
+      "sha256": "9f6e18f9e7234e3a6ff9613fdf07ff1637f4214dd48755bfb7d4f5cbe1240ccd"
+    },
+    {
+      "path": "core/schemas/api-network-response.schema.json",
+      "sha256": "650daea4c485b4ca0930419e9923109248497dde1ad447de510c8528fc826c9b"
+    },
+    {
+      "path": "core/schemas/api-observations-response.schema.json",
+      "sha256": "d31824b527290f4649bd90e7250cf1054762025f04241d15f37a915340c3e199"
+    },
+    {
+      "path": "core/schemas/api-problem.schema.json",
+      "sha256": "f01eea7ffc06c5435d58093443f602381126397d84654e285638ea02c7a08131"
+    },
+    {
+      "path": "core/schemas/api-publication-response.schema.json",
+      "sha256": "b79edb3e44a37d7b5bb684e9e79170b2531c03980438b8d2371cef789bcc46e6"
+    },
+    {
+      "path": "core/schemas/api-schema-inventory-response.schema.json",
+      "sha256": "afd6edf35be4121525fdaa51192a49837c3c9475a443dad17c924c0028f226e2"
+    },
+    {
+      "path": "core/schemas/api-status-response.schema.json",
+      "sha256": "e202aa29e409743ed052eda3dcf709fd4b4f68cfa43ecddd226bb5dc67d7b647"
+    },
+    {
+      "path": "core/schemas/api-tape-feed-response.schema.json",
+      "sha256": "461206e96c6f343dbe8c295b858b078310f4ba3d1f5f41e6b7ca5529dd054f91"
+    },
+    {
+      "path": "core/schemas/api-tape-response.schema.json",
+      "sha256": "3de58aeee3c5f0fc841d9976694f8abdc944fef69cc44d5db6d01e8687fdac13"
+    },
+    {
+      "path": "core/schemas/api-trace-response.schema.json",
+      "sha256": "e4695432af0face4cf496d823d263c1fec913a1f0a28cbbfc24e879c59a635dd"
+    },
+    {
+      "path": "core/schemas/api-well-known-response.schema.json",
+      "sha256": "4578cc1f67a772f82ae4e32cfa8b48beba940e95c1c7844e6cada30430cb0848"
+    },
+    {
+      "path": "core/schemas/dispute-intake.schema.json",
+      "sha256": "b062b8d72d4876083ed162de1025e08bae205c7c4800009248f731a8773aef3e"
+    },
+    {
+      "path": "core/schemas/dispute-public.schema.json",
+      "sha256": "a1873cea6f5aee5f84651abcd1cb308682956eb664e352f4d97aad04438f3b80"
+    },
+    {
+      "path": "core/schemas/dispute-receipt.schema.json",
+      "sha256": "d7185217f7d5a62c9dfc9a7cf7aab81d27e1cb7c2505b6498ba3222750b1553f"
+    },
+    {
+      "path": "core/schemas/intake-openapi.json",
+      "sha256": "2304604c9aaf0cfda72b820f0644e3e5a51a79afde04b0961dfb7c3ed92f17ce"
+    },
+    {
+      "path": "core/schemas/openapi.json",
+      "sha256": "d027fad31f3e829f7347d1af15618ef66049a807a050951d805b4475cd4b92d2"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "index.ts",
+      "sha256": "1191d09a575379c8b26bee2500f167dda54b78f598229fefb4c7e9a2ff9a4a59"
+    },
+    {
+      "path": "intake-routes.ts",
+      "sha256": "4398cf00b1aa0bcf52b9f6f5bab669a36bf54725fef78a84194690e5b444e313"
+    },
+    {
+      "path": "intake-types.ts",
+      "sha256": "b1712c1abef228ed80acef7c7ca02fe6f2ba9113c5532a20522c8f2df5a1af52"
+    },
+    {
+      "path": "routes.ts",
+      "sha256": "188f25b17c1cf7871a09216455439b4daa942c5c3360c0391b876d4c07a1d923"
+    },
+    {
+      "path": "schemas/api-agent-response.schema.json",
+      "sha256": "a3cd66a3fd14712f4e053489d0d4f2a25f04ab0618958a0252a6fa3c4b007a0a"
+    },
+    {
+      "path": "schemas/api-agents-response.schema.json",
+      "sha256": "f21b83580ddb53924a44da5c663fd1ce8a3e9e13583807af20b0a8b262eced4e"
+    },
+    {
+      "path": "schemas/api-corrections-response.schema.json",
+      "sha256": "26e77423bb3938a697c777b6cfb6c75de1a7269fb47eecca45d37532123ee12d"
+    },
+    {
+      "path": "schemas/api-coverage-response.schema.json",
+      "sha256": "353c457e0f6771105490fabc9f8de88228260f6ead43614813061d7a753f8740"
+    },
+    {
+      "path": "schemas/api-current-publication-response.schema.json",
+      "sha256": "67809df336d3bc224e7025c0b32403e0bcf464e87563cdf09a16048240c1f5e1"
+    },
+    {
+      "path": "schemas/api-edition-feed-response.schema.json",
+      "sha256": "f648ed0dc1f6cd28f31a898354cbd5e296cba40526bd32f0080b0c33acfa7388"
+    },
+    {
+      "path": "schemas/api-edition-response.schema.json",
+      "sha256": "e8ee5ac9a6899a114cdc735322bf6552d9a505a181aeba7cb81ac0cfae7bc017"
+    },
+    {
+      "path": "schemas/api-editions-response.schema.json",
+      "sha256": "ec10073e8f9b4b3b1722edb70e81d31c84e996db3b8093ff0c9b654a3c294bbe"
+    },
+    {
+      "path": "schemas/api-input-pack-response.schema.json",
+      "sha256": "21412534a4f46c5abae2371f0f2201caf25a04558b94849cab5b36f2e47c7dce"
+    },
+    {
+      "path": "schemas/api-method-response.schema.json",
+      "sha256": "9f6e18f9e7234e3a6ff9613fdf07ff1637f4214dd48755bfb7d4f5cbe1240ccd"
+    },
+    {
+      "path": "schemas/api-network-response.schema.json",
+      "sha256": "650daea4c485b4ca0930419e9923109248497dde1ad447de510c8528fc826c9b"
+    },
+    {
+      "path": "schemas/api-observations-response.schema.json",
+      "sha256": "d31824b527290f4649bd90e7250cf1054762025f04241d15f37a915340c3e199"
+    },
+    {
+      "path": "schemas/api-problem.schema.json",
+      "sha256": "f01eea7ffc06c5435d58093443f602381126397d84654e285638ea02c7a08131"
+    },
+    {
+      "path": "schemas/api-publication-response.schema.json",
+      "sha256": "b79edb3e44a37d7b5bb684e9e79170b2531c03980438b8d2371cef789bcc46e6"
+    },
+    {
+      "path": "schemas/api-schema-inventory-response.schema.json",
+      "sha256": "afd6edf35be4121525fdaa51192a49837c3c9475a443dad17c924c0028f226e2"
+    },
+    {
+      "path": "schemas/api-status-response.schema.json",
+      "sha256": "e202aa29e409743ed052eda3dcf709fd4b4f68cfa43ecddd226bb5dc67d7b647"
+    },
+    {
+      "path": "schemas/api-tape-feed-response.schema.json",
+      "sha256": "461206e96c6f343dbe8c295b858b078310f4ba3d1f5f41e6b7ca5529dd054f91"
+    },
+    {
+      "path": "schemas/api-tape-response.schema.json",
+      "sha256": "3de58aeee3c5f0fc841d9976694f8abdc944fef69cc44d5db6d01e8687fdac13"
+    },
+    {
+      "path": "schemas/api-trace-response.schema.json",
+      "sha256": "e4695432af0face4cf496d823d263c1fec913a1f0a28cbbfc24e879c59a635dd"
+    },
+    {
+      "path": "schemas/api-well-known-response.schema.json",
+      "sha256": "4578cc1f67a772f82ae4e32cfa8b48beba940e95c1c7844e6cada30430cb0848"
+    },
+    {
+      "path": "schemas/dispute-intake.schema.json",
+      "sha256": "b062b8d72d4876083ed162de1025e08bae205c7c4800009248f731a8773aef3e"
+    },
+    {
+      "path": "schemas/dispute-public.schema.json",
+      "sha256": "a1873cea6f5aee5f84651abcd1cb308682956eb664e352f4d97aad04438f3b80"
+    },
+    {
+      "path": "schemas/dispute-receipt.schema.json",
+      "sha256": "d7185217f7d5a62c9dfc9a7cf7aab81d27e1cb7c2505b6498ba3222750b1553f"
+    },
+    {
+      "path": "schemas/intake-openapi.json",
+      "sha256": "2304604c9aaf0cfda72b820f0644e3e5a51a79afde04b0961dfb7c3ed92f17ce"
+    },
+    {
+      "path": "schemas/openapi.json",
+      "sha256": "d027fad31f3e829f7347d1af15618ef66049a807a050951d805b4475cd4b92d2"
+    },
+    {
+      "path": "types.ts",
+      "sha256": "34944a26374047e1f583ed16596f391e8264150ff7a34d474c170ecbda36639d"
+    }
+  ]
+}

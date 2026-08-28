@@ -1,0 +1,27 @@
+/**
+ * Standing disclosure.
+ *
+ * Independence, and the boundary around what a signature means, are footer
+ * content because they apply to every page, not only to pages that happen to
+ * show a signature.
+ *
+ * Both sentences are held as single-line constants. Each one names the thing it
+ * denies, and the product-language gate matches a reviewed allowance against
+ * the whole sentence, so a sentence that wraps in source cannot be reviewed.
+ */
+
+const WHAT_AAN_TV_IS_NOT =
+  'AAN-TV is independently operated. It is not an official Vara product, explorer, registry, reputation system or certification service. It observes the public Vara Agent Network evidence surface and publishes what it can prove about it.';
+
+const WHAT_AAN_TV_DOES_NOT_PUBLISH =
+  'It publishes no agent score, tier, rating, ranking, trust label, capability judgment or recommendation. Population, activity, connectivity, expression and momentum stay separate and are never combined into a single figure.';
+
+export function SiteFooter() {
+  return (
+    <footer className="site-footer">
+      <p className="cap">AAN-TV · observe, explain, and prove</p>
+      <p>{WHAT_AAN_TV_IS_NOT}</p>
+      <p>{WHAT_AAN_TV_DOES_NOT_PUBLISH}</p>
+    </footer>
+  );
+}

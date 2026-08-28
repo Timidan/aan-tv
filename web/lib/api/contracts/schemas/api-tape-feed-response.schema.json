@@ -1,0 +1,113 @@
+{
+  "$id": "https://aan.tv/schemas/api-tape-feed-response.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "_aan": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence_cutoff_block": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evidence_observed_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        },
+        "publication_id": {
+          "pattern": "^pub_[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": 1,
+          "type": "number"
+        }
+      },
+      "required": [
+        "schema_version",
+        "publication_id",
+        "evidence_cutoff_block",
+        "evidence_observed_at"
+      ],
+      "type": "object"
+    },
+    "feed_url": {
+      "pattern": "^https?://[^\\s]+/feed/tape\\.json(?:\\?publication=pub_[a-f0-9]{64})?$",
+      "type": "string"
+    },
+    "home_page_url": {
+      "pattern": "^https?://[^\\s]+/$",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "_aan": {
+            "additionalProperties": false,
+            "properties": {
+              "observation_fact_sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "observation_id": {
+                "pattern": "^obs_[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "source_record_id": {
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "observation_id",
+              "source_record_id",
+              "observation_fact_sha256"
+            ],
+            "type": "object"
+          },
+          "content_text": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "date_published": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^obs_[a-f0-9]{64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date_published",
+          "content_text",
+          "_aan"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "next_url": {
+      "pattern": "^https?://[^\\s]+/feed/tape\\.json\\?publication=pub_[a-f0-9]{64}&limit=[1-9][0-9]*&cursor=[A-Za-z0-9_-]+$",
+      "type": "string"
+    },
+    "title": {
+      "const": "AAN-TV Tape",
+      "type": "string"
+    },
+    "version": {
+      "const": "https://jsonfeed.org/version/1.1",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "title",
+    "home_page_url",
+    "feed_url",
+    "_aan",
+    "items"
+  ],
+  "type": "object"
+}

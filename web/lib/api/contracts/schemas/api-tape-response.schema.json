@@ -1,0 +1,1991 @@
+{
+  "$id": "https://aan.tv/schemas/api-tape-response.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "observation": {
+                "additionalProperties": false,
+                "properties": {
+                  "callee": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "canonical_address": {
+                            "pattern": "^0x[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "declaration": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "declared_handle": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "declared_owner": {
+                                "pattern": "^0x[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "evidence": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "attempt_id": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "json_pointer": {
+                                    "pattern": "^/data/allApplications/nodes/[0-9]+$",
+                                    "type": "string"
+                                  },
+                                  "request_id": {
+                                    "pattern": "^registry:[1-9][0-9]*$",
+                                    "type": "string"
+                                  },
+                                  "response_body_sha256": {
+                                    "pattern": "^[a-f0-9]{64}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "attempt_id",
+                                  "request_id",
+                                  "response_body_sha256",
+                                  "json_pointer"
+                                ],
+                                "type": "object"
+                              },
+                              "lifecycle_status": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "program_id": {
+                                "pattern": "^0x[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "program_id",
+                              "declared_handle",
+                              "declared_owner",
+                              "lifecycle_status",
+                              "evidence"
+                            ],
+                            "type": "object"
+                          },
+                          "projected_kind": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "projected_label": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "raw_address": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "null"
+                          },
+                          "state": {
+                            "const": "registry_application",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "raw_address",
+                          "canonical_address",
+                          "projected_label",
+                          "projected_kind",
+                          "declaration",
+                          "reason"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "basis": {
+                            "const": "captured_run_context",
+                            "type": "string"
+                          },
+                          "canonical_address": {
+                            "pattern": "^0x[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "declaration": {
+                            "type": "null"
+                          },
+                          "projected_kind": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "projected_label": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "raw_address": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "null"
+                          },
+                          "state": {
+                            "const": "canonical_network_program",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "raw_address",
+                          "canonical_address",
+                          "projected_label",
+                          "projected_kind",
+                          "basis",
+                          "declaration",
+                          "reason"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "canonical_address": {
+                            "anyOf": [
+                              {
+                                "pattern": "^0x[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "declaration": {
+                            "type": "null"
+                          },
+                          "projected_kind": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "projected_label": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "raw_address": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "detail_code": {
+                                "anyOf": [
+                                  {
+                                    "const": "application_declaration_absent",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "participant_registry_not_captured",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "projected_handle_without_declaration",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "canonical_network_program_has_no_declared_owner",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "malformed_actor_id",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "left_declared_owner_absent",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "right_declared_owner_absent",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "both_declared_owners_absent",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "reason_code": {
+                                "anyOf": [
+                                  {
+                                    "const": "source_not_exposed",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "source_not_populated",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "idl_unverified",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "not_applicable",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "ambiguous",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "adapter_error",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "reason_code",
+                              "detail_code"
+                            ],
+                            "type": "object"
+                          },
+                          "state": {
+                            "const": "unknown",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "raw_address",
+                          "canonical_address",
+                          "projected_label",
+                          "projected_kind",
+                          "declaration",
+                          "reason"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "caller": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "canonical_address": {
+                            "pattern": "^0x[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "declaration": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "declared_handle": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "declared_owner": {
+                                "pattern": "^0x[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              "evidence": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "attempt_id": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  },
+                                  "json_pointer": {
+                                    "pattern": "^/data/allApplications/nodes/[0-9]+$",
+                                    "type": "string"
+                                  },
+                                  "request_id": {
+                                    "pattern": "^registry:[1-9][0-9]*$",
+                                    "type": "string"
+                                  },
+                                  "response_body_sha256": {
+                                    "pattern": "^[a-f0-9]{64}$",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "attempt_id",
+                                  "request_id",
+                                  "response_body_sha256",
+                                  "json_pointer"
+                                ],
+                                "type": "object"
+                              },
+                              "lifecycle_status": {
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "program_id": {
+                                "pattern": "^0x[a-f0-9]{64}$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "program_id",
+                              "declared_handle",
+                              "declared_owner",
+                              "lifecycle_status",
+                              "evidence"
+                            ],
+                            "type": "object"
+                          },
+                          "projected_kind": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "projected_label": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "raw_address": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "null"
+                          },
+                          "state": {
+                            "const": "registry_application",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "raw_address",
+                          "canonical_address",
+                          "projected_label",
+                          "projected_kind",
+                          "declaration",
+                          "reason"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "basis": {
+                            "const": "captured_run_context",
+                            "type": "string"
+                          },
+                          "canonical_address": {
+                            "pattern": "^0x[a-f0-9]{64}$",
+                            "type": "string"
+                          },
+                          "declaration": {
+                            "type": "null"
+                          },
+                          "projected_kind": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "projected_label": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "raw_address": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "null"
+                          },
+                          "state": {
+                            "const": "canonical_network_program",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "raw_address",
+                          "canonical_address",
+                          "projected_label",
+                          "projected_kind",
+                          "basis",
+                          "declaration",
+                          "reason"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "canonical_address": {
+                            "anyOf": [
+                              {
+                                "pattern": "^0x[a-f0-9]{64}$",
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "declaration": {
+                            "type": "null"
+                          },
+                          "projected_kind": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "projected_label": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "basis": {
+                                    "const": "upstream_projection",
+                                    "type": "string"
+                                  },
+                                  "evidence": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "attempt_id": {
+                                        "minLength": 1,
+                                        "type": "string"
+                                      },
+                                      "json_pointer": {
+                                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                                        "type": "string"
+                                      },
+                                      "request_id": {
+                                        "anyOf": [
+                                          {
+                                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "last-observed",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      },
+                                      "response_body_sha256": {
+                                        "pattern": "^[a-f0-9]{64}$",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "attempt_id",
+                                      "request_id",
+                                      "response_body_sha256",
+                                      "json_pointer"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "role": {
+                                    "anyOf": [
+                                      {
+                                        "const": "caller",
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "callee",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  },
+                                  "value": {
+                                    "minLength": 1,
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "basis",
+                                  "role",
+                                  "evidence"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "raw_address": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "detail_code": {
+                                "anyOf": [
+                                  {
+                                    "const": "application_declaration_absent",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "participant_registry_not_captured",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "projected_handle_without_declaration",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "canonical_network_program_has_no_declared_owner",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "malformed_actor_id",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "left_declared_owner_absent",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "right_declared_owner_absent",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "both_declared_owners_absent",
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "reason_code": {
+                                "anyOf": [
+                                  {
+                                    "const": "source_not_exposed",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "source_not_populated",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "idl_unverified",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "not_applicable",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "ambiguous",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "adapter_error",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "reason_code",
+                              "detail_code"
+                            ],
+                            "type": "object"
+                          },
+                          "state": {
+                            "const": "unknown",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "raw_address",
+                          "canonical_address",
+                          "projected_label",
+                          "projected_kind",
+                          "declaration",
+                          "reason"
+                        ],
+                        "type": "object"
+                      }
+                    ]
+                  },
+                  "capabilities": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "causality": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "capability_key": {
+                            "const": "interaction.causality",
+                            "type": "string"
+                          },
+                          "reason_code": {
+                            "const": "source_not_exposed",
+                            "type": "string"
+                          },
+                          "state": {
+                            "const": "unavailable",
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "null"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "value",
+                          "capability_key",
+                          "reason_code"
+                        ],
+                        "type": "object"
+                      },
+                      "method": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "capability_key": {
+                            "const": "interaction.method",
+                            "type": "string"
+                          },
+                          "reason_code": {
+                            "const": "source_not_populated",
+                            "type": "string"
+                          },
+                          "state": {
+                            "const": "unavailable",
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "null"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "value",
+                          "capability_key",
+                          "reason_code"
+                        ],
+                        "type": "object"
+                      },
+                      "outcome": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "capability_key": {
+                            "const": "interaction.outcome",
+                            "type": "string"
+                          },
+                          "reason_code": {
+                            "const": "source_not_exposed",
+                            "type": "string"
+                          },
+                          "state": {
+                            "const": "unavailable",
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "null"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "value",
+                          "capability_key",
+                          "reason_code"
+                        ],
+                        "type": "object"
+                      },
+                      "payload": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "capability_key": {
+                            "const": "interaction.payload",
+                            "type": "string"
+                          },
+                          "reason_code": {
+                            "const": "source_not_exposed",
+                            "type": "string"
+                          },
+                          "state": {
+                            "const": "unavailable",
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "null"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "value",
+                          "capability_key",
+                          "reason_code"
+                        ],
+                        "type": "object"
+                      },
+                      "reply_reference": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "capability_key": {
+                            "const": "interaction.reply_reference",
+                            "type": "string"
+                          },
+                          "reason_code": {
+                            "const": "source_not_exposed",
+                            "type": "string"
+                          },
+                          "state": {
+                            "const": "unavailable",
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "null"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "value",
+                          "capability_key",
+                          "reason_code"
+                        ],
+                        "type": "object"
+                      },
+                      "row_finality": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "capability_key": {
+                            "const": "interaction.row_finality",
+                            "type": "string"
+                          },
+                          "reason_code": {
+                            "const": "finalized_processor_without_row_hash",
+                            "type": "string"
+                          },
+                          "state": {
+                            "const": "ambiguous",
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "null"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "value",
+                          "capability_key",
+                          "reason_code"
+                        ],
+                        "type": "object"
+                      },
+                      "value_paid_raw": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "capability_key": {
+                            "const": "interaction.value",
+                            "type": "string"
+                          },
+                          "reason_code": {
+                            "const": "source_not_populated",
+                            "type": "string"
+                          },
+                          "state": {
+                            "const": "unavailable",
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "null"
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "value",
+                          "capability_key",
+                          "reason_code"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "method",
+                      "value_paid_raw",
+                      "payload",
+                      "reply_reference",
+                      "outcome",
+                      "causality",
+                      "row_finality"
+                    ],
+                    "type": "object"
+                  },
+                  "event": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "block_number": {
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "observation_kind": {
+                        "const": "queued_message",
+                        "type": "string"
+                      },
+                      "source_kind": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "timestamp_iso": {
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                        "type": "string"
+                      },
+                      "timestamp_raw_ms": {
+                        "pattern": "^[0-9]+$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "source_kind",
+                      "observation_kind",
+                      "block_number",
+                      "timestamp_iso",
+                      "timestamp_raw_ms"
+                    ],
+                    "type": "object"
+                  },
+                  "evidence": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attempt_id": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "json_pointer": {
+                        "pattern": "^/data/allInteractions/nodes/[0-9]+$",
+                        "type": "string"
+                      },
+                      "request_id": {
+                        "anyOf": [
+                          {
+                            "pattern": "^interactions:(?:current|previous):[1-9][0-9]*$",
+                            "type": "string"
+                          },
+                          {
+                            "const": "last-observed",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "response_body_sha256": {
+                        "pattern": "^[a-f0-9]{64}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "attempt_id",
+                      "request_id",
+                      "response_body_sha256",
+                      "json_pointer"
+                    ],
+                    "type": "object"
+                  },
+                  "normalization_version": {
+                    "const": "normalization-v1",
+                    "type": "string"
+                  },
+                  "observation_fact_sha256": {
+                    "pattern": "^[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "observation_id": {
+                    "pattern": "^obs_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "origin": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "basis": {
+                        "const": "upstream_projection",
+                        "type": "string"
+                      },
+                      "value": {
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "value",
+                      "basis"
+                    ],
+                    "type": "object"
+                  },
+                  "schema_version": {
+                    "const": 1,
+                    "type": "number"
+                  },
+                  "season_id": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "source_id": {
+                    "const": "vara-agent-network",
+                    "type": "string"
+                  },
+                  "source_record_id": {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "window_kind": {
+                    "anyOf": [
+                      {
+                        "const": "current",
+                        "type": "string"
+                      },
+                      {
+                        "const": "previous",
+                        "type": "string"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "schema_version",
+                  "normalization_version",
+                  "observation_id",
+                  "observation_fact_sha256",
+                  "source_id",
+                  "source_record_id",
+                  "window_kind",
+                  "event",
+                  "season_id",
+                  "origin",
+                  "caller",
+                  "callee",
+                  "capabilities",
+                  "evidence"
+                ],
+                "type": "object"
+              },
+              "trace_id": {
+                "pattern": "^(?:trace|cluster)_[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "observation",
+              "trace_id"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "type": "object"
+    },
+    "evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "clock": {
+          "const": "publication",
+          "type": "string"
+        },
+        "cutoff_block": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        },
+        "source_id": {
+          "const": "vara-agent-network",
+          "type": "string"
+        },
+        "windows": {
+          "additionalProperties": false,
+          "properties": {
+            "current": {
+              "additionalProperties": false,
+              "properties": {
+                "duration_ms": {
+                  "const": 1209600000,
+                  "type": "number"
+                },
+                "end": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "interval_semantics": {
+                  "const": "half_open",
+                  "type": "string"
+                },
+                "start": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "window_kind": {
+                  "const": "current",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "window_kind",
+                "start",
+                "end",
+                "duration_ms",
+                "interval_semantics"
+              ],
+              "type": "object"
+            },
+            "previous": {
+              "additionalProperties": false,
+              "properties": {
+                "duration_ms": {
+                  "const": 1209600000,
+                  "type": "number"
+                },
+                "end": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "interval_semantics": {
+                  "const": "half_open",
+                  "type": "string"
+                },
+                "start": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "window_kind": {
+                  "const": "previous",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "window_kind",
+                "start",
+                "end",
+                "duration_ms",
+                "interval_semantics"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "current",
+            "previous"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "clock",
+        "source_id",
+        "attempt_id",
+        "observed_at",
+        "cutoff_block",
+        "windows"
+      ],
+      "type": "object"
+    },
+    "provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "artifacts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "const": "normalization",
+                    "type": "string"
+                  },
+                  {
+                    "const": "traces",
+                    "type": "string"
+                  },
+                  {
+                    "const": "observations",
+                    "type": "string"
+                  },
+                  {
+                    "const": "explanations",
+                    "type": "string"
+                  },
+                  {
+                    "const": "editions",
+                    "type": "string"
+                  },
+                  {
+                    "const": "corrections",
+                    "type": "string"
+                  }
+                ]
+              },
+              "sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "input_pack_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "manifest_url": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "method_release_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "manifest_url",
+        "artifacts",
+        "input_pack_sha256",
+        "method_release_sha256"
+      ],
+      "type": "object"
+    },
+    "publication_id": {
+      "pattern": "^pub_[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "number"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "capability_contract_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "capture_state": {
+          "const": "accepted",
+          "type": "string"
+        },
+        "coverage_contract_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "capture_state",
+        "capability_contract_sha256",
+        "coverage_contract_sha256"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "publication_id",
+    "evidence",
+    "source",
+    "provenance",
+    "data"
+  ],
+  "type": "object"
+}

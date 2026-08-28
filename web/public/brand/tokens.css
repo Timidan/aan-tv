@@ -1,0 +1,24 @@
+/* AAN-TV brand tokens · v1 · 2026-08-22 */
+:root{
+  /* core */
+  --aan-black:#0A0A0A;      /* ground: Vara black */
+  --aan-ground-2:#111111;   /* raised surface */
+  --aan-rule:#242424;       /* hairlines */
+  --aan-bone:#F2EFE8;       /* ink */
+  --aan-bone-2:#A9A49A;     /* secondary ink */
+  --aan-bone-3:#5F5B54;     /* muted ink, captions */
+  --aan-dither:#E8E0D5;     /* dither dot colour, image only */
+  --aan-vermilion:#FF3D00;  /* the signal: one per view */
+  /* evidence states: colour plus text/icon, never colour alone */
+  --aan-context:#D9B569;    /* contextual relationship, never causality */
+  --aan-unknown:#8F8A82;    /* unavailable, unresolved, unobserved */
+  --aan-proof:#78B7FF;      /* verified hash, recompute, proof badge only */
+  --aan-correction:#FF6B4A; /* retractions and superseded values only */
+  /* type */
+  --font-display:"League Gothic","Anton",Impact,sans-serif;
+  --font-body:"Geist",system-ui,sans-serif;
+  --font-mono:"Geist Mono",ui-monospace,Menlo,monospace;
+  /* motion */
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --dur-resolve:700ms; --dur-ignite:420ms; --dur-strike:260ms;
+}

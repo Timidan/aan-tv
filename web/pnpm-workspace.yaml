@@ -1,0 +1,12 @@
+allowBuilds:
+  esbuild: true
+  sharp: true
+
+# next@15.5.24 pins postcss@8.4.31, which GHSA-6g55-p6wh-862q and
+# GHSA-r28c-9q8g-f849 report for arbitrary .map file disclosure through an
+# attacker-controlled sourceMappingURL comment; the later of the two is fixed
+# only in postcss >= 8.5.18. There is no newer Next 15.5 patch carrying it, so
+# the resolution is pinned here instead. postcss 8.5.26 is the same major and
+# is what vite already resolves, so this leaves one version in the tree.
+overrides:
+  postcss: 8.5.26

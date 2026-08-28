@@ -1,0 +1,152 @@
+{
+  "$id": "https://aan.tv/schemas/dispute-intake.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "honeypot": {
+      "const": "",
+      "type": "string"
+    },
+    "private_contact": {
+      "anyOf": [
+        {
+          "maxLength": 320,
+          "minLength": 3,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "const": "incorrect_fact",
+          "type": "string"
+        },
+        {
+          "const": "missing_context",
+          "type": "string"
+        },
+        {
+          "const": "identity_declaration",
+          "type": "string"
+        },
+        {
+          "const": "source_coverage",
+          "type": "string"
+        },
+        {
+          "const": "other",
+          "type": "string"
+        }
+      ]
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "number"
+    },
+    "supporting_text": {
+      "maxLength": 4000,
+      "minLength": 20,
+      "type": "string"
+    },
+    "supporting_urls": {
+      "items": {
+        "maxLength": 2048,
+        "minLength": 8,
+        "pattern": "^https://[^\\s]+$",
+        "type": "string"
+      },
+      "maxItems": 2,
+      "type": "array",
+      "uniqueItems": true
+    },
+    "target": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^pub_[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "publication",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^0x[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "agent",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^(?:trace|cluster)_[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "trace",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "pattern": "^obs_[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "kind": {
+              "const": "observation",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "target",
+    "reason",
+    "supporting_text",
+    "supporting_urls",
+    "private_contact",
+    "honeypot"
+  ],
+  "type": "object"
+}
