@@ -34,6 +34,8 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "${script_dir}/../.." && pwd)"
 node_runner="${script_dir}/node.sh"
 "${node_runner}" --version >/dev/null
+runtime_node="$("${node_runner}" -p 'process.execPath')"
+export PATH="$(dirname -- "${runtime_node}"):${PATH}"
 root="$(realpath -m -- "${root}")"
 if [[ "${root}" == "/" && "${system_deploy}" -ne 1 ]]; then
   printf 'A system-root deploy requires the explicit --system flag\n' >&2

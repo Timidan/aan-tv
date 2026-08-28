@@ -179,7 +179,7 @@ created_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     created_at: createdAt,
     source_commit: commit,
     database: "db/aan-tv.sqlite",
-    trust_anchor: "trust/",
+    verification_trust_snapshot: "trust/",
     includes: ["raw", "publications", "operations", "intake"],
   }, null, 2) + "\n", { mode: 0o600 });
 ' "${staging}/backup.json" "${created_at}" "${commit}"

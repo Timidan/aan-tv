@@ -5,17 +5,19 @@ umask 077
 
 source_path=
 target_path=
+public_key=
 usage() {
-  printf 'Usage: %s --source <verified-backup> --target <new-or-empty-directory>\n' "$0" >&2
+  printf 'Usage: %s --source <verified-backup> --target <new-or-empty-directory> --public-key <PEM-or-trust-directory>\n' "$0" >&2
 }
 while [[ "$#" -gt 0 ]]; do
   case "$1" in
     --source) source_path="${2:-}"; shift 2 ;;
     --target) target_path="${2:-}"; shift 2 ;;
+    --public-key) public_key="${2:-}"; shift 2 ;;
     *) usage; exit 2 ;;
   esac
 done
-if [[ -z "${source_path}" || -z "${target_path}" ]]; then
+if [[ -z "${source_path}" || -z "${target_path}" || -z "${public_key}" ]]; then
   usage
   exit 2
 fi
@@ -28,15 +30,24 @@ done
 
 source_path="$(realpath -e -- "${source_path}")"
 target_path="$(realpath -m -- "${target_path}")"
+public_key="$(realpath -e -- "${public_key}")"
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "${script_dir}/../.." && pwd)"
 repo_dir="$(realpath -e -- "${repo_dir}")"
 node_runner="${script_dir}/node.sh"
 "${node_runner}" --version >/dev/null
+runtime_node="$("${node_runner}" -p 'process.execPath')"
+export PATH="$(dirname -- "${runtime_node}"):${PATH}"
 if [[ "${target_path}" == "/" || "${target_path}" == "${repo_dir}" || "${target_path}" == "${source_path}" ]]; then
   printf 'Restore target is too broad or overlaps its source: %s\n' "${target_path}" >&2
   exit 2
 fi
+case "${public_key}" in
+  "${source_path}"|"${source_path}"/*)
+    printf 'Restore trust must be supplied from outside the backup source\n' >&2
+    exit 2
+    ;;
+esac
 case "${target_path}" in
   "${source_path}"/*) printf 'Restore target cannot be inside its backup source\n' >&2; exit 2 ;;
 esac
@@ -71,6 +82,17 @@ done <"${source_path}/manifest.sha256"
   cd "${source_path}"
   sha256sum --check --quiet manifest.sha256
 )
+
+# A key snapshot inside the backup is evidence about the backed-up
+# configuration, never its own trust anchor. Every snapshot key must already be
+# present in the separately supplied trust path before restored bytes are used.
+"${node_runner}" --input-type=module -e '
+  import { loadTrustedPublicKeys, trustedPublicKeyIdentities } from "./core/dist/publications/index.js";
+  const [snapshotPath, externalPath] = process.argv.slice(1);
+  const snapshot = trustedPublicKeyIdentities(await loadTrustedPublicKeys(snapshotPath));
+  const external = trustedPublicKeyIdentities(await loadTrustedPublicKeys(externalPath));
+  if ([...snapshot].some((identity) => !external.has(identity))) process.exit(2);
+' "${source_path}/trust" "${public_key}"
 
 target_parent="$(dirname -- "${target_path}")"
 mkdir -p -- "${target_parent}"
@@ -127,12 +149,12 @@ current_id="$("${node_runner}" -e '
   const value = JSON.parse(await readFile(indexPath, "utf8"));
   const trusted_public_key = await loadTrustedPublicKeys(keyPath);
   if (!verifyPublicationIndex({ value, trusted_public_key })) process.exit(2);
-' "${staging}/publications/current.json" "${staging}/trust"
+' "${staging}/publications/current.json" "${public_key}"
 
 while IFS= read -r -d '' publication_path; do
   "${node_runner}" "${core_cli}" publish verify \
     --publication "${publication_path}" \
-    --public-key "${staging}/trust" >/dev/null
+    --public-key "${public_key}" >/dev/null
 done < <(find "${staging}/publications" -mindepth 1 -maxdepth 1 -type d \
   -name 'pub_[a-f0-9]*' -print0 | sort -z)
 
@@ -143,9 +165,12 @@ current_public_key="$("${node_runner}" -e '
   const path = require("node:path");
   const [publicationPath, trustPath] = process.argv.slice(1);
   const signature = JSON.parse(fs.readFileSync(path.join(publicationPath, "signature.json"), "utf8"));
-  const entries = fs.readdirSync(trustPath).filter((name) => name.endsWith(".pem")).sort();
-  for (const name of entries) {
-    const keyPath = path.join(trustPath, name);
+  const metadata = fs.statSync(trustPath);
+  const keyPaths = metadata.isDirectory()
+    ? fs.readdirSync(trustPath).filter((name) => name.endsWith(".pem")).sort()
+      .map((name) => path.join(trustPath, name))
+    : [trustPath];
+  for (const keyPath of keyPaths) {
     const key = crypto.createPublicKey(fs.readFileSync(keyPath));
     const identity = key.export({ type: "spki", format: "der" }).toString("base64");
     if (identity === signature.public_key_spki_base64) {
@@ -154,7 +179,7 @@ current_public_key="$("${node_runner}" -e '
     }
   }
   process.exit(2);
-' "${staging}/publications/${current_id}" "${staging}/trust")"
+' "${staging}/publications/${current_id}" "${public_key}")"
 method_commit="$("${node_runner}" -e '
   const fs = require("node:fs");
   const value = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
