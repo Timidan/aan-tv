@@ -59,6 +59,7 @@ fi
 
 utc_day="$(date -u +%Y-%m-%d)"
 attempt_id="${AAN_ATTEMPT_ID:-daily-${utc_day}}"
+idempotency_key="${AAN_IDEMPOTENCY_KEY:-${attempt_id}}"
 run_root="$(dirname -- "${AAN_OPERATIONAL_STATUS_PATH}")/runs/${attempt_id}"
 mkdir -p -- "${run_root}"
 
@@ -96,7 +97,7 @@ set +e
   --state-root "${AAN_STATE_ROOT}" \
   --database "${AAN_DATABASE_PATH}" \
   --raw "${AAN_RAW_ROOT}" \
-  --idempotency-key "daily-${utc_day}" \
+  --idempotency-key "${idempotency_key}" \
   --attempt-id "${attempt_id}" \
   >"${capture_output}" 2>"${capture_error}"
 capture_status=$?
