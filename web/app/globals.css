@@ -591,7 +591,21 @@ a:hover {
   background: var(--aan-black);
   padding: 14px 14px 12px;
   display: grid;
+  /*
+   * Grid items default to min-width: auto, so an unbroken reason code inside
+   * .cap or .scope would set a min-content floor for the whole column and push
+   * the three-column .measures grid past the viewport. The tile is allowed to
+   * shrink, and its unbroken text wraps instead of overflowing. Nothing is
+   * clipped or hidden: every reason code stays readable, on more lines.
+   */
+  min-width: 0;
   gap: 5px;
+}
+
+.measure .scope,
+.measure .why,
+.measure .cap {
+  overflow-wrap: anywhere;
 }
 
 .measure .num {
@@ -626,12 +640,20 @@ a:hover {
   display: grid;
   gap: 0;
   border-top: 1px solid var(--aan-rule);
+  min-width: 0;
 }
 
 .claim {
   border-bottom: 1px solid var(--aan-rule);
   padding: 16px 12px 14px;
   margin: 0 -12px;
+  min-width: 0;
+}
+
+.claim > p,
+.disclosure-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .claim > p {
@@ -780,12 +802,16 @@ details.disclosure[open] > summary::after {
   padding: 12px;
   display: grid;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 svg.graph {
   width: 100%;
   height: auto;
   display: block;
+  min-width: 0;
+  max-width: 100%;
 }
 
 svg.graph .node circle {
@@ -821,6 +847,7 @@ svg.graph .edge[data-edge-class='context'] {
 
 .graph-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-family: var(--font-mono);
   font-size: 12px;

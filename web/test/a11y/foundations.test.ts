@@ -114,4 +114,52 @@ describe('interaction foundations', () => {
   it('collapses to one column on narrow viewports', () => {
     expect(css).toContain('@media (width <= 719px)');
   });
+
+  it('lets a measure tile shrink and wrap instead of overflowing its grid', () => {
+    // The three-column .measures grid overflowed at 768px because a grid item
+    // defaults to min-width: auto, so an unbroken reason code in .cap or .scope
+    // set a min-content floor. The tile must be shrinkable, and its unbroken
+    // text must wrap rather than be clipped or hidden.
+    expect(css).toMatch(/\.measure \{[^}]*min-width:\s*0/);
+    expect(css).toMatch(
+      /\.measure \.scope,\s*\.measure \.why,\s*\.measure \.cap \{[^}]*overflow-wrap:\s*anywhere/,
+    );
+    expect(css).not.toMatch(/\.measure[^{]*\{[^}]*text-overflow:\s*ellipsis/);
+  });
+
+  it('keeps the trace diagram inside its column at 390px without clipping', () => {
+    // The diagram overflowed the document at 390px: the shell and the svg took
+    // their intrinsic min-content width, and the auto-layout table sized itself
+    // to its longest unbroken cell despite overflow-wrap: anywhere. Each must be
+    // allowed to shrink, and the fix must wrap rather than hide the text.
+    expect(css).toMatch(/\.graph-shell \{[^}]*min-width:\s*0/);
+    expect(css).toMatch(/\.graph-shell \{[^}]*max-width:\s*100%/);
+    expect(css).toMatch(/svg\.graph \{[^}]*min-width:\s*0/);
+    expect(css).toMatch(/svg\.graph \{[^}]*max-width:\s*100%/);
+    expect(css).toMatch(/\.graph-table \{[^}]*table-layout:\s*fixed/);
+    expect(css).toMatch(
+      /\.graph-table th,\s*\.graph-table td \{[^}]*overflow-wrap:\s*anywhere/,
+    );
+    expect(css).not.toMatch(/\.graph[^{]*\{[^}]*overflow:\s*hidden/);
+    expect(css).not.toMatch(/svg\.graph[^{]*\{[^}]*overflow:\s*hidden/);
+    expect(css).not.toMatch(/\.graph[^{]*\{[^}]*text-overflow:\s*ellipsis/);
+  });
+
+  it('keeps claim text inside its column at 390px without clipping', () => {
+    // With the diagram contained, the claim list still overflowed at 390px:
+    // full observation ids in .claim > p set the grid's min-content width, so
+    // the list items measured wider than the viewport. The grid content must be
+    // allowed to shrink and the ids must wrap rather than be hidden.
+    expect(css).toMatch(/\.claims \{[^}]*min-width:\s*0/);
+    expect(css).toMatch(/\.claim \{[^}]*min-width:\s*0/);
+    expect(css).toMatch(
+      /\.claim > p,\s*\.disclosure-body \{[^}]*min-width:\s*0/,
+    );
+    expect(css).toMatch(
+      /\.claim > p,\s*\.disclosure-body \{[^}]*overflow-wrap:\s*anywhere/,
+    );
+    expect(css).not.toMatch(/\.claim[^{]*\{[^}]*overflow:\s*hidden/);
+    expect(css).not.toMatch(/\.claim[^{]*\{[^}]*text-overflow:\s*ellipsis/);
+    expect(css).not.toMatch(/\.disclosure-body[^{]*\{[^}]*overflow:\s*hidden/);
+  });
 });
