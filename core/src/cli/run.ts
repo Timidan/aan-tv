@@ -260,6 +260,26 @@ async function emitCommand(
   }
 }
 
+async function emitMonitorCommand(
+  io: CliIO,
+  operation: () => Promise<unknown>,
+): Promise<number> {
+  try {
+    const result = await operation();
+    io.stdout(JSON.stringify(result, null, 2));
+    if (
+      result !== null
+      && typeof result === 'object'
+      && 'state' in result
+      && (result.state === 'degraded' || result.state === 'unavailable')
+    ) return 3;
+    return 0;
+  } catch (error) {
+    io.stderr(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
+}
+
 export async function runCli(
   io: CliIO,
   dependencies: CliDependencies = {},
@@ -313,7 +333,10 @@ export async function runCli(
     try {
       const flags = parseFlags(args.slice(2), new Set(['--state-root']));
       const stateRoot = resolve(requireFlag(flags, '--state-root'));
-      return emitCommand(io, () => resolvedDependencies.sourceMonitor({ state_root: stateRoot }));
+      return emitMonitorCommand(
+        io,
+        () => resolvedDependencies.sourceMonitor({ state_root: stateRoot }),
+      );
     } catch (error) {
       io.stderr(error instanceof Error ? error.message : String(error));
       return 2;

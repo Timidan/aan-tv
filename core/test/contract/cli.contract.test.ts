@@ -99,6 +99,23 @@ describe('AAN-TV backend CLI', () => {
     expect(JSON.parse(stdout.join('\n'))).toEqual({ state: 'healthy' });
   });
 
+  test('returns a nonzero health result after emitting degraded monitor state', async () => {
+    const stdout: string[] = [];
+    const exitCode = await runCli({
+      args: ['source', 'monitor', '--state-root', '/srv/aan'],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, {
+      sourceMonitor: async () => ({ state: 'unavailable', reason_codes: ['source_unavailable'] }),
+    });
+
+    expect(exitCode).toBe(3);
+    expect(JSON.parse(stdout.join('\n'))).toEqual({
+      state: 'unavailable',
+      reason_codes: ['source_unavailable'],
+    });
+  });
+
   test('routes capture paths and idempotency through the production command contract', async () => {
     const stdout: string[] = [];
     const calls: unknown[] = [];
