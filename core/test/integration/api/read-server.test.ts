@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createReadServer } from '../../../src/api/server.js';
 import {
   AgentsResponseSchema,
+  CoverageResponseSchema,
   CurrentPublicationResponseSchema,
   CorrectionsResponseSchema,
   EditionFeedResponseSchema,
@@ -152,6 +153,20 @@ describe('publication-bound read server', () => {
       const response = await server.inject({ method: 'GET', url });
       expect(response.statusCode, url).toBe(200);
     }
+    const coverage = await server.inject({ method: 'GET', url: '/v1/coverage' });
+    expect(matches(CoverageResponseSchema, coverage.json())).toBe(true);
+    const publicationObservations = JSON.parse(await readFile(join(
+      fixture.publication_root,
+      fixture.second_publication_id,
+      'observations.json',
+    ), 'utf8')) as { signals: { signals: unknown[] } };
+    expect(coverage.json().data.coverage_signals).toEqual(
+      publicationObservations.signals.signals,
+    );
+    expect(coverage.json().data.coverage_signals).toEqual(expect.arrayContaining([
+      expect.objectContaining({ state: 'measured' }),
+      expect.objectContaining({ state: 'unavailable' }),
+    ]));
     const tape = await server.inject({ method: 'GET', url: '/v1/tape?limit=1' });
     expect(matches(TapeResponseSchema, tape.json())).toBe(true);
     const traceId = tape.json().data.items[0].trace_id;

@@ -49,14 +49,14 @@ export function registerEvidenceRoutes(server: FastifyInstance, reader: Publicat
   server.get('/v1/coverage', async (request, reply) => {
     const publication = publicationQuery(request);
     const selected = await selectedFor(reader, publication);
-    const coverageSignals = selected.observations.signals.signals.filter((signal) => (
-      signal.state === 'unavailable'
-      || signal.reason_codes.some((code) => code.startsWith('source_'))
-    ));
     return sendCanonicalJson(request, reply, evidenceEnvelope(selected, ['observations'], {
       capabilities: selected.capabilities,
       coverage_contract_sha256: selected.normalization.coverage_contract_sha256,
-      coverage_signals: coverageSignals,
+      // This is the public signal surface as well as the explanation of what
+      // could not be measured. Returning only unavailable records makes the
+      // measured Publication values unreachable and leaves consumers to infer
+      // which lens a missing value belonged to.
+      coverage_signals: selected.observations.signals.signals,
     }), evidenceCachePolicy(publication));
   });
 
