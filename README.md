@@ -32,10 +32,11 @@ The static files under `design/ui/` are retained as visual exploration. Some pre
 
 ## Development state
 
-Backend tasks T01 through T08 are verified. T09 now has a local, tested
-Publication-bound read API and generated contracts; it is not publicly
-deployed. There is still no runtime `web/**` application, production key,
-Edition/correction workflow, dispute intake, or deployment configuration. See
+Tasks T01 through T13 are locally verified. The repository now contains the
+deterministic evidence core, signed Publication/read interface, Edition and
+correction workflow, isolated dispute intake, runtime `web/**` product, and
+single-host deployment/recovery definitions. None is publicly deployed, and no
+production key, domain, DNS change, or remote repository is configured. See
 [STATUS.md](STATUS.md) for the exact current boundary.
 
 ## Photo credits
