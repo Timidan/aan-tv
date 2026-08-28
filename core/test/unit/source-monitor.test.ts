@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -190,5 +190,20 @@ describe('source-health operational monitor', () => {
       attempt_id: 'capture-before-monitor',
       current_publication_id: 'pub_' + 'b'.repeat(64),
     });
+  });
+
+  test('rejects malformed prior status before making a source request', async () => {
+    const root = await stateRoot();
+    await mkdir(join(root, 'operations'), { recursive: true });
+    await writeFile(join(root, 'operations', 'status.json'), '{}\n');
+    const adapter = new HealthAdapter(healthyResponse());
+
+    await expect(refreshOperationalStatus({
+      adapter,
+      config,
+      state_root: root,
+      now: () => new Date('2026-08-28T04:30:00.000Z'),
+    })).rejects.toThrow('Operational status failed its public contract');
+    expect(adapter.calls).toEqual([]);
   });
 });

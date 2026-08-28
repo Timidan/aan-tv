@@ -24,6 +24,13 @@ export interface OperationalMonitorInput {
   now?: () => Date;
 }
 
+function isEnoent(error: unknown): boolean {
+  return error !== null
+    && typeof error === 'object'
+    && 'code' in error
+    && error.code === 'ENOENT';
+}
+
 /**
  * Advance only the mutable source-health clock.
  *
@@ -35,6 +42,12 @@ export async function refreshOperationalStatus(
   input: OperationalMonitorInput,
 ): Promise<OperationalStatus> {
   const observedAt = (input.now ?? (() => new Date()))();
+  const statusPath = join(input.state_root, 'operations', 'status.json');
+  try {
+    await readOperationalStatus(statusPath);
+  } catch (error) {
+    if (!isEnoent(error)) throw error;
+  }
   let status: OperationalStatus;
   try {
     const report = await probeVaraHealth({
@@ -74,5 +87,5 @@ export async function refreshOperationalStatus(
     throw new Error('Generated monitor status failed its public contract');
   }
   await writeGlobalStatus(input.state_root, status, true);
-  return readOperationalStatus(join(input.state_root, 'operations', 'status.json'));
+  return readOperationalStatus(statusPath);
 }
