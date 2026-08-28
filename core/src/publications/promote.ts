@@ -56,6 +56,7 @@ import {
   type Release,
 } from './types.js';
 import { verifyPublicationDirectory } from './validate.js';
+import type { TrustedPublicKeys } from './trust.js';
 
 export type PublicationBuildStage =
   | 'after_staging_created'
@@ -68,6 +69,8 @@ export type PublicationBuildStage =
 
 export interface BuildAndPromotePublicationInput {
   database_path: string;
+  /** Explicit live-status path for layouts that keep SQLite under a db/ directory. */
+  operational_status_path?: string;
   attempt_id: string;
   publication_root: string;
   method_config: MethodConfig;
@@ -78,8 +81,12 @@ export interface BuildAndPromotePublicationInput {
   key_id: string;
   private_key: KeyObject;
   public_key: KeyObject;
+  /** Old and current trust anchors used to verify predecessors during rotation. */
+  trusted_public_keys?: TrustedPublicKeys;
   predecessor_publication_id?: string | null;
   correction_of_publication_id?: string | null;
+  /** Candidate builds are verified and recorded without changing either public clock. */
+  promote?: boolean;
   now?: () => Date;
   failpoint?: (stage: PublicationBuildStage) => void | Promise<void>;
 }
@@ -87,7 +94,7 @@ export interface BuildAndPromotePublicationInput {
 export interface PublicationBuildResult {
   publication_id: string;
   publication_path: string;
-  current_path: string;
+  current_path: string | null;
   core_sha256: string;
 }
 
@@ -110,11 +117,11 @@ async function pathExists(path: string): Promise<boolean> {
   }
 }
 
-async function readOperationalStatus(databasePath: string): Promise<{
+async function readOperationalStatus(databasePath: string, explicitPath?: string): Promise<{
   path: string;
   value: OperationalStatus;
 }> {
-  const path = join(dirname(databasePath), 'operations', 'status.json');
+  const path = explicitPath ?? join(dirname(databasePath), 'operations', 'status.json');
   const value = JSON.parse(await readFile(path, 'utf8')) as unknown;
   if (!Value.Check(OperationalStatusSchema, value)) {
     throw new Error('Live operational status failed its public contract');
@@ -142,7 +149,7 @@ async function writePublicationSchemas(path: string): Promise<void> {
 
 async function previousPublicationId(
   currentPath: string,
-  trustedPublicKey: KeyObject,
+  trustedPublicKey: TrustedPublicKeys,
   nextPublicationId: string,
 ): Promise<string | null> {
   try {
@@ -316,7 +323,7 @@ async function validateEditorialInputs(input: BuildAndPromotePublicationInput): 
   if (!publicationId) throw new Error('Editorial inputs require a predecessor Publication');
   const publicationPath = join(input.publication_root, publicationId);
   await verifyPublicationDirectory(publicationPath, {
-    trusted_public_key: input.public_key,
+    trusted_public_key: input.trusted_public_keys ?? input.public_key,
     expected_publication_id: publicationId,
   });
   const [normalization, traces, observations, explanations] = await Promise.all([
@@ -346,7 +353,10 @@ export async function buildAndPromotePublication(
     correction_of_publication_id: input.correction_of_publication_id ?? null,
   });
   await validateEditorialInputs(input);
-  const initialOperationalStatus = await readOperationalStatus(input.database_path);
+  const initialOperationalStatus = await readOperationalStatus(
+    input.database_path,
+    input.operational_status_path,
+  );
   await mkdir(input.publication_root, { recursive: true });
   const stagingRoot = join(input.publication_root, '.staging');
   await mkdir(stagingRoot, { recursive: true });
@@ -452,7 +462,9 @@ export async function buildAndPromotePublication(
   const publicationPath = join(input.publication_root, publicationId);
   let selectedRelease = release;
   if (await pathExists(publicationPath)) {
-    await verifyPublicationDirectory(publicationPath, { trusted_public_key: input.public_key });
+    await verifyPublicationDirectory(publicationPath, {
+      trusted_public_key: input.trusted_public_keys ?? input.public_key,
+    });
     const existingCore = await readFile(join(publicationPath, 'manifest.core.json'));
     if (!existingCore.equals(Buffer.from(coreBytes))) {
       throw new Error('Existing publication identity resolved to conflicting core bytes');
@@ -473,6 +485,14 @@ export async function buildAndPromotePublication(
     editions: derived.artifacts.editions,
     corrections: derived.artifacts.corrections,
   });
+  if (input.promote === false) {
+    return {
+      publication_id: publicationId,
+      publication_path: publicationPath,
+      current_path: null,
+      core_sha256: publicationId.slice(4),
+    };
+  }
   await input.failpoint?.('before_current_pointer');
   const currentPath = join(input.publication_root, 'current.json');
   const index: PublicationIndexCore = {
@@ -480,7 +500,7 @@ export async function buildAndPromotePublication(
     current_publication_id: publicationId,
     previous_publication_id: await previousPublicationId(
       currentPath,
-      input.public_key,
+      input.trusted_public_keys ?? input.public_key,
       publicationId,
     ),
     promoted_at: selectedRelease.promoted_at,
@@ -498,7 +518,10 @@ export async function buildAndPromotePublication(
     }),
   };
   await atomicWriteJson(currentPath, current);
-  const latestOperationalStatus = await readOperationalStatus(input.database_path);
+  const latestOperationalStatus = await readOperationalStatus(
+    input.database_path,
+    input.operational_status_path,
+  );
   if (latestOperationalStatus.value.observed_at < initialOperationalStatus.value.observed_at) {
     throw new Error('Live operational status regressed during publication build');
   }

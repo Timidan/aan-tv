@@ -37,7 +37,7 @@ export async function selectedFor(
     }
     throw new ApiProblem(
       503,
-      'publication-unavailable',
+      'evidence-withheld',
       'No verified Publication can be served for this request.',
     );
   }

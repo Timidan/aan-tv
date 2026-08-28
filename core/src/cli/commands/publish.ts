@@ -9,6 +9,7 @@ import { canonicalJson, compareText } from '../../evidence/canonical.js';
 import { openEvidenceReader } from '../../evidence/database.js';
 import {
   buildAndPromotePublication,
+  loadTrustedPublicKeys,
   type MethodConfig,
   type MethodRelease,
 } from '../../publications/index.js';
@@ -20,6 +21,7 @@ const execFileAsync = promisify(execFile);
 
 export interface CliPublicationBuildInput {
   database_path: string;
+  operational_status_path?: string;
   attempt_id: string;
   publication_root: string;
   private_key_path: string;
@@ -28,6 +30,8 @@ export interface CliPublicationBuildInput {
   editorial_root?: string;
   predecessor_publication_id?: string;
   correction_of_publication_id?: string;
+  promote?: boolean;
+  trusted_public_keys_path?: string;
 }
 
 async function editorialFiles(path: string, suffix: string): Promise<string[]> {
@@ -168,8 +172,14 @@ export async function publishFromLocalCheckout(
   }
   const privateKey = createPrivateKey(await readFile(input.private_key_path));
   const editorialInputs = await loadEditorialInputs(input.editorial_root);
+  const trustedPublicKeys = input.trusted_public_keys_path
+    ? await loadTrustedPublicKeys(input.trusted_public_keys_path)
+    : undefined;
   return buildAndPromotePublication({
     database_path: input.database_path,
+    ...(input.operational_status_path
+      ? { operational_status_path: input.operational_status_path }
+      : {}),
     attempt_id: input.attempt_id,
     publication_root: input.publication_root,
     method_config: await methodConfigFromDatabase(input),
@@ -180,7 +190,9 @@ export async function publishFromLocalCheckout(
     key_id: input.key_id,
     private_key: privateKey,
     public_key: createPublicKey(privateKey),
+    ...(trustedPublicKeys ? { trusted_public_keys: trustedPublicKeys } : {}),
     predecessor_publication_id: input.predecessor_publication_id ?? null,
     correction_of_publication_id: input.correction_of_publication_id ?? null,
+    promote: input.promote ?? true,
   });
 }

@@ -1,0 +1,42 @@
+[Unit]
+Description=AAN-TV immutable publication read API
+After=network.target
+
+[Service]
+Type=simple
+User=aan-tv
+Group=aan-tv
+EnvironmentFile=/etc/aan-tv/aan-tv.env
+WorkingDirectory=/opt/aan-tv/current/core
+ExecStart=/usr/bin/node dist/cli/main.js serve --publication-root ${AAN_PUBLICATION_ROOT} --status ${AAN_OPERATIONAL_STATUS_PATH} --public-key ${AAN_PUBLIC_KEY_PATH} --host ${AAN_API_HOST} --port ${AAN_API_PORT} --cors-origin ${AAN_PUBLIC_ORIGIN} --public-base-url ${AAN_PUBLIC_ORIGIN}
+Restart=on-failure
+RestartSec=3s
+UMask=0027
+NoNewPrivileges=true
+LockPersonality=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProtectSystem=strict
+ProcSubset=pid
+RemoveIPC=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadOnlyPaths=/opt/aan-tv/current /etc/aan-tv /var/lib/aan-tv/publications /var/lib/aan-tv/operations
+
+[Install]
+WantedBy=multi-user.target

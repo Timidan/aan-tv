@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+phase=foundation
+if [[ "${1:-}" == "--phase" ]]; then
+  phase="${2:-}"
+  shift 2
+fi
+if [[ "$#" -ne 0 ]] || [[ "${phase}" != "foundation" && "${phase}" != "ops" ]]; then
+  printf 'Usage: %s [--phase foundation|ops]\n' "$0" >&2
+  exit 2
+fi
+
 for required_command in git node corepack pnpm; do
   if ! command -v "${required_command}" >/dev/null 2>&1; then
     printf 'Missing required command: %s\n' "${required_command}" >&2
@@ -39,4 +49,18 @@ if [[ -n "$(git -C "${repo_dir}" ls-files 'var/**')" ]]; then
   exit 1
 fi
 
-printf 'AAN-TV backend preflight passed\n'
+if [[ "${phase}" == "ops" ]]; then
+  for required_command in curl flock sha256sum sqlite3 systemd-analyze; do
+    if ! command -v "${required_command}" >/dev/null 2>&1; then
+      printf 'Missing operations command: %s\n' "${required_command}" >&2
+      exit 1
+    fi
+  done
+
+  if [[ ! -f "${repo_dir}/web/pnpm-lock.yaml" ]]; then
+    printf 'Missing web/pnpm-lock.yaml\n' >&2
+    exit 1
+  fi
+fi
+
+printf 'AAN-TV %s preflight passed\n' "${phase}"

@@ -60,7 +60,7 @@ export function registerFileRoutes(
     if (!inventoryEntry) {
       throw new ApiProblem(
         503,
-        'publication-unavailable',
+        'evidence-withheld',
         'Verified Publication omitted its input-pack inventory.',
       );
     }
@@ -141,7 +141,7 @@ export function registerFileRoutes(
       }
       throw new ApiProblem(
         503,
-        'publication-unavailable',
+        'evidence-withheld',
         'Verified Publication schema bytes are unavailable.',
       );
     }
@@ -176,7 +176,7 @@ export function registerFileRoutes(
       }
       throw new ApiProblem(
         503,
-        'publication-unavailable',
+        'evidence-withheld',
         'Verified Publication file bytes are unavailable.',
       );
     }

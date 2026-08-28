@@ -1,0 +1,43 @@
+[Unit]
+Description=AAN-TV private dispute intake
+After=network.target
+
+[Service]
+Type=simple
+User=aan-tv
+Group=aan-tv
+EnvironmentFile=/etc/aan-tv/aan-tv.env
+WorkingDirectory=/opt/aan-tv/current/core
+ExecStart=/usr/bin/node dist/cli/main.js intake serve --spool ${AAN_INTAKE_ROOT} --rate-limit-secret-file ${AAN_RATE_LIMIT_SECRET_FILE} --host ${AAN_INTAKE_HOST} --port ${AAN_INTAKE_PORT} --cors-origin ${AAN_PUBLIC_ORIGIN}
+Restart=on-failure
+RestartSec=3s
+UMask=0077
+NoNewPrivileges=true
+LockPersonality=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProtectSystem=strict
+ProcSubset=pid
+RemoveIPC=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadOnlyPaths=/opt/aan-tv/current /etc/aan-tv
+ReadWritePaths=-/var/lib/aan-tv/intake
+
+[Install]
+WantedBy=multi-user.target

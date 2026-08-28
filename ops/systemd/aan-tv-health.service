@@ -1,0 +1,37 @@
+[Unit]
+Description=AAN-TV read-only upstream source health probe
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aan-tv
+Group=aan-tv
+EnvironmentFile=/etc/aan-tv/aan-tv.env
+WorkingDirectory=/opt/aan-tv/current/core
+ExecStart=/usr/bin/node dist/cli/main.js source probe
+TimeoutStartSec=2min
+UMask=0027
+NoNewPrivileges=true
+LockPersonality=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProtectSystem=strict
+ProcSubset=pid
+RemoveIPC=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadOnlyPaths=/opt/aan-tv/current /etc/aan-tv

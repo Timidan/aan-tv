@@ -38,7 +38,7 @@ function traceForObservation(selected: SelectedPublication, observationId: strin
   if (!trace) {
     throw new ApiProblem(
       503,
-      'publication-unavailable',
+      'evidence-withheld',
       'Verified Publication omitted an Observation Trace entry point.',
     );
   }

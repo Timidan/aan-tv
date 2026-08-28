@@ -1,7 +1,5 @@
-import { createPublicKey } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-
 import { createReadServer } from '../../api/server.js';
+import { loadTrustedPublicKeys } from '../../publications/index.js';
 
 export interface CliReadServerInput {
   publication_root: string;
@@ -17,14 +15,11 @@ export async function serveReadApi(input: CliReadServerInput): Promise<{
   listening: true;
   origin: string;
 }> {
-  const trustedPublicKey = createPublicKey(await readFile(input.public_key_path));
-  if (trustedPublicKey.asymmetricKeyType !== 'ed25519') {
-    throw new Error('Read server trusted public key must be Ed25519');
-  }
+  const trustedPublicKeys = await loadTrustedPublicKeys(input.public_key_path);
   const server = await createReadServer({
     publication_root: input.publication_root,
     operational_status_path: input.operational_status_path,
-    trusted_public_key: trustedPublicKey,
+    trusted_public_key: trustedPublicKeys,
     cors_origin: input.cors_origin,
     public_base_url: input.public_base_url,
   });

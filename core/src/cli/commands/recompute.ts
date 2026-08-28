@@ -1,7 +1,7 @@
-import { createPublicKey } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-
-import { recomputePublication } from '../../publications/index.js';
+import {
+  loadTrustedPublicKeys,
+  recomputePublication,
+} from '../../publications/index.js';
 import { methodReleaseFromLocalCheckout } from './publish.js';
 
 export async function recomputePublicationFromCli(input: {
@@ -13,7 +13,7 @@ export async function recomputePublicationFromCli(input: {
   return recomputePublication({
     publication_path: input.publication_path,
     clean_root: input.clean_root,
-    trusted_public_key: createPublicKey(await readFile(input.public_key_path)),
+    trusted_public_key: await loadTrustedPublicKeys(input.public_key_path),
     method_release: method.release,
   });
 }

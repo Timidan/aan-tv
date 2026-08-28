@@ -50,7 +50,7 @@ export function registerOperationalRoutes(
     } catch {
       throw new ApiProblem(
         503,
-        'publication-unavailable',
+        'evidence-withheld',
         'The signed current Publication index is unavailable.',
       );
     }

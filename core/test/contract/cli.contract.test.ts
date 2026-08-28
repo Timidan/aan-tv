@@ -370,8 +370,11 @@ describe('AAN-TV backend CLI', () => {
     expect(await runCli({
       args: [
         'publish', 'build', '--database', '/srv/aan/state.db', '--attempt', 'attempt-01',
+        '--status', '/srv/aan/operations/status.json',
         '--out', '/srv/aan/publications', '--key', '/run/keys/publication.pem',
         '--key-id', 'key-01', '--publisher', 'aan-tv',
+        '--promotion', 'candidate',
+        '--trusted-public-keys', '/etc/aan/signing/trusted',
         '--editorial-root', '/srv/aan/editorial',
         '--predecessor', 'pub_' + 'a'.repeat(64),
         '--correction-of', 'pub_' + 'a'.repeat(64),
@@ -398,6 +401,7 @@ describe('AAN-TV backend CLI', () => {
     expect(calls).toEqual([
       { build: {
         database_path: '/srv/aan/state.db',
+        operational_status_path: '/srv/aan/operations/status.json',
         attempt_id: 'attempt-01',
         publication_root: '/srv/aan/publications',
         private_key_path: '/run/keys/publication.pem',
@@ -406,6 +410,8 @@ describe('AAN-TV backend CLI', () => {
         editorial_root: '/srv/aan/editorial',
         predecessor_publication_id: 'pub_' + 'a'.repeat(64),
         correction_of_publication_id: 'pub_' + 'a'.repeat(64),
+        promote: false,
+        trusted_public_keys_path: '/etc/aan/signing/trusted',
       } },
       { verify: {
         publication_path: '/srv/aan/publications/pub_01',

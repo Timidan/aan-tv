@@ -1,4 +1,3 @@
-import type { KeyObject } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
@@ -29,6 +28,7 @@ import {
   type Release,
   verifyPublicationDirectory,
   verifyPublicationIndex,
+  type TrustedPublicKeys,
 } from '../publications/index.js';
 import { TraceArtifactSchema, type TraceArtifact } from '../traces/types.js';
 import { BoundedLruCache } from './lru.js';
@@ -107,12 +107,12 @@ export class PublicationReader {
   static readonly MAX_VERIFIED_PUBLICATIONS = 8;
 
   readonly #root: string;
-  readonly #trustedPublicKey: KeyObject;
+  readonly #trustedPublicKey: TrustedPublicKeys;
   readonly #cache = new BoundedLruCache<string, Promise<SelectedPublication>>(
     PublicationReader.MAX_VERIFIED_PUBLICATIONS,
   );
 
-  constructor(input: { publication_root: string; trusted_public_key: KeyObject }) {
+  constructor(input: { publication_root: string; trusted_public_key: TrustedPublicKeys }) {
     this.#root = resolve(input.publication_root);
     this.#trustedPublicKey = input.trusted_public_key;
   }

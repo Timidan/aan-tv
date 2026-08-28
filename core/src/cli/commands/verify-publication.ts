@@ -1,7 +1,7 @@
-import { createPublicKey } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-
-import { verifyPublicationDirectory } from '../../publications/index.js';
+import {
+  loadTrustedPublicKeys,
+  verifyPublicationDirectory,
+} from '../../publications/index.js';
 
 export interface CliPublicationVerifyInput {
   publication_path: string;
@@ -10,6 +10,6 @@ export interface CliPublicationVerifyInput {
 
 export async function verifyPublicationFromCli(input: CliPublicationVerifyInput): Promise<unknown> {
   return verifyPublicationDirectory(input.publication_path, {
-    trusted_public_key: createPublicKey(await readFile(input.public_key_path)),
+    trusted_public_key: await loadTrustedPublicKeys(input.public_key_path),
   });
 }

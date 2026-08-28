@@ -15,6 +15,7 @@ import {
   type PublicationIndex,
   type PublicationSignature,
 } from './types.js';
+import { trustedPublicKeyIdentities, type TrustedPublicKeys } from './trust.js';
 
 export function signPublicationBytes(input: {
   bytes: Uint8Array;
@@ -49,7 +50,7 @@ export function signPublicationBytes(input: {
 
 export function verifyPublicationIndex(input: {
   value: unknown;
-  trusted_public_key: KeyObject;
+  trusted_public_key: TrustedPublicKeys;
 }): boolean {
   if (!Value.Check(PublicationIndexSchema, input.value)) return false;
   const value = input.value as PublicationIndex;
@@ -57,11 +58,8 @@ export function verifyPublicationIndex(input: {
     || value.signature.publication_id !== value.index.current_publication_id) {
     return false;
   }
-  const trustedKey = input.trusted_public_key.type === 'private'
-    ? createPublicKey(input.trusted_public_key)
-    : input.trusted_public_key;
-  const trustedBase64 = trustedKey.export({ type: 'spki', format: 'der' }).toString('base64');
-  return value.signature.public_key_spki_base64 === trustedBase64
+  return trustedPublicKeyIdentities(input.trusted_public_key)
+    .has(value.signature.public_key_spki_base64)
     && verifyPublicationSignature({
       bytes: Buffer.from(canonicalJson(value.index)),
       signature: value.signature,

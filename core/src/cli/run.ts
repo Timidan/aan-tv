@@ -442,16 +442,28 @@ export async function runCli(
   if (args[0] === 'publish' && args[1] === 'build') {
     try {
       const flags = parseFlags(args.slice(2), new Set([
-        '--database', '--attempt', '--out', '--key', '--key-id', '--publisher',
-        '--editorial-root', '--predecessor', '--correction-of',
+        '--database', '--status', '--attempt', '--out', '--key', '--key-id', '--publisher',
+        '--editorial-root', '--predecessor', '--correction-of', '--promotion',
+        '--trusted-public-keys',
       ]));
+      const promotion = flags.get('--promotion') ?? 'current';
+      if (promotion !== 'current' && promotion !== 'candidate') {
+        throw new Error('Publication promotion must be current or candidate');
+      }
       const input: CliPublicationBuildInput = {
         database_path: resolve(requireFlag(flags, '--database')),
+        ...(flags.get('--status')
+          ? { operational_status_path: resolve(flags.get('--status')!) }
+          : {}),
         attempt_id: requireFlag(flags, '--attempt'),
         publication_root: resolve(requireFlag(flags, '--out')),
         private_key_path: resolve(requireFlag(flags, '--key')),
         key_id: requireFlag(flags, '--key-id'),
         publisher_id: requireFlag(flags, '--publisher'),
+        promote: promotion === 'current',
+        ...(flags.get('--trusted-public-keys')
+          ? { trusted_public_keys_path: resolve(flags.get('--trusted-public-keys')!) }
+          : {}),
         ...(flags.get('--editorial-root')
           ? { editorial_root: resolveEditorialPath(flags.get('--editorial-root')!) }
           : {}),

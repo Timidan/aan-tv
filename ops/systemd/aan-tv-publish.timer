@@ -1,0 +1,11 @@
+[Unit]
+Description=Build an AAN-TV evidence Publication daily
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+Unit=aan-tv-worker.service
+
+[Install]
+WantedBy=timers.target

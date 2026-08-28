@@ -1,4 +1,3 @@
-import { createPublicKey, type KeyObject } from 'node:crypto';
 import { access, readFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 
@@ -27,6 +26,7 @@ import {
 import { publicationIdentity } from './identity.js';
 import { verifyInputPack } from './input-pack.js';
 import { verifyPublicationSignature } from './sign.js';
+import { trustedPublicKeyIdentities, type TrustedPublicKeys } from './trust.js';
 import {
   InputPackSchema,
   ManifestCoreSchema,
@@ -141,7 +141,7 @@ async function exactCanonicalArtifact<T>(input: {
 export async function verifyPublicationDirectory(
   path: string,
   options: {
-    trusted_public_key: KeyObject;
+    trusted_public_key: TrustedPublicKeys;
     expected_publication_id?: string;
   },
 ): Promise<PublicationVerification> {
@@ -179,15 +179,9 @@ export async function verifyPublicationDirectory(
   }
   const coreSig = coreSignature as PublicationSignature;
   const releaseSig = releaseSignature as PublicationSignature;
-  const trustedKey = options.trusted_public_key.type === 'private'
-    ? createPublicKey(options.trusted_public_key)
-    : options.trusted_public_key;
-  const trustedPublicKey = trustedKey.export({
-    type: 'spki',
-    format: 'der',
-  }).toString('base64');
-  if (coreSig.public_key_spki_base64 !== trustedPublicKey
-    || releaseSig.public_key_spki_base64 !== trustedPublicKey) {
+  const trustedPublicKeys = trustedPublicKeyIdentities(options.trusted_public_key);
+  if (!trustedPublicKeys.has(coreSig.public_key_spki_base64)
+    || !trustedPublicKeys.has(releaseSig.public_key_spki_base64)) {
     throw new Error('Publication signature did not match the trusted public key');
   }
   if (coreSig.signed_path !== 'manifest.core.json'

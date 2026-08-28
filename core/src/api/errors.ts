@@ -2,6 +2,7 @@ export type ProblemCode =
   | 'invalid-request'
   | 'forbidden'
   | 'not-found'
+  | 'evidence-withheld'
   | 'publication-unavailable'
   | 'payload-too-large'
   | 'too-many-requests'
@@ -12,6 +13,7 @@ const Titles: Record<ProblemCode, string> = {
   'invalid-request': 'Invalid request',
   forbidden: 'Forbidden request',
   'not-found': 'Resource not found',
+  'evidence-withheld': 'Evidence withheld',
   'publication-unavailable': 'Publication unavailable',
   'payload-too-large': 'Payload too large',
   'too-many-requests': 'Too many requests',

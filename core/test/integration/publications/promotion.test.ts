@@ -1,5 +1,5 @@
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -41,6 +41,74 @@ afterEach(async () => {
 });
 
 describe('immutable publication promotion', () => {
+  it('builds and verifies a shadow candidate without moving either public pointer', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aan-candidate-'));
+    directories.push(root);
+    const stateRoot = join(root, 'state');
+    const capture = await createDerivationCapture({ state_root: stateRoot });
+    const databaseDirectory = join(stateRoot, 'db');
+    const databasePath = join(databaseDirectory, 'aan-tv.sqlite');
+    await mkdir(databaseDirectory);
+    await rename(capture.database_path, databasePath);
+    const keys = generateKeyPairSync('ed25519');
+    const publicationRoot = join(root, 'publications');
+    const buildInput = {
+      database_path: databasePath,
+      operational_status_path: join(stateRoot, 'operations', 'status.json'),
+      attempt_id: capture.attempt_id,
+      publication_root: publicationRoot,
+      method_config: {
+        schema_version: 1 as const,
+        method_version: 'aan-tv-method-v1' as const,
+        cutoff_at: '2026-08-23T18:05:14.000Z',
+        trailing_window_days: 14 as const,
+        identity_version: 'identity-v1' as const,
+        normalization_version: 'normalization-v1' as const,
+        trace_version: 'trace-v1' as const,
+        observation_version: 'observation-v1' as const,
+        explanation_version: 'explanation-v1' as const,
+      },
+      method_release: methodRelease('4'),
+      method_source: methodSource,
+      editorial_inputs: [],
+      publisher_id: 'aan-tv',
+      key_id: 'candidate-test-key',
+      private_key: keys.privateKey,
+      public_key: keys.publicKey,
+    };
+    const statusPath = join(stateRoot, 'operations', 'status.json');
+    const statusBefore = await readFile(statusPath, 'utf8');
+
+    const candidate = await buildAndPromotePublication({
+      ...buildInput,
+      promote: false,
+    });
+
+    expect(candidate.current_path).toBeNull();
+    await expect(access(join(publicationRoot, candidate.publication_id))).resolves.toBeUndefined();
+    await expect(access(join(publicationRoot, 'current.json'))).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
+    expect(await readFile(statusPath, 'utf8')).toBe(statusBefore);
+
+    const rotated = generateKeyPairSync('ed25519');
+    const promoted = await buildAndPromotePublication({
+      ...buildInput,
+      key_id: 'candidate-rotated-key',
+      private_key: rotated.privateKey,
+      public_key: rotated.publicKey,
+      trusted_public_keys: [keys.publicKey, rotated.publicKey],
+    });
+    expect(promoted.publication_id).toBe(candidate.publication_id);
+    expect(promoted.current_path).toBe(join(publicationRoot, 'current.json'));
+    const current = JSON.parse(await readFile(promoted.current_path!, 'utf8')) as unknown;
+    expect(verifyPublicationIndex({
+      value: current,
+      trusted_public_key: [keys.publicKey, rotated.publicKey],
+    })).toBe(true);
+    expect(verifyPublicationIndex({ value: current, trusted_public_key: keys.publicKey })).toBe(false);
+  }, 15_000);
+
   it('signs, validates, stores, and atomically selects one publication', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-promotion-'));
     directories.push(root);

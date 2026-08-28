@@ -35,6 +35,11 @@ export {
   verifyPublicationSignature,
 } from './sign.js';
 export {
+  loadTrustedPublicKeys,
+  trustedPublicKeyIdentities,
+  type TrustedPublicKeys,
+} from './trust.js';
+export {
   ArtifactPointerSchema,
   ManifestCoreSchema,
   InputPackSchema,

@@ -1,0 +1,41 @@
+[Unit]
+Description=AAN-TV evidence capture and publication worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aan-tv
+Group=aan-tv
+EnvironmentFile=/etc/aan-tv/aan-tv.env
+WorkingDirectory=/opt/aan-tv/current/core
+ExecStart=/usr/bin/bash /opt/aan-tv/current/ops/scripts/worker.sh
+TimeoutStartSec=45min
+UMask=0027
+NoNewPrivileges=true
+LockPersonality=true
+PrivateDevices=true
+PrivateTmp=true
+ProtectClock=true
+ProtectControlGroups=true
+ProtectHome=true
+ProtectHostname=true
+ProtectKernelLogs=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectProc=invisible
+ProtectSystem=strict
+ProcSubset=pid
+RemoveIPC=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadOnlyPaths=/opt/aan-tv/current /etc/aan-tv
+ReadWritePaths=-/var/lib/aan-tv/db -/var/lib/aan-tv/raw -/var/lib/aan-tv/publications -/var/lib/aan-tv/operations -/var/lib/aan-tv/intake
+
+[Install]
+WantedBy=multi-user.target

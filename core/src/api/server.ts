@@ -1,5 +1,3 @@
-import type { KeyObject } from 'node:crypto';
-
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 
 import { PublicationReader } from './context.js';
@@ -8,11 +6,12 @@ import { registerEvidenceRoutes } from './routes/evidence.js';
 import { registerFileRoutes } from './routes/files.js';
 import { registerOperationalRoutes } from './routes/operational.js';
 import { registerEditorialRoutes } from './routes/editorial.js';
+import type { TrustedPublicKeys } from '../publications/index.js';
 
 export interface ReadServerOptions {
   publication_root: string;
   operational_status_path: string;
-  trusted_public_key: KeyObject;
+  trusted_public_key: TrustedPublicKeys;
   public_base_url: string;
   cors_origin?: string;
   body_limit_bytes?: number;

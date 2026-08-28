@@ -1,4 +1,3 @@
-import type { KeyObject } from 'node:crypto';
 import { cp, mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
@@ -10,6 +9,7 @@ import type { ManifestCore } from './types.js';
 import type { MethodRelease } from './types.js';
 import { verifyPublicationDirectory } from './validate.js';
 import { syncDirectory, writeDurableFile } from '../capture/files.js';
+import type { TrustedPublicKeys } from './trust.js';
 
 export interface PublicationRecomputeResult {
   publication_id: string;
@@ -22,7 +22,7 @@ export interface PublicationRecomputeResult {
 export async function recomputePublication(input: {
   publication_path: string;
   clean_root: string;
-  trusted_public_key: KeyObject;
+  trusted_public_key: TrustedPublicKeys;
   method_release: MethodRelease;
 }): Promise<PublicationRecomputeResult> {
   const verified = await verifyPublicationDirectory(input.publication_path, {

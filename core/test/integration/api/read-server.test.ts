@@ -374,8 +374,31 @@ describe('publication-bound read server', () => {
     });
     expect(response.statusCode).toBe(503);
     expect(response.json()).toMatchObject({
+      type: 'https://aan.tv/problems/evidence-withheld',
+      status: 503,
+    });
+  });
+
+  it('separates live-monitor outages from a failed signed evidence boundary', async () => {
+    const originalStatus = await readFile(fixture.status_path);
+    await writeFile(fixture.status_path, '{}');
+    const status = await server.inject({ method: 'GET', url: '/v1/status' });
+    expect(status.statusCode).toBe(503);
+    expect(status.json()).toMatchObject({
       type: 'https://aan.tv/problems/publication-unavailable',
       status: 503,
     });
+    await writeFile(fixture.status_path, originalStatus);
+
+    const currentPath = join(fixture.publication_root, 'current.json');
+    const originalCurrent = await readFile(currentPath);
+    await writeFile(currentPath, '{}');
+    const current = await server.inject({ method: 'GET', url: '/v1/publications/current' });
+    expect(current.statusCode).toBe(503);
+    expect(current.json()).toMatchObject({
+      type: 'https://aan.tv/problems/evidence-withheld',
+      status: 503,
+    });
+    await writeFile(currentPath, originalCurrent);
   });
 });
