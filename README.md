@@ -32,12 +32,14 @@ The static files under `design/ui/` are retained as visual exploration. Some pre
 
 ## Development state
 
-Tasks T01 through T13 are locally verified. The repository now contains the
+Tasks T01 through T14 are locally verified at the engineering boundary. The repository now contains the
 deterministic evidence core, signed Publication/read interface, Edition and
 correction workflow, isolated dispute intake, runtime `web/**` product, and
-single-host deployment/recovery definitions. None is publicly deployed, and no
-production key, domain, DNS change, or remote repository is configured. See
-[STATUS.md](STATUS.md) for the exact current boundary.
+single-host deployment/recovery definitions. The final shadow candidate and
+responsive API/web journeys verify locally. None is publicly deployed, and no
+production key, domain, DNS change, or remote repository is configured; the
+moderated comprehension session is also still pending. See [STATUS.md](STATUS.md)
+for the exact current boundary.
 
 ## Photo credits
 
