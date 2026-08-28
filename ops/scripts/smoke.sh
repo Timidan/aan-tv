@@ -4,6 +4,9 @@ set -euo pipefail
 base_url=
 api_base_url=
 web_base_url=
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+node_runner="${script_dir}/node.sh"
+"${node_runner}" --version >/dev/null
 usage() {
   printf 'Usage: %s --base-url <origin> | --api-base-url <origin> --web-base-url <origin>\n' "$0" >&2
 }
@@ -22,7 +25,7 @@ if [[ -n "${base_url}" ]]; then
 fi
 if [[ -z "${api_base_url}" || -z "${web_base_url}" ]]; then usage; exit 2; fi
 normalize_origin() {
-  node -e '
+  "${node_runner}" -e '
   const value = new URL(process.argv[1]);
   if (!["http:", "https:"].includes(value.protocol) || value.username || value.password
     || value.pathname !== "/" || value.search || value.hash) process.exit(2);
@@ -52,7 +55,7 @@ fetch_api '/.well-known/aan-tv.json' "${smoke_root}/well-known.json"
 fetch_api '/v1/status' "${smoke_root}/status.json"
 fetch_api '/v1/publications/current' "${smoke_root}/current.json"
 fetch_api '/v1/openapi.json' "${smoke_root}/openapi.json"
-current_id="$(node -e '
+current_id="$("${node_runner}" -e '
   const fs = require("node:fs");
   const value = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
   const id = value.current_publication_id;

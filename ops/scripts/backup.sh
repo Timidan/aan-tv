@@ -28,7 +28,7 @@ if [[ -z "${root}" || -z "${public_key}" ]]; then
   usage
   exit 2
 fi
-for command_name in cp find flock git node realpath rg sha256sum sqlite3; do
+for command_name in cp find flock git realpath rg sha256sum sqlite3; do
   command -v "${command_name}" >/dev/null 2>&1 || {
     printf 'Missing backup command: %s\n' "${command_name}" >&2
     exit 1
@@ -82,6 +82,8 @@ fi
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "${script_dir}/../.." && pwd)"
+node_runner="${script_dir}/node.sh"
+"${node_runner}" --version >/dev/null
 core_cli="${repo_dir}/core/dist/cli/main.js"
 if [[ ! -f "${core_cli}" ]]; then
   printf 'Built core CLI is missing: %s\n' "${core_cli}" >&2
@@ -89,7 +91,7 @@ if [[ ! -f "${core_cli}" ]]; then
 fi
 
 if [[ -f "${root}/publications/current.json" ]]; then
-  node --input-type=module -e '
+  "${node_runner}" --input-type=module -e '
     import { readFile } from "node:fs/promises";
     import { loadTrustedPublicKeys, verifyPublicationIndex } from "./core/dist/publications/index.js";
     const [indexPath, keyPath] = process.argv.slice(1);
@@ -97,14 +99,14 @@ if [[ -f "${root}/publications/current.json" ]]; then
     const trusted_public_key = await loadTrustedPublicKeys(keyPath);
     if (!verifyPublicationIndex({ value, trusted_public_key })) process.exit(2);
   ' "${root}/publications/current.json" "${public_key}"
-  current_id="$(node -e '
+  current_id="$("${node_runner}" -e '
     const fs = require("node:fs");
     const value = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
     const id = value?.index?.current_publication_id;
     if (typeof id !== "string" || !/^pub_[a-f0-9]{64}$/.test(id)) process.exit(2);
     process.stdout.write(id);
   ' "${root}/publications/current.json")"
-  node "${core_cli}" publish verify \
+  "${node_runner}" "${core_cli}" publish verify \
     --publication "${root}/publications/${current_id}" \
     --public-key "${public_key}" >/dev/null
 fi
@@ -169,7 +171,7 @@ done
 
 commit="$(git -C "${repo_dir}" rev-parse HEAD)"
 created_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-node -e '
+"${node_runner}" -e '
   const fs = require("node:fs");
   const [path, createdAt, commit] = process.argv.slice(1);
   fs.writeFileSync(path, JSON.stringify({

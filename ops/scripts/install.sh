@@ -31,6 +31,12 @@ for unit in aan-tv-worker aan-tv-api aan-tv-intake aan-tv-web; do
   rg -q '^NoNewPrivileges=true$' "${unit_dir}/${unit}.service"
   rg -q '^ProtectSystem=strict$' "${unit_dir}/${unit}.service"
 done
+for unit in aan-tv-api aan-tv-intake aan-tv-web; do
+  rg -q '/ops/scripts/node\.sh' "${unit_dir}/${unit}.service" || {
+    printf 'Service unit bypasses the pinned Node launcher: %s\n' "${unit}" >&2
+    exit 1
+  }
+done
 if rg -q '^ReadWritePaths=' "${unit_dir}/aan-tv-api.service" \
   || rg -q '^ReadWritePaths=' "${unit_dir}/aan-tv-web.service"; then
   printf 'API and web units must not receive a writable state path\n' >&2

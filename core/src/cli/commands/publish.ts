@@ -104,15 +104,20 @@ async function repositoryIdentity(cwd: string): Promise<{
   const commit = (await execFileAsync('git', ['rev-parse', 'HEAD'], options)).stdout.trim();
   const tree = (await execFileAsync('git', ['rev-parse', 'HEAD^{tree}'], options)).stdout.trim();
   const scopes = ['core/src', 'core/migrations', 'core/schemas', 'core/package.json', 'core/pnpm-lock.yaml'];
+  const topLevelScopes = scopes.map((path) => ':(top)' + path);
   const dirty = (await execFileAsync(
     'git',
-    ['status', '--porcelain', '--untracked-files=all', '--', ...scopes],
+    ['status', '--porcelain', '--untracked-files=all', '--', ...topLevelScopes],
     options,
   )).stdout.trim();
   if (dirty.length > 0) {
     throw new Error('Method-bearing files must be committed before publication');
   }
-  const tracked = (await execFileAsync('git', ['ls-files', '-z', '--', ...scopes], options)).stdout;
+  const tracked = (await execFileAsync(
+    'git',
+    ['ls-files', '--full-name', '-z', '--', ...topLevelScopes],
+    options,
+  )).stdout;
   const trackedFiles = tracked.split('\0').filter(Boolean).sort(compareText);
   if (trackedFiles.length === 0) throw new Error('Method source release contained no tracked files');
   return { root, commit, tree, tracked_files: trackedFiles };

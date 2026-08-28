@@ -19,7 +19,7 @@ if [[ -z "${source_path}" || -z "${target_path}" ]]; then
   usage
   exit 2
 fi
-for command_name in find node realpath sha256sum sqlite3; do
+for command_name in find realpath sha256sum sqlite3; do
   command -v "${command_name}" >/dev/null 2>&1 || {
     printf 'Missing restore command: %s\n' "${command_name}" >&2
     exit 1
@@ -31,6 +31,8 @@ target_path="$(realpath -m -- "${target_path}")"
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "${script_dir}/../.." && pwd)"
 repo_dir="$(realpath -e -- "${repo_dir}")"
+node_runner="${script_dir}/node.sh"
+"${node_runner}" --version >/dev/null
 if [[ "${target_path}" == "/" || "${target_path}" == "${repo_dir}" || "${target_path}" == "${source_path}" ]]; then
   printf 'Restore target is too broad or overlaps its source: %s\n' "${target_path}" >&2
   exit 2
@@ -110,7 +112,7 @@ if [[ ! -f "${core_cli}" ]]; then
   printf 'Built core CLI is missing: %s\n' "${core_cli}" >&2
   exit 1
 fi
-current_id="$(node -e '
+current_id="$("${node_runner}" -e '
   const fs = require("node:fs");
   const value = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
   const id = value?.index?.current_publication_id;
@@ -118,7 +120,7 @@ current_id="$(node -e '
   process.stdout.write(id);
 ' "${staging}/publications/current.json")"
 
-node --input-type=module -e '
+"${node_runner}" --input-type=module -e '
   import { readFile } from "node:fs/promises";
   import { loadTrustedPublicKeys, verifyPublicationIndex } from "./core/dist/publications/index.js";
   const [indexPath, keyPath] = process.argv.slice(1);
@@ -128,14 +130,14 @@ node --input-type=module -e '
 ' "${staging}/publications/current.json" "${staging}/trust"
 
 while IFS= read -r -d '' publication_path; do
-  node "${core_cli}" publish verify \
+  "${node_runner}" "${core_cli}" publish verify \
     --publication "${publication_path}" \
     --public-key "${staging}/trust" >/dev/null
 done < <(find "${staging}/publications" -mindepth 1 -maxdepth 1 -type d \
   -name 'pub_[a-f0-9]*' -print0 | sort -z)
 
 recompute_root="$(mktemp -d)"
-current_public_key="$(node -e '
+current_public_key="$("${node_runner}" -e '
   const crypto = require("node:crypto");
   const fs = require("node:fs");
   const path = require("node:path");
@@ -153,7 +155,7 @@ current_public_key="$(node -e '
   }
   process.exit(2);
 ' "${staging}/publications/${current_id}" "${staging}/trust")"
-method_commit="$(node -e '
+method_commit="$("${node_runner}" -e '
   const fs = require("node:fs");
   const value = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
   const commit = value.source_commit;

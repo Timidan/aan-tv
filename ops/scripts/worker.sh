@@ -31,10 +31,12 @@ fi
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "${script_dir}/../.." && pwd)"
 core_cli="${repo_dir}/core/dist/cli/main.js"
+node_runner="${script_dir}/node.sh"
 if [[ ! -f "${core_cli}" ]]; then
   printf 'Built core CLI is missing: %s\n' "${core_cli}" >&2
   exit 1
 fi
+"${node_runner}" --version >/dev/null
 
 for required_path in \
   "$(dirname -- "${AAN_DATABASE_PATH}")" \
@@ -80,17 +82,17 @@ run_stage() {
 }
 
 cd "${repo_dir}/core"
-run_stage migrate /usr/bin/node "${core_cli}" db migrate --database "${AAN_DATABASE_PATH}"
-run_stage recover /usr/bin/node "${core_cli}" source recover \
+run_stage migrate "${node_runner}" "${core_cli}" db migrate --database "${AAN_DATABASE_PATH}"
+run_stage recover "${node_runner}" "${core_cli}" source recover \
   --state-root "${AAN_STATE_ROOT}" --database "${AAN_DATABASE_PATH}"
-run_stage dispute-retain /usr/bin/node "${core_cli}" dispute retain --spool "${AAN_INTAKE_ROOT}"
-run_stage dispute-ingest /usr/bin/node "${core_cli}" dispute ingest \
+run_stage dispute-retain "${node_runner}" "${core_cli}" dispute retain --spool "${AAN_INTAKE_ROOT}"
+run_stage dispute-ingest "${node_runner}" "${core_cli}" dispute ingest \
   --spool "${AAN_INTAKE_ROOT}" --database "${AAN_DATABASE_PATH}"
 
 capture_output="${run_root}/capture.json"
 capture_error="${run_root}/capture.err"
 set +e
-/usr/bin/node "${core_cli}" source capture \
+"${node_runner}" "${core_cli}" source capture \
   --state-root "${AAN_STATE_ROOT}" \
   --database "${AAN_DATABASE_PATH}" \
   --raw "${AAN_RAW_ROOT}" \
@@ -119,20 +121,20 @@ if [[ ! -f "${probe_report}" ]]; then
   printf 'Captured attempt is missing its probe report: %s\n' "${probe_report}" >&2
   exit 1
 fi
-observed_at="$(/usr/bin/node -e '
+observed_at="$("${node_runner}" -e '
   const fs = require("node:fs");
   const value = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
   if (typeof value.observed_at !== "string") process.exit(2);
   process.stdout.write(value.observed_at);
 ' "${probe_report}")"
 
-run_stage identity /usr/bin/node "${core_cli}" identity build \
+run_stage identity "${node_runner}" "${core_cli}" identity build \
   --database "${AAN_DATABASE_PATH}" --attempt "${attempt_id}"
-run_stage trace /usr/bin/node "${core_cli}" trace build \
+run_stage trace "${node_runner}" "${core_cli}" trace build \
   --database "${AAN_DATABASE_PATH}" --attempt "${attempt_id}"
-run_stage observe /usr/bin/node "${core_cli}" observe \
+run_stage observe "${node_runner}" "${core_cli}" observe \
   --database "${AAN_DATABASE_PATH}" --attempt "${attempt_id}" --at "${observed_at}"
-run_stage explain /usr/bin/node "${core_cli}" explain \
+run_stage explain "${node_runner}" "${core_cli}" explain \
   --database "${AAN_DATABASE_PATH}" --attempt "${attempt_id}" --window current --format json
 
 publish_arguments=(
@@ -151,7 +153,7 @@ if [[ -n "${AAN_EDITORIAL_ROOT:-}" && -d "${AAN_EDITORIAL_ROOT}" ]]; then
   publish_arguments+=(--editorial-root "${AAN_EDITORIAL_ROOT}")
 fi
 if [[ -f "${AAN_PUBLICATION_ROOT}/current.json" ]]; then
-  predecessor="$(/usr/bin/node -e '
+  predecessor="$("${node_runner}" -e '
     const fs = require("node:fs");
     const value = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
     const id = value?.index?.current_publication_id;
@@ -161,5 +163,5 @@ if [[ -f "${AAN_PUBLICATION_ROOT}/current.json" ]]; then
   publish_arguments+=(--predecessor "${predecessor}")
 fi
 
-run_stage publish /usr/bin/node "${core_cli}" "${publish_arguments[@]}"
+run_stage publish "${node_runner}" "${core_cli}" "${publish_arguments[@]}"
 printf 'worker state=complete attempt=%s publication_mode=%s\n' "${attempt_id}" "${publication_mode}"

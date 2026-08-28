@@ -23,7 +23,7 @@ if [[ -z "${release}" || -z "${root}" || ! "${release}" =~ ^[A-Za-z0-9._-]+$ ]];
   usage
   exit 2
 fi
-for command_name in cp find git node pnpm realpath sha256sum; do
+for command_name in cp find git pnpm realpath sha256sum; do
   command -v "${command_name}" >/dev/null 2>&1 || {
     printf 'Missing deploy command: %s\n' "${command_name}" >&2
     exit 1
@@ -32,6 +32,8 @@ done
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_dir="$(cd -- "${script_dir}/../.." && pwd)"
+node_runner="${script_dir}/node.sh"
+"${node_runner}" --version >/dev/null
 root="$(realpath -m -- "${root}")"
 if [[ "${root}" == "/" && "${system_deploy}" -ne 1 ]]; then
   printf 'A system-root deploy requires the explicit --system flag\n' >&2
@@ -96,10 +98,10 @@ tree_hash() {
 }
 core_build_sha256="$(tree_hash "${staging}/core/dist")"
 web_build_sha256="$(tree_hash "${staging}/web/.next")"
-node_version="$(node --version)"
+node_version="$("${node_runner}" --version)"
 pnpm_version="$(pnpm --version)"
 created_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-node -e '
+"${node_runner}" -e '
   const fs = require("node:fs");
   const [path, release, commit, tree, createdAt, nodeVersion, pnpmVersion, coreHash, webHash] = process.argv.slice(1);
   fs.writeFileSync(path, JSON.stringify({
