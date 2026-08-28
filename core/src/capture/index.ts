@@ -10,8 +10,10 @@ export {
   SourceGraphqlError,
   SourceHttpStatusError,
   SourceProtocolError,
+  probeVaraHealth,
   probeVaraSource,
   type VaraSourceConfig,
+  type VaraSourceHealthReport,
   type VaraSourceProbeReport,
 } from './probe.js';
 export {
@@ -39,6 +41,10 @@ export {
   type RejectedCaptureResult,
   type ReplayResult,
 } from './capture.js';
+export {
+  refreshOperationalStatus,
+  type OperationalMonitorInput,
+} from './monitor.js';
 export { verifyRawCapture } from './files.js';
 export {
   migrateCaptureDatabase,

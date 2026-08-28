@@ -16,6 +16,7 @@ describe('AAN-TV backend CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(stdout.join('\n')).toContain('source probe');
+    expect(stdout.join('\n')).toContain('source monitor');
     expect(stdout.join('\n')).toContain('source capture');
     expect(stdout.join('\n')).toContain('source replay');
     expect(stdout.join('\n')).toContain('source recover');
@@ -77,6 +78,25 @@ describe('AAN-TV backend CLI', () => {
 
     expect(exitCode).toBe(0);
     expect(JSON.parse(stdout.join('\n'))).toEqual({ source_health: 'healthy' });
+  });
+
+  test('routes a health-only monitor refresh to an explicit state root', async () => {
+    const stdout: string[] = [];
+    const calls: unknown[] = [];
+    const exitCode = await runCli({
+      args: ['source', 'monitor', '--state-root', '/srv/aan'],
+      stdout: (line) => stdout.push(line),
+      stderr: () => undefined,
+    }, {
+      sourceMonitor: async (input) => {
+        calls.push(input);
+        return { state: 'healthy' };
+      },
+    });
+
+    expect(exitCode).toBe(0);
+    expect(calls).toEqual([{ state_root: '/srv/aan' }]);
+    expect(JSON.parse(stdout.join('\n'))).toEqual({ state: 'healthy' });
   });
 
   test('routes capture paths and idempotency through the production command contract', async () => {

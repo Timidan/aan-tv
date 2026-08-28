@@ -212,7 +212,7 @@ function healthAfterReason(
   return null;
 }
 
-async function readOperationalStatus(path: string): Promise<OperationalStatus> {
+export async function readOperationalStatus(path: string): Promise<OperationalStatus> {
   const value = JSON.parse(await readFile(path, 'utf8')) as unknown;
   if (!Value.Check(OperationalStatusSchema, value)) {
     throw new Error('Operational status failed its public contract: ' + path);
@@ -388,7 +388,10 @@ async function loadStoredRejection(stored: StoredAttempt): Promise<CaptureReject
   });
 }
 
-function classifyFailure(error: unknown): {
+export function classifySourceFailure(
+  error: unknown,
+  fallbackReasonCode = 'source_capture_failed',
+): {
   disposition: 'withheld' | 'failed';
   state: 'degraded' | 'unavailable';
   reasonCode: string;
@@ -421,7 +424,7 @@ function classifyFailure(error: unknown): {
   if (error instanceof SourceTransportError) {
     return { disposition: 'failed', state: 'unavailable', reasonCode: 'source_transport_error' };
   }
-  return { disposition: 'failed', state: 'unavailable', reasonCode: 'source_capture_failed' };
+  return { disposition: 'failed', state: 'unavailable', reasonCode: fallbackReasonCode };
 }
 
 function captureFailure(error: unknown, reasonCode: string): CaptureFailure {
@@ -472,7 +475,7 @@ async function commitRawCapture(input: {
   await syncDirectory(input.rawBase);
 }
 
-async function writeGlobalStatus(
+export async function writeGlobalStatus(
   stateRoot: string,
   candidate: OperationalStatus,
   onlyIfNewer: boolean,
@@ -787,7 +790,7 @@ export async function captureEvidence(input: CaptureInput): Promise<CaptureResul
       }
     }
     if (sourceError) {
-      const classified = classifyFailure(sourceError);
+      const classified = classifySourceFailure(sourceError);
       disposition = classified.disposition;
       statusState = classified.state;
       reasonCode = classified.reasonCode;

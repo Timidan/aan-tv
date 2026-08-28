@@ -1,5 +1,5 @@
 [Unit]
-Description=AAN-TV read-only upstream source health probe
+Description=AAN-TV mutable upstream source-health clock
 After=network-online.target
 Wants=network-online.target
 
@@ -9,7 +9,8 @@ User=aan-tv
 Group=aan-tv
 EnvironmentFile=/etc/aan-tv/aan-tv.env
 WorkingDirectory=/opt/aan-tv/current/core
-ExecStart=/usr/bin/bash /opt/aan-tv/current/ops/scripts/node.sh dist/cli/main.js source probe
+ExecStart=/usr/bin/flock --nonblock --conflict-exit-code 75 /var/lib/aan-tv/db/worker.lock /usr/bin/bash /opt/aan-tv/current/ops/scripts/node.sh dist/cli/main.js source monitor --state-root ${AAN_STATE_ROOT}
+SuccessExitStatus=75
 TimeoutStartSec=2min
 UMask=0027
 NoNewPrivileges=true
@@ -34,4 +35,5 @@ RestrictSUIDSGID=true
 SystemCallArchitectures=native
 CapabilityBoundingSet=
 AmbientCapabilities=
-ReadOnlyPaths=/opt/aan-tv/current /etc/aan-tv
+ReadOnlyPaths=/opt/aan-tv/current /etc/aan-tv /var/lib/aan-tv/db/worker.lock
+ReadWritePaths=-/var/lib/aan-tv/operations

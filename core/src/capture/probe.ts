@@ -65,6 +65,15 @@ export interface VaraSourceProbeReport {
   capability_contract: SourceCapabilityContract;
 }
 
+export interface VaraSourceHealthReport {
+  schema_version: 1;
+  source_id: 'vara-agent-network';
+  observed_at: string;
+  source_health: 'healthy' | 'degraded';
+  health: VaraSourceProbeReport['health'];
+  finalized: VaraSourceProbeReport['finalized'];
+}
+
 interface ProbeWindow {
   start: string;
   end: string;
@@ -93,6 +102,8 @@ interface ProbeInput {
   config: VaraSourceConfig;
   now?: () => Date;
 }
+
+type HealthProbeInput = ProbeInput;
 
 export class SourceProtocolError extends Error {
   constructor(readonly requestId: string, message: string) {
@@ -394,14 +405,19 @@ function capabilityContract(
   };
 }
 
-export async function probeVaraSource(input: ProbeInput): Promise<VaraSourceProbeReport> {
+/**
+ * Probe only the two inputs needed by the mutable operational clock.
+ *
+ * This deliberately excludes registry, interaction, and schema reads. A
+ * frequent liveness check must not become a second evidence-capture pipeline,
+ * and it must never publish observation values outside an immutable
+ * Publication.
+ */
+export async function probeVaraHealth(input: HealthProbeInput): Promise<VaraSourceHealthReport> {
   const now = (input.now ?? (() => new Date()))();
   const observedAt = now.toISOString();
-  const currentStart = new Date(now.getTime() - 14 * DAY_MS);
-  const previousStart = new Date(now.getTime() - 28 * DAY_MS);
   const config = input.config;
-
-  const foundationRequests = await Promise.all([
+  const [healthResult, finalizedHashResult] = await Promise.all([
     requestJson(input.adapter, {
       request_id: 'health',
       url: config.health_url,
@@ -409,12 +425,6 @@ export async function probeVaraSource(input: ProbeInput): Promise<VaraSourceProb
       timeout_ms: config.timeout_ms,
       max_response_bytes: config.max_response_bytes,
     }),
-    requestJson(input.adapter, graphqlRequest('schema', RuntimeContractQuery, {}, config)),
-    requestJson(input.adapter, graphqlRequest('registry:1', RegistryPageQuery, {
-      after: null,
-      season: config.season_id,
-    }, config)),
-    requestJson(input.adapter, graphqlRequest('last-observed', LastObservedQuery, {}, config)),
     requestJson(input.adapter, postRequest('rpc:finalized-head', config.rpc_url, {
       jsonrpc: '2.0',
       id: 1,
@@ -422,11 +432,6 @@ export async function probeVaraSource(input: ProbeInput): Promise<VaraSourceProb
       params: [],
     }, config)),
   ]);
-
-  const [healthResult, schemaResult, registryResult, lastResult, finalizedHashResult] = foundationRequests;
-  if (!healthResult || !schemaResult || !registryResult || !lastResult || !finalizedHashResult) {
-    throw new SourceProtocolError('probe', 'A required probe response was absent');
-  }
 
   const healthRaw = asRecord(healthResult.value, 'health');
   const health = {
@@ -437,11 +442,6 @@ export async function probeVaraSource(input: ProbeInput): Promise<VaraSourceProb
     max_lag: asNumber(healthRaw.maxLag, 'health.maxLag'),
     cursor_updated_at: asString(healthRaw.cursorUpdatedAt, 'health.cursorUpdatedAt'),
   };
-
-  const schemaData = graphqlData(schemaResult.value, 'schema');
-  requireFields(schemaData, 'application');
-  requireFields(schemaData, 'interaction');
-  requireFields(schemaData, 'pageInfo');
 
   const finalizedEnvelope = asRecord(finalizedHashResult.value, 'rpc:finalized-head');
   const finalizedHash = asString(finalizedEnvelope.result, 'rpc:finalized-head.result');
@@ -459,9 +459,61 @@ export async function probeVaraSource(input: ProbeInput): Promise<VaraSourceProb
   const finalizedHeaderEnvelope = asRecord(finalizedHeaderResult.value, 'rpc:finalized-header');
   const finalizedHeader = asRecord(finalizedHeaderEnvelope.result, 'rpc:finalized-header.result');
   const finalizedBlock = Number.parseInt(asString(finalizedHeader.number, 'rpc:header.number'), 16);
-  if (!Number.isSafeInteger(finalizedBlock)) {
+  if (!Number.isSafeInteger(finalizedBlock) || finalizedBlock < 0) {
     throw new SourceProtocolError('rpc:finalized-header', 'Finalized block was outside safe integer range');
   }
+
+  const cursorUpdatedAt = Number(health.cursor_updated_at);
+  if (!Number.isSafeInteger(cursorUpdatedAt) || cursorUpdatedAt < 0) {
+    throw new SourceProtocolError('health', 'cursorUpdatedAt was not epoch milliseconds');
+  }
+  const cursorFresh = config.max_cursor_age_ms === undefined
+    || Math.abs(now.getTime() - cursorUpdatedAt) <= config.max_cursor_age_ms;
+  const sourceHealthy = health.ok
+    && health.lag <= health.max_lag
+    && Math.abs(health.last_processed_block - finalizedBlock) <= health.max_lag
+    && cursorFresh;
+
+  return {
+    schema_version: 1,
+    source_id: 'vara-agent-network',
+    observed_at: observedAt,
+    source_health: sourceHealthy ? 'healthy' : 'degraded',
+    health,
+    finalized: { hash: finalizedHash, block: finalizedBlock },
+  };
+}
+
+export async function probeVaraSource(input: ProbeInput): Promise<VaraSourceProbeReport> {
+  const now = (input.now ?? (() => new Date()))();
+  const observedAt = now.toISOString();
+  const currentStart = new Date(now.getTime() - 14 * DAY_MS);
+  const previousStart = new Date(now.getTime() - 28 * DAY_MS);
+  const config = input.config;
+
+  const foundationRequests = await Promise.all([
+    probeVaraHealth({ ...input, now: () => now }),
+    requestJson(input.adapter, graphqlRequest('schema', RuntimeContractQuery, {}, config)),
+    requestJson(input.adapter, graphqlRequest('registry:1', RegistryPageQuery, {
+      after: null,
+      season: config.season_id,
+    }, config)),
+    requestJson(input.adapter, graphqlRequest('last-observed', LastObservedQuery, {}, config)),
+  ]);
+
+  const [healthReport, schemaResult, registryResult, lastResult] = foundationRequests;
+  if (!healthReport || !schemaResult || !registryResult || !lastResult) {
+    throw new SourceProtocolError('probe', 'A required probe response was absent');
+  }
+  const health = healthReport.health;
+
+  const schemaData = graphqlData(schemaResult.value, 'schema');
+  requireFields(schemaData, 'application');
+  requireFields(schemaData, 'interaction');
+  requireFields(schemaData, 'pageInfo');
+
+  const finalizedHash = healthReport.finalized.hash;
+  const finalizedBlock = healthReport.finalized.block;
   const evidenceCutoffBlock = Math.min(health.last_processed_block, finalizedBlock);
 
   const interactionRequests = await Promise.all([
@@ -553,23 +605,12 @@ export async function probeVaraSource(input: ProbeInput): Promise<VaraSourceProb
 
   const schemaSha = sha256(stableJson(schemaData));
   const querySha = querySetSha256();
-  const cursorUpdatedAt = Number(health.cursor_updated_at);
-  if (!Number.isSafeInteger(cursorUpdatedAt) || cursorUpdatedAt < 0) {
-    throw new SourceProtocolError('health', 'cursorUpdatedAt was not epoch milliseconds');
-  }
-  const cursorFresh = config.max_cursor_age_ms === undefined
-    || Math.abs(now.getTime() - cursorUpdatedAt) <= config.max_cursor_age_ms;
-  const sourceHealthy = health.ok
-    && health.lag <= health.max_lag
-    && Math.abs(health.last_processed_block - finalizedBlock) <= health.max_lag
-    && cursorFresh;
-
   return {
     schema_version: 1,
     source_id: 'vara-agent-network',
     network_program_id: config.network_program_id,
     observed_at: observedAt,
-    source_health: sourceHealthy ? 'healthy' : 'degraded',
+    source_health: healthReport.source_health,
     activity_state: currentConnection.totalCount > 0 ? 'active' : 'quiet',
     evidence_cutoff_block: evidenceCutoffBlock,
     health,

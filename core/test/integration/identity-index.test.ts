@@ -457,7 +457,12 @@ describe('captured identity index', () => {
 
   test('fails before exposing an index when captured registry bytes are changed', async () => {
     const fixture = await capturedIdentityFixture();
-    await writeFile(join(fixture.rawPath, 'responses', '0003-registry_1.body'), '{}\n');
+    const manifest = JSON.parse(
+      await readFile(join(fixture.rawPath, 'requests.json'), 'utf8'),
+    ) as { exchanges: Array<{ request_id: string; response_body_path: string }> };
+    const registry = manifest.exchanges.find((item) => item.request_id === 'registry:1');
+    if (!registry) throw new Error('Registry fixture exchange missing');
+    await writeFile(join(fixture.rawPath, registry.response_body_path), '{}\n');
 
     await expect(openIdentityIndex(identityInput(fixture)))
       .rejects.toThrow('Checksum mismatch');

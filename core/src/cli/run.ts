@@ -8,6 +8,7 @@ import {
   loadVaraSourceConfig,
   migrateCaptureDatabase,
   probeVaraSource,
+  refreshOperationalStatus,
   recoverCaptures,
   replayEvidence,
 } from '../capture/index.js';
@@ -66,8 +67,13 @@ interface CliRecoveryInput {
   database_path: string;
 }
 
+interface CliMonitorInput {
+  state_root: string;
+}
+
 export interface CliDependencies {
   sourceProbe?: () => Promise<unknown>;
+  sourceMonitor?: (input: CliMonitorInput) => Promise<unknown>;
   sourceCapture?: (input: CliCaptureInput) => Promise<unknown>;
   sourceRecover?: (input: CliRecoveryInput) => Promise<unknown>;
   sourceReplay?: (rawPath: string) => Promise<unknown>;
@@ -125,8 +131,17 @@ async function defaultSourceCapture(input: CliCaptureInput): Promise<unknown> {
   });
 }
 
+async function defaultSourceMonitor(input: CliMonitorInput): Promise<unknown> {
+  return refreshOperationalStatus({
+    adapter: new LiveSourceAdapter(),
+    config: loadVaraSourceConfig(process.env),
+    state_root: input.state_root,
+  });
+}
+
 const DefaultDependencies: Required<CliDependencies> = {
   sourceProbe: defaultSourceProbe,
+  sourceMonitor: defaultSourceMonitor,
   sourceCapture: defaultSourceCapture,
   sourceRecover: recoverCaptures,
   sourceReplay: async (rawPath) => replayEvidence({ raw_path: rawPath }),
@@ -266,6 +281,7 @@ export async function runCli(
       '',
       'Commands:',
       '  source probe    Inspect source capabilities without writing',
+      '  source monitor  Refresh only the mutable source-health clock',
       '  source capture  Capture a bounded evidence snapshot',
       '  source replay   Replay a frozen capture without network access',
       '  source recover  Reconcile interrupted captures without source access',
@@ -291,6 +307,17 @@ export async function runCli(
 
   if (args[0] === 'source' && args[1] === 'probe' && args.length === 2) {
     return emitCommand(io, resolvedDependencies.sourceProbe);
+  }
+
+  if (args[0] === 'source' && args[1] === 'monitor') {
+    try {
+      const flags = parseFlags(args.slice(2), new Set(['--state-root']));
+      const stateRoot = resolve(requireFlag(flags, '--state-root'));
+      return emitCommand(io, () => resolvedDependencies.sourceMonitor({ state_root: stateRoot }));
+    } catch (error) {
+      io.stderr(error instanceof Error ? error.message : String(error));
+      return 2;
+    }
   }
 
   if (args[0] === 'source' && args[1] === 'capture') {

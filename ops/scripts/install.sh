@@ -37,6 +37,17 @@ for unit in aan-tv-api aan-tv-intake aan-tv-web; do
     exit 1
   }
 done
+health_writes="$(rg '^ReadWritePaths=' "${unit_dir}/aan-tv-health.service")"
+if [[ "${health_writes}" != 'ReadWritePaths=-/var/lib/aan-tv/operations' ]]; then
+  printf 'Health monitor write boundary drifted\n' >&2
+  exit 1
+fi
+if ! rg -q '^ExecStart=/usr/bin/flock --nonblock --conflict-exit-code 75 /var/lib/aan-tv/db/worker\.lock ' \
+  "${unit_dir}/aan-tv-health.service" \
+  || ! rg -q '^SuccessExitStatus=75$' "${unit_dir}/aan-tv-health.service"; then
+  printf 'Health monitor does not share the worker lock safely\n' >&2
+  exit 1
+fi
 if rg -q '^ReadWritePaths=' "${unit_dir}/aan-tv-api.service" \
   || rg -q '^ReadWritePaths=' "${unit_dir}/aan-tv-web.service"; then
   printf 'API and web units must not receive a writable state path\n' >&2
@@ -101,6 +112,10 @@ install -d -m 0700 -o "${owner}" -g "${group}" \
   "${config_root}/intake" \
   "${config_root}/hooks"
 install -d -m 0755 "${systemd_root}" "${caddy_root}"
+
+if [[ ! -f "${state_root}/db/worker.lock" ]]; then
+  install -m 0640 -o "${owner}" -g "${group}" /dev/null "${state_root}/db/worker.lock"
+fi
 
 if [[ ! -f "${config_root}/aan-tv.env" ]]; then
   install -m 0640 -o "${owner}" -g "${group}" \

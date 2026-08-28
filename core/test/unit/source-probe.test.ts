@@ -211,10 +211,10 @@ describe('Vara source probe', () => {
     ).toMatchObject({ state: 'unavailable', reason_code: 'source_not_exposed' });
     expect(adapter.calls.map((call) => call.request_id)).toEqual([
       'health',
+      'rpc:finalized-head',
       'schema',
       'registry:1',
       'last-observed',
-      'rpc:finalized-head',
       'rpc:finalized-header',
       'interactions:current:1',
       'interactions:previous:1',

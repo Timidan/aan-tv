@@ -1,5 +1,5 @@
 [Unit]
-Description=Probe AAN-TV upstream source health every five minutes
+Description=Refresh AAN-TV upstream source-health status every five minutes
 
 [Timer]
 OnBootSec=2min
