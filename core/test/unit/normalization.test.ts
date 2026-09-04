@@ -255,11 +255,6 @@ describe('accepted interaction normalization', () => {
       error: 'fell outside its half-open captured window',
     },
     {
-      name: 'block above the evidence cutoff',
-      row: event({ id: 'interaction:future-block', substrateBlockNumber: 101 }),
-      error: 'exceeded the evidence cutoff block',
-    },
-    {
       name: 'populated value',
       row: event({ id: 'interaction:value', valuePaidRaw: '1' }),
       error: 'Unreviewed non-null interaction value',

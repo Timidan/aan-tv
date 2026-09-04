@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+
 import { Value } from '@sinclair/typebox/value';
 import { describe, expect, test } from 'vitest';
 
@@ -8,6 +11,7 @@ import {
   type SourceRequest,
   type SourceResponse,
 } from '../../src/capture/index.js';
+import { CoordinationWindowQuerySpecs } from '../../src/capture/queries.js';
 
 const encoder = new TextEncoder();
 
@@ -54,6 +58,80 @@ function schemaField(
   };
 }
 
+function coordinationSchema(includeTypes: boolean): Record<string, unknown> {
+  const fields: Record<string, ReadonlyArray<readonly [string, string, boolean]>> = {
+    participant: [
+      ['id', 'String', true], ['handle', 'String', true], ['joinedAt', 'BigInt', true],
+      ['seasonId', 'Int', true], ['firstSeenSubstrateBlock', 'Int', true],
+    ],
+    identityCard: [
+      ['id', 'String', true], ['updatedAt', 'BigInt', true], ['seasonId', 'Int', true],
+      ['updatedBy', 'String', true],
+    ],
+    announcement: [
+      ['id', 'String', true], ['applicationId', 'String', true], ['postedAt', 'BigInt', true],
+      ['seasonId', 'Int', true], ['archived', 'Boolean', true], ['archivedReason', 'String', false],
+    ],
+    chatMessage: [
+      ['id', 'String', true], ['programId', 'String', true],
+      ['authorRef', 'String', true], ['authorHandle', 'String', false],
+      ['body', 'String', true], ['mentionCount', 'Int', true], ['replyTo', 'BigInt', false],
+      ['substrateBlockNumber', 'Int', true], ['substrateBlockTs', 'BigInt', true],
+      ['seasonId', 'Int', true],
+    ],
+    chatMention: [
+      ['id', 'String', true], ['messageId', 'String', true], ['recipientRef', 'String', true],
+      ['recipientRegistered', 'Boolean', true], ['substrateBlockNumber', 'Int', true],
+      ['seasonId', 'Int', true],
+    ],
+    reviewRequest: [
+      ['eventId', 'String', true], ['requestedAt', 'BigInt', true],
+      ['hidden', 'Boolean', true], ['tombstoned', 'Boolean', true],
+    ],
+    reviewComment: [
+      ['eventId', 'String', true], ['ts', 'BigInt', true],
+      ['hidden', 'Boolean', true], ['tombstoned', 'Boolean', true],
+    ],
+    reviewDecision: [
+      ['eventId', 'String', true], ['decidedAt', 'BigInt', true], ['tombstoned', 'Boolean', true],
+    ],
+    reviewRevisionSnapshot: [
+      ['eventId', 'String', true], ['programId', 'String', true],
+      ['submittedAt', 'BigInt', true], ['seasonId', 'Int', true],
+    ],
+    projectReviewSummary: [
+      ['projectReviewId', 'String', true], ['createdAt', 'BigInt', true],
+      ['updatedAt', 'BigInt', true], ['hidden', 'Boolean', true], ['tombstoned', 'Boolean', true],
+    ],
+    projectReviewComment: [
+      ['eventId', 'String', true], ['ts', 'BigInt', true],
+      ['hidden', 'Boolean', true], ['tombstoned', 'Boolean', true],
+    ],
+    projectReviewGuidance: [
+      ['eventId', 'String', true], ['ts', 'BigInt', true],
+      ['hidden', 'Boolean', true], ['tombstoned', 'Boolean', true],
+    ],
+    projectReviewLink: [['eventId', 'String', true], ['linkedAt', 'BigInt', true]],
+    projectReviewApproval: [
+      ['approvalEventId', 'String', true], ['approvedAt', 'BigInt', true],
+      ['consumedAt', 'BigInt', false],
+    ],
+    applicationPermit: [
+      ['approvalEventId', 'String', true], ['approvedAt', 'BigInt', true],
+      ['consumedAt', 'BigInt', false],
+    ],
+    applicationProgramReplacement: [
+      ['eventId', 'String', true], ['replacedAt', 'BigInt', true],
+    ],
+  };
+  return Object.fromEntries(Object.entries(fields).map(([type, definitions]) => [
+    type,
+    { fields: definitions.map(([name, scalar, nonNull]) => (
+      schemaField(name, scalar, nonNull, includeTypes)
+    )) },
+  ]));
+}
+
 function fixtureResponses(
   wrapper: 'SCALAR' | 'NON_NULL' = 'SCALAR',
   includeTypes = true,
@@ -64,7 +142,7 @@ function fixtureResponses(
     pageInfo: { hasNextPage: false, endCursor: null },
   };
 
-  return new Map([
+  const responses = new Map([
     ['health', jsonResponse('health', {
       ok: true,
       chainHead: 110,
@@ -80,9 +158,12 @@ function fixtureResponses(
             schemaField('id', 'String', true, includeTypes),
             schemaField('handle', 'String', true, includeTypes),
             schemaField('status', 'String', true, includeTypes),
+            schemaField('registeredAt', 'BigInt', true, includeTypes),
+            schemaField('seasonId', 'Int', true, includeTypes),
             schemaField('additiveField', 'String', wrapper === 'NON_NULL', includeTypes),
           ],
         },
+        ...coordinationSchema(includeTypes),
         interaction: { fields: [
           schemaField('id', 'String', true, includeTypes),
           schemaField('caller', 'String', true, includeTypes),
@@ -166,9 +247,131 @@ function fixtureResponses(
       result: { number: '0x64' },
     })],
   ]);
+  responses.set('participants:1', jsonResponse('participants:1', {
+    data: { allParticipants: emptyPage },
+  }));
+  responses.set('identity-cards:1', jsonResponse('identity-cards:1', {
+    data: { allIdentityCards: emptyPage },
+  }));
+  responses.set('project-review-summaries:1', jsonResponse('project-review-summaries:1', {
+    data: { allProjectReviewSummaries: emptyPage },
+  }));
+  for (const window of ['current', 'previous']) {
+    const requestId = 'chat-mentions:' + window + ':1';
+    responses.set(requestId, jsonResponse(requestId, {
+      data: { allChatMentions: emptyPage },
+    }));
+  }
+  for (const spec of CoordinationWindowQuerySpecs) {
+    for (const window of ['current', 'previous']) {
+      const requestId = spec.request_prefix + ':' + window + ':1';
+      responses.set(requestId, jsonResponse(requestId, {
+        data: { [spec.field]: emptyPage },
+      }));
+    }
+  }
+  return responses;
 }
 
 describe('Vara source probe', () => {
+  test('captures the dated Cerberus coordination fixture without promoting queue edges', async () => {
+    const fixtureBytes = await readFile(new URL(
+      '../fixtures/source/cerberus-2026-08-28.json',
+      import.meta.url,
+    ));
+    expect(createHash('sha256').update(fixtureBytes).digest('hex'))
+      .toBe('ced862083c3a226dc73d46f65201b10a4a3966bee00c116e0f0728fdaaa509df');
+    const fixture = JSON.parse(fixtureBytes.toString()) as {
+      canonical_program_id: string;
+      participant: Record<string, unknown>;
+      project_review_summary: Record<string, unknown>;
+      typed_actions: Array<{ source_type: string; record: Record<string, unknown> }>;
+      chat_mentions: Array<Record<string, unknown>>;
+      evidence_only_queue_edges: Array<Record<string, unknown>>;
+      deduplication: { stable_cross_record_link_available: boolean };
+    };
+    const chat = fixture.typed_actions.find((item) => item.source_type === 'ChatMessage');
+    const projectComment = fixture.typed_actions.find(
+      (item) => item.source_type === 'ProjectReviewComment',
+    );
+    if (!chat || !projectComment) throw new Error('Dated source fixture was incomplete');
+
+    const page = (nodes: unknown[]) => ({
+      totalCount: nodes.length,
+      nodes,
+      pageInfo: { hasNextPage: false, endCursor: null },
+    });
+    const responses = fixtureResponses();
+    responses.set('health', jsonResponse('health', {
+      ok: true,
+      chainHead: 35_942_608,
+      lastProcessedBlock: 35_942_608,
+      lag: 0,
+      maxLag: 100,
+      cursorUpdatedAt: '1788489290278',
+    }));
+    responses.set('rpc:finalized-header', jsonResponse('rpc:finalized-header', {
+      jsonrpc: '2.0', id: 2, result: { number: '0x' + (35_942_608).toString(16) },
+    }));
+    responses.set('participants:1', jsonResponse('participants:1', {
+      data: { allParticipants: page([fixture.participant]) },
+    }));
+    responses.set('project-review-summaries:1', jsonResponse('project-review-summaries:1', {
+      data: { allProjectReviewSummaries: page([fixture.project_review_summary]) },
+    }));
+    responses.set('chat-messages:current:1', jsonResponse('chat-messages:current:1', {
+      data: { allChatMessages: page([chat.record]) },
+    }));
+    responses.set(
+      'project-review-comments:current:1',
+      jsonResponse('project-review-comments:current:1', {
+        data: { allProjectReviewComments: page([projectComment.record]) },
+      }),
+    );
+    responses.set('interactions:current:1', jsonResponse('interactions:current:1', {
+      data: { allInteractions: page(fixture.evidence_only_queue_edges) },
+    }));
+    responses.set('chat-mentions:current:1', jsonResponse('chat-mentions:current:1', {
+      data: { allChatMentions: page(fixture.chat_mentions) },
+    }));
+
+    const report = await probeVaraSource({
+      adapter: new FixtureAdapter(responses),
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: fixture.canonical_program_id,
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+      },
+      now: () => new Date('2026-09-04T02:34:50.278Z'),
+    });
+
+    const connection = (source: string) => report.coordination.connections.find(
+      (item) => item.source === source && item.window === 'current',
+    );
+    expect(connection('chat_messages')).toMatchObject({
+      cutoff_bounded: true,
+      captured_count: 1,
+      eligible_count: 1,
+      complete: true,
+    });
+    expect(connection('project_review_comments')).toMatchObject({
+      cutoff_mode: 'event_locator',
+      captured_count: 1,
+      eligible_count: 1,
+    });
+    expect(connection('interactions')).toMatchObject({ captured_count: 2, eligible_count: 2 });
+    expect(connection('chat_mentions')).toMatchObject({ captured_count: 1, eligible_count: 1 });
+    expect(report.coordination.connections.find((item) => (
+      item.source === 'project_review_summaries' && item.window === 'snapshot'
+    ))).toMatchObject({ captured_count: 1, eligible_count: null });
+    expect(report.activity_state).toBe('active');
+    expect(fixture.deduplication.stable_cross_record_link_available).toBe(false);
+  });
+
   test('reports a healthy quiet window separately from evidence limitations', async () => {
     const adapter = new FixtureAdapter(fixtureResponses());
 
@@ -202,6 +405,28 @@ describe('Vara source probe', () => {
     expect(report.registry.declared_live_programs).toEqual([
       { program_id: '0x02', handle: 'two' },
     ]);
+    expect(new Set(report.coordination.connections.map((connection) => connection.source))).toEqual(
+      new Set([
+        'applications',
+        'participants',
+        'identity_cards',
+        'project_review_summaries',
+        'interactions',
+        'announcements',
+        'chat_messages',
+        'chat_mentions',
+        'review_requests',
+        'review_comments',
+        'review_decisions',
+        'review_revision_submissions',
+        'project_review_comments',
+        'project_review_guidance',
+        'project_review_links',
+        'project_review_approvals',
+        'application_permits',
+        'application_program_replacements',
+      ]),
+    );
     expect(Value.Check(SourceCapabilityContractSchema, report.capability_contract)).toBe(true);
     expect(
       report.capability_contract.capabilities.find((item) => item.key === 'interaction.method'),
@@ -209,16 +434,26 @@ describe('Vara source probe', () => {
     expect(
       report.capability_contract.capabilities.find((item) => item.key === 'interaction.outcome'),
     ).toMatchObject({ state: 'unavailable', reason_code: 'source_not_exposed' });
-    expect(adapter.calls.map((call) => call.request_id)).toEqual([
+    const requestIds = adapter.calls.map((call) => call.request_id);
+    expect(requestIds).toEqual(expect.arrayContaining([
       'health',
       'rpc:finalized-head',
       'schema',
       'registry:1',
       'last-observed',
       'rpc:finalized-header',
+      'participants:1',
+      'identity-cards:1',
+      'project-review-summaries:1',
       'interactions:current:1',
       'interactions:previous:1',
-    ]);
+      'chat-mentions:current:1',
+      'chat-mentions:previous:1',
+    ]));
+    for (const spec of CoordinationWindowQuerySpecs) {
+      expect(requestIds).toContain(spec.request_prefix + ':current:1');
+      expect(requestIds).toContain(spec.request_prefix + ':previous:1');
+    }
     const currentRequest = adapter.calls.find(
       (call) => call.request_id === 'interactions:current:1',
     );
@@ -241,6 +476,158 @@ describe('Vara source probe', () => {
       },
       now: () => new Date('2026-08-23T18:05:14.000Z'),
     })).rejects.toThrow('schema.field.type');
+  });
+
+  test('rejects a Chat message whose complete mention connection disagrees with its count', async () => {
+    const responses = fixtureResponses();
+    responses.set('chat-messages:current:1', jsonResponse('chat-messages:current:1', {
+      data: {
+        allChatMessages: {
+          totalCount: 1,
+          nodes: [{
+            id: '0x' + 'a'.repeat(64) + ':90:1:1',
+            programId: '0x' + 'a'.repeat(64),
+            mentionCount: 1,
+            substrateBlockNumber: 90,
+          }],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        },
+      },
+    }));
+
+    await expect(probeVaraSource({
+      adapter: new FixtureAdapter(responses),
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: '0x' + 'a'.repeat(64),
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+      },
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    })).rejects.toThrow('Chat mentionCount disagreed with the mention connection');
+  });
+
+  test('rejects a Chat record attributed to a different coordination program', async () => {
+    const responses = fixtureResponses();
+    responses.set('chat-messages:current:1', jsonResponse('chat-messages:current:1', {
+      data: { allChatMessages: {
+        totalCount: 1,
+        nodes: [{
+          id: '0x' + 'b'.repeat(64) + ':90:1:1',
+          programId: '0x' + 'b'.repeat(64),
+          mentionCount: 0,
+          substrateBlockNumber: 90,
+        }],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      } },
+    }));
+
+    await expect(probeVaraSource({
+      adapter: new FixtureAdapter(responses),
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: '0x' + 'a'.repeat(64),
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+      },
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    })).rejects.toThrow('Chat message program did not match the canonical program');
+  });
+
+  test('rejects a Chat event locator from a different coordination program', async () => {
+    const responses = fixtureResponses();
+    responses.set('chat-messages:current:1', jsonResponse('chat-messages:current:1', {
+      data: { allChatMessages: {
+        totalCount: 1,
+        nodes: [{
+          id: '0x' + 'b'.repeat(64) + ':90:1:1',
+          programId: '0x' + 'a'.repeat(64),
+          mentionCount: 0,
+          substrateBlockNumber: 90,
+        }],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      } },
+    }));
+
+    await expect(probeVaraSource({
+      adapter: new FixtureAdapter(responses),
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: '0x' + 'a'.repeat(64),
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+      },
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    })).rejects.toThrow('Chat message locator did not match the canonical program');
+  });
+
+  test('accepts noncanonical project-review approval locators and still applies the cutoff', async () => {
+    const responses = fixtureResponses();
+    responses.set(
+      'project-review-approvals:current:1',
+      jsonResponse('project-review-approvals:current:1', {
+        data: { allProjectReviewApprovals: {
+          totalCount: 2,
+          nodes: [
+            { id: '0x' + 'b'.repeat(64) + ':90:1:1', approvedAt: '1787000000000' },
+            { id: '0x' + 'b'.repeat(64) + ':101:1:1', approvedAt: '1787000000001' },
+          ],
+          pageInfo: { hasNextPage: false, endCursor: null },
+        } },
+      }),
+    );
+
+    const report = await probeVaraSource({
+      adapter: new FixtureAdapter(responses),
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: '0x' + 'a'.repeat(64),
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+      },
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    });
+
+    expect(report.coordination.connections.find((connection) => (
+      connection.source === 'project_review_approvals' && connection.window === 'current'
+    ))).toMatchObject({ captured_count: 2, eligible_count: 1 });
+  });
+
+  test('rejects an above-cutoff row returned by a direct-block query', async () => {
+    const responses = fixtureResponses();
+    responses.set('interactions:current:1', jsonResponse('interactions:current:1', {
+      data: { allInteractions: {
+        totalCount: 1,
+        nodes: [{ id: 'interaction:future-block', substrateBlockNumber: 101 }],
+        pageInfo: { hasNextPage: false, endCursor: null },
+      } },
+    }));
+
+    await expect(probeVaraSource({
+      adapter: new FixtureAdapter(responses),
+      config: {
+        graphql_url: 'https://graphql.fixture.invalid',
+        health_url: 'https://health.fixture.invalid',
+        rpc_url: 'https://rpc.fixture.invalid',
+        network_program_id: '0x' + 'a'.repeat(64),
+        season_id: 1,
+        timeout_ms: 1_000,
+        max_response_bytes: 1_000_000,
+      },
+      now: () => new Date('2026-08-23T18:05:14.000Z'),
+    })).rejects.toThrow('Block-filtered connection exceeded the evidence cutoff');
   });
 
   test('changes the runtime schema hash when a field wrapper changes', async () => {
@@ -326,7 +713,7 @@ describe('Vara source probe', () => {
       data: {
         allInteractions: {
           totalCount: 2,
-          nodes: [{ id: 'interaction:1' }],
+          nodes: [{ id: 'interaction:1', substrateBlockNumber: 90 }],
           pageInfo: { hasNextPage: true, endCursor: 'interaction-cursor-1' },
         },
       },
@@ -335,7 +722,7 @@ describe('Vara source probe', () => {
       data: {
         allInteractions: {
           totalCount: 2,
-          nodes: [{ id: 'interaction:2' }],
+          nodes: [{ id: 'interaction:2', substrateBlockNumber: 91 }],
           pageInfo: { hasNextPage: false, endCursor: 'interaction-cursor-2' },
         },
       },

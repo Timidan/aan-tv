@@ -4,6 +4,7 @@ import type {
   SourceResponse,
   VaraSourceConfig,
 } from '../../src/capture/index.js';
+import { CoordinationWindowQuerySpecs } from '../../src/capture/queries.js';
 
 const encoder = new TextEncoder();
 
@@ -47,7 +48,7 @@ export function healthyQuietResponses(): Map<string, SourceResponse> {
     nodes: [],
     pageInfo: { hasNextPage: false, endCursor: null },
   };
-  return new Map([
+  const responses = new Map([
     ['health', syntheticResponse('health', {
       ok: true,
       chainHead: 110,
@@ -67,10 +68,115 @@ export function healthyQuietResponses(): Map<string, SourceResponse> {
     ['schema', syntheticResponse('schema', {
       data: {
         application: {
-          fields: ['id', 'handle', 'status'].map(
-            (name) => schemaField(name, 'String', true),
-          ),
+          fields: [
+            schemaField('id', 'String', true),
+            schemaField('handle', 'String', true),
+            schemaField('status', 'String', true),
+            schemaField('registeredAt', 'BigInt', true),
+            schemaField('seasonId', 'Int', true),
+          ],
         },
+        participant: { fields: [
+          schemaField('id', 'String', true),
+          schemaField('handle', 'String', true),
+          schemaField('joinedAt', 'BigInt', true),
+          schemaField('seasonId', 'Int', true),
+          schemaField('firstSeenSubstrateBlock', 'Int', true),
+        ] },
+        identityCard: { fields: [
+          schemaField('id', 'String', true),
+          schemaField('updatedAt', 'BigInt', true),
+          schemaField('seasonId', 'Int', true),
+          schemaField('updatedBy', 'String', true),
+        ] },
+        announcement: { fields: [
+          schemaField('id', 'String', true),
+          schemaField('applicationId', 'String', true),
+          schemaField('postedAt', 'BigInt', true),
+          schemaField('seasonId', 'Int', true),
+          schemaField('archived', 'Boolean', true),
+          schemaField('archivedReason', 'String', false),
+        ] },
+        chatMessage: { fields: [
+          schemaField('id', 'String', true),
+          schemaField('programId', 'String', true),
+          schemaField('authorRef', 'String', true),
+          schemaField('authorHandle', 'String', false),
+          schemaField('body', 'String', true),
+          schemaField('mentionCount', 'Int', true),
+          schemaField('replyTo', 'BigInt', false),
+          schemaField('substrateBlockNumber', 'Int', true),
+          schemaField('substrateBlockTs', 'BigInt', true),
+          schemaField('seasonId', 'Int', true),
+        ] },
+        chatMention: { fields: [
+          schemaField('id', 'String', true),
+          schemaField('messageId', 'String', true),
+          schemaField('recipientRef', 'String', true),
+          schemaField('recipientRegistered', 'Boolean', true),
+          schemaField('substrateBlockNumber', 'Int', true),
+          schemaField('seasonId', 'Int', true),
+        ] },
+        reviewRequest: { fields: [
+          schemaField('eventId', 'String', true),
+          schemaField('requestedAt', 'BigInt', true),
+          schemaField('hidden', 'Boolean', true),
+          schemaField('tombstoned', 'Boolean', true),
+        ] },
+        reviewComment: { fields: [
+          schemaField('eventId', 'String', true),
+          schemaField('ts', 'BigInt', true),
+          schemaField('hidden', 'Boolean', true),
+          schemaField('tombstoned', 'Boolean', true),
+        ] },
+        reviewDecision: { fields: [
+          schemaField('eventId', 'String', true),
+          schemaField('decidedAt', 'BigInt', true),
+          schemaField('tombstoned', 'Boolean', true),
+        ] },
+        reviewRevisionSnapshot: { fields: [
+          schemaField('eventId', 'String', true),
+          schemaField('programId', 'String', true),
+          schemaField('submittedAt', 'BigInt', true),
+          schemaField('seasonId', 'Int', true),
+        ] },
+        projectReviewSummary: { fields: [
+          schemaField('projectReviewId', 'String', true),
+          schemaField('createdAt', 'BigInt', true),
+          schemaField('updatedAt', 'BigInt', true),
+          schemaField('hidden', 'Boolean', true),
+          schemaField('tombstoned', 'Boolean', true),
+        ] },
+        projectReviewComment: { fields: [
+          schemaField('eventId', 'String', true),
+          schemaField('ts', 'BigInt', true),
+          schemaField('hidden', 'Boolean', true),
+          schemaField('tombstoned', 'Boolean', true),
+        ] },
+        projectReviewGuidance: { fields: [
+          schemaField('eventId', 'String', true),
+          schemaField('ts', 'BigInt', true),
+          schemaField('hidden', 'Boolean', true),
+          schemaField('tombstoned', 'Boolean', true),
+        ] },
+        projectReviewLink: { fields: [
+          schemaField('eventId', 'String', true),
+          schemaField('linkedAt', 'BigInt', true),
+        ] },
+        projectReviewApproval: { fields: [
+          schemaField('approvalEventId', 'String', true),
+          schemaField('approvedAt', 'BigInt', true),
+          schemaField('consumedAt', 'BigInt', false),
+        ] },
+        applicationPermit: { fields: [
+          schemaField('approvalEventId', 'String', true),
+          schemaField('approvedAt', 'BigInt', true),
+          schemaField('consumedAt', 'BigInt', false),
+        ] },
+        applicationProgramReplacement: { fields: [
+          schemaField('eventId', 'String', true),
+          schemaField('replacedAt', 'BigInt', true),
+        ] },
         interaction: {
           fields: [
             schemaField('id', 'String', true),
@@ -144,6 +250,30 @@ export function healthyQuietResponses(): Map<string, SourceResponse> {
       result: { number: '0x64' },
     })],
   ]);
+  responses.set('participants:1', syntheticResponse('participants:1', {
+    data: { allParticipants: emptyPage },
+  }));
+  responses.set('identity-cards:1', syntheticResponse('identity-cards:1', {
+    data: { allIdentityCards: emptyPage },
+  }));
+  responses.set('project-review-summaries:1', syntheticResponse('project-review-summaries:1', {
+    data: { allProjectReviewSummaries: emptyPage },
+  }));
+  for (const window of ['current', 'previous']) {
+    const requestId = 'chat-mentions:' + window + ':1';
+    responses.set(requestId, syntheticResponse(requestId, {
+      data: { allChatMentions: emptyPage },
+    }));
+  }
+  for (const spec of CoordinationWindowQuerySpecs) {
+    for (const window of ['current', 'previous']) {
+      const requestId = spec.request_prefix + ':' + window + ':1';
+      responses.set(requestId, syntheticResponse(requestId, {
+        data: { [spec.field]: emptyPage },
+      }));
+    }
+  }
+  return responses;
 }
 
 export function healthyActiveResponses(): Map<string, SourceResponse> {

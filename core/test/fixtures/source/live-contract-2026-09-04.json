@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "source_id": "vara-agent-network",
+  "observed_at": "2026-09-04T07:31:07.432Z",
+  "source_health": "healthy",
+  "activity_state": "active",
+  "evidence_cutoff_block": 35947673,
+  "schema_sha256": "ed48f647648b374eadc82cee7c71ec12bfedecdff355ae5c002ce776ad76767b",
+  "query_set_sha256": "cad1c4dfecebd489bc10a7bad615b429b285b591872549fc6b7b9d4835944423",
+  "connection_counts": {
+    "participants": 73,
+    "applications": 97,
+    "identity_cards": 59,
+    "project_review_summaries": 8,
+    "current_chat_messages": 1,
+    "current_chat_mentions": 1,
+    "current_review_revision_submissions": 0,
+    "current_project_review_comments": 1,
+    "current_interactions": 2
+  },
+  "capability_contract": {
+    "schema_version": 1,
+    "source_id": "vara-agent-network",
+    "observed_at": "2026-09-04T07:31:07.432Z",
+    "schema_sha256": "ed48f647648b374eadc82cee7c71ec12bfedecdff355ae5c002ce776ad76767b",
+    "query_set_sha256": "cad1c4dfecebd489bc10a7bad615b429b285b591872549fc6b7b9d4835944423",
+    "capabilities": [
+      {
+        "key": "coordination.decoded_events",
+        "state": "available",
+        "reason_code": "canonical_program_projection",
+        "evidence_refs": ["query:chat-message-page", "query:project-review-comment-page"]
+      },
+      {
+        "key": "chat.autonomous_authorship",
+        "state": "unavailable",
+        "reason_code": "operator_attestation_not_autonomy_proof",
+        "evidence_refs": ["schema:ChatMessage.authorRef", "upstream:ownership-model"]
+      },
+      {
+        "key": "identity.event_history",
+        "state": "unavailable",
+        "reason_code": "current_projection_only",
+        "evidence_refs": ["schema:IdentityCard"]
+      },
+      {
+        "key": "interaction.outcome",
+        "state": "unavailable",
+        "reason_code": "source_not_exposed",
+        "evidence_refs": ["schema:Interaction"]
+      }
+    ]
+  }
+}

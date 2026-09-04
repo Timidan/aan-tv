@@ -980,21 +980,21 @@ describe('evidence capture', () => {
     responses.set('interactions:current:1', syntheticResponse('interactions:current:1', {
       data: { allInteractions: {
         totalCount: 3,
-        nodes: [{ id: 'interaction:1' }],
+        nodes: [{ id: 'interaction:1', substrateBlockNumber: 90 }],
         pageInfo: { hasNextPage: true, endCursor: 'current-1' },
       } },
     }));
     responses.set('interactions:current:2', syntheticResponse('interactions:current:2', {
       data: { allInteractions: {
         totalCount: 3,
-        nodes: [{ id: 'interaction:2' }],
+        nodes: [{ id: 'interaction:2', substrateBlockNumber: 91 }],
         pageInfo: { hasNextPage: true, endCursor: 'current-2' },
       } },
     }));
     responses.set('interactions:current:3', syntheticResponse('interactions:current:3', {
       data: { allInteractions: {
         totalCount: 3,
-        nodes: [{ id: 'interaction:3' }],
+        nodes: [{ id: 'interaction:3', substrateBlockNumber: 92 }],
         pageInfo: { hasNextPage: false, endCursor: 'current-3' },
       } },
     }));

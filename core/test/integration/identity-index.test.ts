@@ -137,6 +137,11 @@ async function capturedIdentityFixture(
       pageInfo: { hasNextPage: false, endCursor: null },
     } },
   }));
+  responses.set('rpc:finalized-header', syntheticResponse('rpc:finalized-header', {
+    jsonrpc: '2.0',
+    id: 2,
+    result: { number: '0x69' },
+  }));
   responses.set('last-observed', syntheticResponse('last-observed', {
     data: {
       allInteractions: {

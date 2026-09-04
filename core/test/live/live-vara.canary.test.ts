@@ -42,11 +42,39 @@ describe('live Vara read-only canary', () => {
       .toBe(report.windows.current.interaction_count === 0 ? 'quiet' : 'active');
     expect(report.last_observed.interaction).not.toBeNull();
 
+    expect(report.coordination.connections.every((connection) => connection.complete)).toBe(true);
+    expect(report.coordination.connections.filter((connection) => (
+      connection.required_for_activity_v1
+    )).every((connection) => connection.cutoff_bounded)).toBe(true);
+    expect(report.coordination.connections.find((connection) => (
+      connection.source === 'participants' && connection.window === 'snapshot'
+    ))).toMatchObject({ cutoff_mode: 'direct_block', cutoff_bounded: true });
+    expect(report.coordination.connections.find((connection) => (
+      connection.source === 'chat_messages' && connection.window === 'current'
+    ))).toBeDefined();
+    expect(report.coordination.connections.find((connection) => (
+      connection.source === 'chat_mentions' && connection.window === 'current'
+    ))).toBeDefined();
+    expect(report.coordination.connections.find((connection) => (
+      connection.source === 'project_review_summaries' && connection.window === 'snapshot'
+    ))).toMatchObject({ cutoff_mode: 'timestamp_only', eligible_count: null });
+    expect(report.coordination.connections.find((connection) => (
+      connection.source === 'review_revision_submissions' && connection.window === 'current'
+    ))).toBeDefined();
+    expect(report.coordination.connections.find((connection) => (
+      connection.source === 'project_review_comments' && connection.window === 'current'
+    ))).toBeDefined();
+
     expect(
       report.capability_contract.capabilities.find((item) => item.key === 'interaction.method'),
     ).toMatchObject({ state: 'unavailable' });
     expect(
       report.capability_contract.capabilities.find((item) => item.key === 'interaction.outcome'),
+    ).toMatchObject({ state: 'unavailable' });
+    expect(
+      report.capability_contract.capabilities.find(
+        (item) => item.key === 'chat.autonomous_authorship',
+      ),
     ).toMatchObject({ state: 'unavailable' });
   }, 30_000);
 });
