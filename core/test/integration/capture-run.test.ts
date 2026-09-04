@@ -78,7 +78,7 @@ describe('evidence capture', () => {
 
     const database = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
-      expect(database.pragma('user_version', { simple: true })).toBe(7);
+      expect(database.pragma('user_version', { simple: true })).toBe(8);
       expect(database.pragma('journal_mode', { simple: true })).toBe('wal');
       expect(database.prepare(
         'select disposition from source_attempts where attempt_id = ?',
@@ -454,7 +454,7 @@ describe('evidence capture', () => {
 
     const before = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
-      expect(before.pragma('user_version', { simple: true })).toBe(7);
+      expect(before.pragma('user_version', { simple: true })).toBe(8);
       expect(before.prepare(
         'select disposition from source_attempts where attempt_id = ?',
       ).get('attempt_interrupted')).toEqual({ disposition: 'running' });
@@ -466,7 +466,7 @@ describe('evidence capture', () => {
     expect(recovery.recovered_attempt_ids).toEqual(['attempt_interrupted']);
     const after = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
-      expect(after.pragma('user_version', { simple: true })).toBe(7);
+      expect(after.pragma('user_version', { simple: true })).toBe(8);
       expect(after.prepare('select version, name from schema_migrations order by version').all())
         .toEqual([
           { version: 1, name: 'capture-foundation' },
@@ -476,6 +476,7 @@ describe('evidence capture', () => {
           { version: 5, name: 'immutable-publications' },
           { version: 6, name: 'editorial-corrections' },
           { version: 7, name: 'dispute-projection' },
+          { version: 8, name: 'activity-events' },
         ]);
     } finally {
       after.close();
@@ -880,6 +881,11 @@ describe('evidence capture', () => {
     try {
       downgrade.transaction(() => {
         downgrade.exec([
+          'drop table activity_withheld_records;',
+          'drop table activity_events;',
+          'drop table activity_programs;',
+          'drop table activity_participants;',
+          'drop table activity_runs;',
           'drop table disputes_public;',
           'drop table dispute_receipts;',
           'drop table corrections;',
@@ -897,7 +903,7 @@ describe('evidence capture', () => {
           'drop table trace_runs;',
           'drop table normalized_observations;',
         ].join(' '));
-        downgrade.prepare('delete from schema_migrations where version in (2, 3, 4, 5, 6, 7)').run();
+        downgrade.prepare('delete from schema_migrations where version in (2, 3, 4, 5, 6, 7, 8)').run();
         downgrade.pragma('user_version = 1');
       })();
     } finally {

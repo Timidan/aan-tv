@@ -8,6 +8,7 @@ import {
   SourceCapabilityContractSchema,
 } from '../src/contracts/index.js';
 import { IdentitySnapshotSchema } from '../src/identity/index.js';
+import { ActivityArtifactSchema } from '../src/activity/index.js';
 import { NormalizationArtifactSchema } from '../src/evidence/normalize.js';
 import {
   ContextClusterSchema,
@@ -46,6 +47,7 @@ export function renderPublicSchemas(): Map<string, string> {
     ['operational-status.schema.json', renderSchemaJson(OperationalStatusSchema)],
     ['source-capabilities.schema.json', renderSchemaJson(SourceCapabilityContractSchema)],
     ['identity.schema.json', renderSchemaJson(IdentitySnapshotSchema)],
+    ['activity-event.schema.json', renderSchemaJson(ActivityArtifactSchema)],
     ['observation.schema.json', renderSchemaJson(NormalizationArtifactSchema)],
     ['trace.schema.json', renderSchemaJson(TraceSchema)],
     ['trace-artifact.schema.json', renderSchemaJson(TraceArtifactSchema)],

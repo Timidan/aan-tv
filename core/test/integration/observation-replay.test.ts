@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -6,14 +6,17 @@ import Database from 'better-sqlite3';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import { deriveAndPersistObservations } from '../../src/observations/derive.js';
+import { deriveAndPersistActivity } from '../../src/activity/index.js';
 import {
   createDerivationCapture,
   programA,
   programB,
   programC,
   walletA,
+  walletB,
   type FixtureInteraction,
 } from '../helpers/derivation-fixture.js';
+import { syntheticResponse } from '../helpers/vara-source-fixture.js';
 
 const roots: string[] = [];
 const cutoffAt = '2026-08-23T18:05:14.000Z';
@@ -79,7 +82,316 @@ function findSignal(
   return found;
 }
 
-describe('T06 observation derivation and immutable replay', () => {
+function sourcePage(nodes: unknown[]) {
+  return {
+    totalCount: nodes.length,
+    nodes,
+    pageInfo: { hasNextPage: false, endCursor: null },
+  };
+}
+
+describe('activity and observation derivation with immutable replay', () => {
+  test('replays the dated Cerberus fixture into typed activity without publishing queue echoes', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aan-activity-cerberus-'));
+    roots.push(root);
+    const fixtureSource = JSON.parse(await readFile(new URL(
+      '../fixtures/source/cerberus-2026-08-28.json',
+      import.meta.url,
+    ), 'utf8')) as {
+      canonical_program_id: string;
+      participant: Record<string, unknown>;
+      project_review_summary: Record<string, unknown>;
+      typed_actions: Array<{ source_type: string; record: Record<string, unknown> }>;
+      chat_mentions: Array<Record<string, unknown>>;
+      evidence_only_queue_edges: FixtureInteraction[];
+    };
+    const chat = fixtureSource.typed_actions.find((item) => item.source_type === 'ChatMessage');
+    const comment = fixtureSource.typed_actions.find(
+      (item) => item.source_type === 'ProjectReviewComment',
+    );
+    if (!chat || !comment) throw new Error('Cerberus fixture typed actions were missing');
+    const capture = await createDerivationCapture({
+      state_root: root,
+      observed_at: '2026-09-04T02:34:50.278Z',
+      network_program_id: fixtureSource.canonical_program_id,
+      current: fixtureSource.evidence_only_queue_edges,
+      configure_responses: (responses) => {
+        const health = {
+          ok: true,
+          chainHead: 35_942_608,
+          lastProcessedBlock: 35_942_608,
+          lag: 0,
+          maxLag: 100,
+          cursorUpdatedAt: '1788489290278',
+        };
+        responses.set('health', syntheticResponse('health', health));
+        responses.set('health-after', syntheticResponse('health-after', health));
+        responses.set('rpc:finalized-header', syntheticResponse('rpc:finalized-header', {
+          jsonrpc: '2.0', id: 2, result: { number: '0x' + (35_942_608).toString(16) },
+        }));
+        responses.set('participants:1', syntheticResponse('participants:1', {
+          data: { allParticipants: sourcePage([fixtureSource.participant]) },
+        }));
+        responses.set('project-review-summaries:1', syntheticResponse(
+          'project-review-summaries:1',
+          { data: { allProjectReviewSummaries: sourcePage([fixtureSource.project_review_summary]) } },
+        ));
+        responses.set('chat-messages:current:1', syntheticResponse('chat-messages:current:1', {
+          data: { allChatMessages: sourcePage([chat.record]) },
+        }));
+        responses.set('chat-mentions:current:1', syntheticResponse('chat-mentions:current:1', {
+          data: { allChatMentions: sourcePage(fixtureSource.chat_mentions) },
+        }));
+        responses.set(
+          'project-review-comments:current:1',
+          syntheticResponse('project-review-comments:current:1', {
+            data: { allProjectReviewComments: sourcePage([comment.record]) },
+          }),
+        );
+      },
+    });
+
+    const first = await deriveAndPersistActivity({
+      database_path: capture.database_path,
+      attempt_id: capture.attempt_id,
+    });
+    const second = await deriveAndPersistActivity({
+      database_path: capture.database_path,
+      attempt_id: capture.attempt_id,
+    });
+
+    expect(first.persistence).toMatchObject({
+      reused: false,
+      participant_count: 1,
+      program_count: 5,
+      event_count: 2,
+      withheld_count: 2,
+    });
+    expect(second.persistence).toEqual({ ...first.persistence, reused: true });
+    expect(second.artifact).toEqual(first.artifact);
+    expect(first.artifact.events.map((item) => item.event_kind)).toEqual([
+      'project_review_comment',
+      'chat_message',
+    ]);
+    expect(first.artifact.events[0]).toMatchObject({
+      action_label: 'Reviewed',
+      actor: {
+        entity_kind: 'agent',
+        display_name: 'cerberus',
+        resolution_basis: 'participant_registry',
+      },
+      target: {
+        entity_kind: 'program',
+        entity_id: fixtureSource.project_review_summary.linkedProgramId,
+      },
+    });
+    expect(first.artifact.events[1]).toMatchObject({
+      action_label: 'Messaged',
+      actor: { entity_kind: 'agent', display_name: 'cerberus' },
+      details: { reply_to_message_id: null },
+      related_entities: [{ entity_kind: 'unknown', display_name: 'agentvibe' }],
+      supporting_evidence: [{ request_id: 'chat-mentions:current:1' }],
+    });
+    expect(first.artifact.withheld_records).toHaveLength(2);
+    expect(first.artifact.withheld_records.every((item) => (
+      item.reason_code === 'coordination_queue_evidence_only'
+    ))).toBe(true);
+
+    const reopened = new Database(capture.database_path, { readonly: true });
+    try {
+      expect(reopened.prepare('select count(*) as count from activity_events').get())
+        .toEqual({ count: 2 });
+      expect(reopened.prepare('select count(*) as count from activity_participants').get())
+        .toEqual({ count: 1 });
+      expect(reopened.prepare('select count(*) as count from activity_withheld_records').get())
+        .toEqual({ count: 2 });
+      expect(reopened.pragma('foreign_key_check')).toEqual([]);
+    } finally {
+      reopened.close();
+    }
+
+    const corrupted = new Database(capture.database_path);
+    try {
+      corrupted.prepare('update activity_events set event_kind = ? where event_id = ?')
+        .run('corrupted_projection', first.artifact.events[0]?.event_id);
+    } finally {
+      corrupted.close();
+    }
+    await expect(deriveAndPersistActivity({
+      database_path: capture.database_path,
+      attempt_id: capture.attempt_id,
+    })).rejects.toThrow('Persisted activity rows conflict with normalized input');
+  });
+
+  test('keeps unsupported message capabilities explicit and withholds hidden review content', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'aan-activity-visibility-'));
+    roots.push(root);
+    const canonical = '0x' + 'a'.repeat(64);
+    const observedProgram = '0x' + '6'.repeat(64);
+    const downstreamProgram = '0x' + '5'.repeat(64);
+    const capture = await createDerivationCapture({
+      state_root: root,
+      network_program_id: canonical,
+      current: [{
+        id: 'observed-program-edge',
+        caller: observedProgram,
+        callerHandle: 'observed-project',
+        callerKind: 'Program',
+        callee: downstreamProgram,
+        calleeHandle: null,
+        origin: 'program_initiated',
+        method: null,
+        valuePaidRaw: null,
+        substrateBlockNumber: 94,
+        substrateBlockTs: String(currentStart + 6_000),
+      }],
+      configure_responses: (responses) => {
+        const hiddenProgram = '0x' + '7'.repeat(64);
+        responses.set(
+          'project-review-summaries:1',
+          syntheticResponse('project-review-summaries:1', {
+            data: { allProjectReviewSummaries: sourcePage([
+              {
+                id: 'hidden-summary',
+                linkedProgramId: hiddenProgram,
+                hidden: true,
+                tombstoned: false,
+              },
+              {
+                id: 'visible-summary',
+                linkedProgramId: observedProgram,
+                hidden: false,
+                tombstoned: false,
+              },
+            ]) },
+          }),
+        );
+        responses.set('chat-messages:current:1', syntheticResponse('chat-messages:current:1', {
+          data: { allChatMessages: sourcePage([{
+            id: canonical + ':90:1:1',
+            msgId: '42',
+            programId: canonical,
+            authorRef: 'Participant:' + walletA,
+            authorHandle: 'visitor',
+            body: 'Following up in the same Chat thread.',
+            mentionCount: 0,
+            replyTo: '41',
+            ts: String(currentStart + 1_000),
+            substrateBlockNumber: 90,
+            substrateBlockTs: String(currentStart + 1_000),
+            seasonId: 1,
+          }]) },
+        }));
+        responses.set(
+          'review-comments:current:1',
+          syntheticResponse('review-comments:current:1', {
+            data: { allReviewComments: sourcePage([{
+              id: canonical + ':92:1:1',
+              programId: programA,
+              revision: 1,
+              author: walletA,
+              authorRole: 'Owner',
+              body: 'The owner added context.',
+              ts: String(currentStart + 3_000),
+              seasonId: 1,
+              hidden: false,
+              tombstoned: false,
+            }]) },
+          }),
+        );
+        responses.set(
+          'application-permits:current:1',
+          syntheticResponse('application-permits:current:1', {
+            data: { allApplicationPermits: sourcePage([{
+              id: canonical + ':93:1:1',
+              projectReviewId: 'visible-review',
+              applicant: walletA,
+              coach: walletB,
+              consumedProgramId: programA,
+              approvedAt: String(currentStart + 4_000),
+              consumedAt: String(currentStart + 5_000),
+            }]) },
+          }),
+        );
+        responses.set(
+          'project-review-comments:current:1',
+          syntheticResponse('project-review-comments:current:1', {
+            data: { allProjectReviewComments: sourcePage([{
+              id: canonical + ':91:1:1',
+              projectReviewId: 'hidden-review',
+              author: walletA,
+              authorRole: 'Reviewer',
+              body: 'This content must not enter the public stream.',
+              ts: String(currentStart + 2_000),
+              seasonId: 1,
+              hidden: true,
+              tombstoned: false,
+            }]) },
+          }),
+        );
+      },
+    });
+
+    const result = await deriveAndPersistActivity({
+      database_path: capture.database_path,
+      attempt_id: capture.attempt_id,
+    });
+
+    expect(result.artifact.events).toHaveLength(4);
+    expect(result.artifact.events[0]).toMatchObject({
+      event_kind: 'chat_reply',
+      action_label: 'Replied in Chat',
+      details: { reply_to_message_id: '41', outcome: null },
+      capabilities: {
+        reply_reference: {
+          state: 'unavailable',
+          reason_code: 'source_not_exposed',
+        },
+      },
+    });
+    expect(result.artifact.events[1]).toMatchObject({
+      event_kind: 'review_reply',
+      action_label: 'Updated',
+      actor: { entity_id: walletA },
+    });
+    expect(result.artifact.events[2]).toMatchObject({
+      event_kind: 'application_permit_approved',
+      actor: { entity_id: walletB },
+      target: { entity_id: walletA },
+      details: { outcome: 'Approved' },
+    });
+    expect(result.artifact.events[3]).toMatchObject({
+      event_kind: 'program_message_sent',
+      action_label: 'Program message sent',
+      actor: {
+        entity_kind: 'program',
+        entity_id: observedProgram,
+        resolution_basis: 'observed_program_role',
+      },
+      target: { entity_kind: 'program', entity_id: downstreamProgram },
+      capabilities: {
+        method: { state: 'unavailable', reason_code: 'source_not_populated' },
+        value_paid_raw: { state: 'unavailable', reason_code: 'source_not_populated' },
+        payload: { state: 'unavailable', reason_code: 'source_not_exposed' },
+        reply_reference: { state: 'unavailable', reason_code: 'source_not_exposed' },
+        outcome: { state: 'unavailable', reason_code: 'source_not_exposed' },
+        causality: { state: 'unavailable', reason_code: 'source_not_exposed' },
+      },
+    });
+    expect(result.artifact.programs.some((program) => (
+      program.program_id === '0x' + '7'.repeat(64)
+    ))).toBe(false);
+    expect(result.artifact.withheld_records).toContainEqual(expect.objectContaining({
+      source_record_id: canonical + ':91:1:1',
+      reason_code: 'hidden_or_tombstoned',
+    }));
+    expect(result.artifact.withheld_records).toContainEqual(expect.objectContaining({
+      source_record_id: 'hidden-summary',
+      source_type: 'ProjectReviewSummary',
+      reason_code: 'hidden_or_tombstoned',
+    }));
+  });
+
   test('persists a quiet complete network without turning unavailable expression into zero', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-observation-quiet-'));
     roots.push(root);

@@ -16,23 +16,15 @@ import {
   type ResolvedIdentity,
 } from '../identity/index.js';
 import { canonicalJson, compareText, contentSha256, stableId } from './canonical.js';
+import {
+  InteractionCapabilitiesSchema,
+  unavailableInteractionCapabilities,
+} from './interaction-capabilities.js';
 
 const Sha256Schema = Type.String({ pattern: '^[a-f0-9]{64}$' });
 const IsoTimestampSchema = Type.String({
   pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$',
 });
-
-function unavailableCapabilitySchema(
-  capabilityKey: string,
-  reasonCode: 'source_not_exposed' | 'source_not_populated',
-) {
-  return Type.Object({
-    state: Type.Literal('unavailable'),
-    value: Type.Null(),
-    capability_key: Type.Literal(capabilityKey),
-    reason_code: Type.Literal(reasonCode),
-  }, { additionalProperties: false });
-}
 
 const RowFinalityCapabilitySchema = Type.Object({
   state: Type.Literal('ambiguous'),
@@ -64,12 +56,7 @@ export const NormalizedObservationSchema = Type.Object({
   caller: ResolvedIdentitySchema,
   callee: ResolvedIdentitySchema,
   capabilities: Type.Object({
-    method: unavailableCapabilitySchema('interaction.method', 'source_not_populated'),
-    value_paid_raw: unavailableCapabilitySchema('interaction.value', 'source_not_populated'),
-    payload: unavailableCapabilitySchema('interaction.payload', 'source_not_exposed'),
-    reply_reference: unavailableCapabilitySchema('interaction.reply_reference', 'source_not_exposed'),
-    outcome: unavailableCapabilitySchema('interaction.outcome', 'source_not_exposed'),
-    causality: unavailableCapabilitySchema('interaction.causality', 'source_not_exposed'),
+    ...InteractionCapabilitiesSchema.properties,
     row_finality: RowFinalityCapabilitySchema,
   }, { additionalProperties: false }),
   evidence: ProjectionRecordRefSchema,
@@ -383,30 +370,7 @@ function normalizedRow(input: {
     origin: { value: origin, basis: 'upstream_projection' },
     ...actors,
     capabilities: {
-      method: {
-        state: 'unavailable', value: null,
-        capability_key: 'interaction.method', reason_code: 'source_not_populated',
-      },
-      value_paid_raw: {
-        state: 'unavailable', value: null,
-        capability_key: 'interaction.value', reason_code: 'source_not_populated',
-      },
-      payload: {
-        state: 'unavailable', value: null,
-        capability_key: 'interaction.payload', reason_code: 'source_not_exposed',
-      },
-      reply_reference: {
-        state: 'unavailable', value: null,
-        capability_key: 'interaction.reply_reference', reason_code: 'source_not_exposed',
-      },
-      outcome: {
-        state: 'unavailable', value: null,
-        capability_key: 'interaction.outcome', reason_code: 'source_not_exposed',
-      },
-      causality: {
-        state: 'unavailable', value: null,
-        capability_key: 'interaction.causality', reason_code: 'source_not_exposed',
-      },
+      ...unavailableInteractionCapabilities(),
       row_finality: {
         state: 'ambiguous', value: null,
         capability_key: 'interaction.row_finality',

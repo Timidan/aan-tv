@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 
 import { captureEvidence } from '../../src/capture/index.js';
+import type { SourceResponse } from '../../src/capture/source.js';
 import {
   SyntheticVaraAdapter,
   fixtureSourceConfig,
@@ -98,8 +99,10 @@ export async function createDerivationCapture(input: {
   previous?: FixtureInteraction[];
   attempt_id?: string;
   observed_at?: string;
+  network_program_id?: string;
   last_observed?: FixtureInteraction;
   registry?: FixtureRegistryApplication[];
+  configure_responses?: (responses: Map<string, SourceResponse>) => void;
 }): Promise<DerivationCaptureFixture> {
   const attemptId = input.attempt_id ?? 'derivation_fixture_attempt';
   const current = input.current ?? [];
@@ -154,9 +157,13 @@ export async function createDerivationCapture(input: {
       },
     },
   }));
+  input.configure_responses?.(responses);
   const result = await captureEvidence({
     adapter: new SyntheticVaraAdapter(responses),
-    config: fixtureSourceConfig,
+    config: {
+      ...fixtureSourceConfig,
+      network_program_id: input.network_program_id ?? fixtureSourceConfig.network_program_id,
+    },
     state_root: input.state_root,
     idempotency_key: attemptId,
     attempt_id: () => attemptId,
