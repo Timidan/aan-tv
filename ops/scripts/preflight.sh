@@ -49,6 +49,29 @@ if [[ -n "$(git -C "${repo_dir}" ls-files 'var/**')" ]]; then
   exit 1
 fi
 
+# A local build can resolve an ignored or untracked source file that a release
+# clone will never contain. Keep the deployable runtime closed over Git so the
+# ordinary verifier and the staged-clone build see the same inputs.
+runtime_scope=(
+  core/src
+  core/schemas
+  core/migrations
+  web/app
+  web/components
+  web/lib
+  web/public
+  ops
+)
+untracked_runtime="$(git -C "${repo_dir}" ls-files --others --exclude-standard -- "${runtime_scope[@]}")"
+ignored_runtime="$(
+  git -C "${repo_dir}" ls-files --others --ignored --exclude-standard -- "${runtime_scope[@]}"
+)"
+if [[ -n "${untracked_runtime}" || -n "${ignored_runtime}" ]]; then
+  printf 'Runtime inputs must be tracked before verification:\n%s\n%s\n' \
+    "${untracked_runtime}" "${ignored_runtime}" >&2
+  exit 1
+fi
+
 if [[ "${phase}" == "ops" ]]; then
   for required_command in curl flock sha256sum sqlite3 systemd-analyze; do
     if ! command -v "${required_command}" >/dev/null 2>&1; then

@@ -10,6 +10,8 @@ var/
 **/coverage/
 !web/app/coverage/
 !web/app/coverage/**
+!web/components/coverage/
+!web/components/coverage/**
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
