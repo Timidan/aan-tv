@@ -147,13 +147,14 @@ export default async function HomePage({
     },
   ];
 
-  const tapeLines = tape.state === 'ok'
-    ? tape.value.data.items.map((entry) =>
+  const currentTapeEntries = tape.state === 'ok'
+    ? tape.value.data.items.filter((entry) => entry.observation.windowKind === 'current')
+    : [];
+  const tapeLines = currentTapeEntries.map((entry) =>
       entry.observation.event.observedAt + ' · ' + actorHeading(entry.observation.caller)
       + ' queued a message to ' + actorHeading(entry.observation.callee)
       + ' · block ' + formatCount(entry.observation.event.blockNumber)
-      + ' · ' + shortenIdentifier(entry.traceId).display)
-    : [];
+      + ' · ' + shortenIdentifier(entry.traceId).display);
   // A Tape that read cleanly and held nothing is a measured zero, and it is
   // labelled as one rather than left to look like a read that did not complete.
   const quietLine = tape.state === 'ok'
@@ -332,7 +333,7 @@ export default async function HomePage({
         />
 
         <RoomLatest
-          entries={tape.state === 'ok' ? tape.value.data.items : []}
+          entries={currentTapeEntries}
           read={tape.state === 'ok'}
           monitorState={monitor.state === 'ok' ? monitor.value.state : null}
           historical={snapshot === null ? null : snapshot.historicalLatestInteraction}

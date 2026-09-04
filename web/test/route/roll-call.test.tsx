@@ -2,7 +2,13 @@ import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import HomePage from '@/app/page.tsx';
-import { fixtureCorrection, fixtureNetworkSnapshot } from '@/test/fixtures/publications/records.ts';
+import {
+  fixtureCorrection,
+  fixtureNetworkSnapshot,
+  fixtureObservation,
+  fixtureTapePage,
+  FIXTURE_TRACE_ID,
+} from '@/test/fixtures/publications/records.ts';
 import { fixtureEnvelope } from '@/test/fixtures/publications/envelope.ts';
 import { stubReadInterface } from '@/test/fixtures/publications/server.ts';
 
@@ -264,6 +270,22 @@ describe('a read that produced nothing', () => {
     });
     expect(container.querySelector('[data-layer="tape"]')?.textContent)
       .toContain('No Observation inside the current window');
+  });
+
+  it('does not present a previous-window Tape row as current', async () => {
+    const { container } = await renderHome({
+      '/v1/tape': fixtureEnvelope(fixtureTapePage([
+        {
+          trace_id: FIXTURE_TRACE_ID,
+          observation: fixtureObservation({ window_kind: 'previous' }),
+        },
+      ])),
+    });
+    expect(container.querySelector('.rc-latest table')).toBeNull();
+    expect(container.querySelector('.rc-latest')?.textContent)
+      .toContain('No observation in the current window');
+    expect(container.querySelector('[data-layer="tape"]')?.textContent)
+      .toContain('Quiet · 0 · No Observation inside the current window');
   });
 });
 
