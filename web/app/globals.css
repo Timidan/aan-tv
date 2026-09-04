@@ -164,6 +164,14 @@ code {
   text-transform: uppercase;
 }
 
+/*
+ * Text for a screen reader, and only for a screen reader.
+ *
+ * It is excluded from selection. An identifier is drawn as a shortened form
+ * beside the whole value held here, so selecting the visible text used to
+ * yield "0x0000…deadbe" followed by "Program ID: 0x0000…" -- a string that is
+ * not the identifier, pasted into a request that then fails.
+ */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -174,6 +182,7 @@ code {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+  user-select: none;
 }
 
 .skip-link:focus {
@@ -1322,8 +1331,34 @@ svg.graph .edge[data-edge-class='context'] {
   color: var(--aan-bone-3);
 }
 
+/*
+ * Which reading a panel is, marked twice.
+ *
+ * The word is printed on every panel, and the rule down its left edge repeats
+ * it as a shape: solid for observed, dotted for declared, dashed for
+ * operational. Colour is never the only carrier, and the three kinds stay
+ * distinguishable where the eyebrow is small and the figures are large.
+ */
 .panel[data-reading='observed'] .panel-reading {
   color: var(--aan-vermilion);
+}
+
+.panel[data-reading] {
+  border-left: 2px solid var(--aan-rule);
+  padding-left: 14px;
+}
+
+.panel[data-reading='observed'] {
+  border-left-style: solid;
+  border-left-color: var(--aan-vermilion);
+}
+
+.panel[data-reading='declared'] {
+  border-left-style: dotted;
+}
+
+.panel[data-reading='operational'] {
+  border-left-style: dashed;
 }
 
 .panel-name {
@@ -2142,12 +2177,18 @@ svg.graph .edge[data-edge-class='context'] {
   background: var(--aan-rule);
 }
 
+/*
+ * The dial fill is an operational reading -- how far through its own allowed
+ * age the monitor is. Vermilion marks an observed measurement, so a dial that
+ * borrowed it made the loudest thing on the Status surface the one reading
+ * that is not about the network at all.
+ */
 .dial-track::before {
   content: '';
   display: block;
   height: 100%;
   width: var(--fill, 0%);
-  background: var(--aan-vermilion);
+  background: var(--aan-bone-2);
 }
 
 /*
@@ -2852,4 +2893,24 @@ svg.graph .edge[data-edge-class='context'] {
   letter-spacing: 0;
   text-transform: none;
   overflow-wrap: anywhere;
+}
+
+/*
+ * The monitor reading leads to Status.
+ *
+ * It is the one claim carried on every surface that a reader cannot interrogate
+ * from where they are standing. The chip keeps its own treatment; the link adds
+ * no underline of its own.
+ */
+.strip-monitor {
+  border-bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.strip-monitor:hover .source-state,
+.strip-monitor:focus-visible .source-state {
+  color: var(--aan-bone);
 }

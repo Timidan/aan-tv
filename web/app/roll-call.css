@@ -217,6 +217,27 @@ body:has(.roll-call) {
   grid-area: 1 / 1;
 }
 
+/*
+ * The headline and the sentence under it, as one layer.
+ *
+ * The opening screen used to carry a slogan and nothing else: a reader who
+ * did not scroll was never told what this is or whose network it reads.
+ */
+.rc-lead {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.rc-stand {
+  margin: 0;
+  max-width: 46ch;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--rc-ink-2);
+  text-wrap: pretty;
+}
+
 .rc-h1 {
   font-family: var(--font-display);
   font-size: clamp(3.4rem, 9.5vw, 8.2rem);
@@ -1134,6 +1155,15 @@ body:has(.roll-call) {
     max-width: 28ch;
   }
 
+  .rc-stand {
+    font-size: 0.95rem;
+    max-width: 34ch;
+  }
+
+  .rc-lead {
+    gap: 14px;
+  }
+
   .rc-register {
     right: 20px;
   }
@@ -1543,11 +1573,36 @@ body:has(.roll-call) {
   white-space: normal;
 }
 
-/* The reading a key-metrics tile is: declared and observed never share one. */
+/*
+ * The reading a key-metrics tile is: declared and observed never share one.
+ *
+ * The word is printed, and the rule under the tile's label repeats it as a
+ * shape, so the two kinds are distinguishable without reading the eyebrow.
+ */
+.rc-kpi[data-reading='observed'] .rc-kpi-r {
+  color: var(--rc-accent);
+}
+
 .rc-kpi-r {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--rc-ink-3);
+}
+
+/*
+ * The subject of the marks strip.
+ *
+ * Four logos with no sentence read as endorsements or as a stack this product
+ * is part of. The line names whose marks they are and denies the relationship
+ * the arrangement implies, and it spans the row above them.
+ */
+.rc-strip-lede {
+  grid-column: 1 / -1;
+  max-width: 68ch;
+  margin: 0 0 8px;
+  color: var(--rc-ink-2);
+  font-size: 14px;
+  line-height: 1.5;
 }

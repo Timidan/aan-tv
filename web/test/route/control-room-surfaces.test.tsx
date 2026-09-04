@@ -188,8 +188,7 @@ describe('the text-first landing cannot come back', () => {
     // The landing page's own contract is in `roll-call.test.tsx`. What is held
     // here is only that Home has not become a text masthead again.
     expect(container.querySelector('section.rc-stage canvas')).not.toBeNull();
-    const copy = container.querySelector('.rc-copy');
-    expect(Array.from(copy?.children ?? [])[0]?.tagName).toBe('H1');
+    expect(firstPrintingElement(container.querySelector('.rc-copy'))?.tagName).toBe('H1');
   });
 
   it('keeps the detailed proof behind progressive disclosure on every framed surface', async () => {
@@ -204,3 +203,16 @@ describe('the text-first landing cannot come back', () => {
     }
   });
 });
+
+/**
+ * The first element in a subtree that prints text of its own.
+ *
+ * A layer wrapper contains its children's text but writes none itself, so the
+ * rule "nothing is printed above the display line" is asked of the elements
+ * that actually print rather than of the first child element.
+ */
+function firstPrintingElement(root: Element | null): Element | undefined {
+  return Array.from(root?.querySelectorAll('*') ?? []).find((element) =>
+    Array.from(element.childNodes).some((node) =>
+      node.nodeType === 3 && (node.textContent ?? '').trim() !== ''));
+}

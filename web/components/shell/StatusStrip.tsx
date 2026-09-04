@@ -1,6 +1,6 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { MonitorStateBadge } from '@/components/status/MonitorStateBadge.tsx';
-import type { PageContext } from '@/lib/api/page-context.ts';
+import { href, type PageContext } from '@/lib/api/page-context.ts';
 import { describeDuration, monitorFreshness } from '@/lib/format/time.ts';
 
 /**
@@ -24,6 +24,10 @@ import { describeDuration, monitorFreshness } from '@/lib/format/time.ts';
  * A pinned Publication is named as pinned rather than drawn identically to the
  * current one. The way back is offered by the shell, which is the only place
  * that knows the concrete path of the surface being read.
+ *
+ * The monitor reading links to Status, where the two clocks are drawn apart and
+ * the state is explained. It is the one claim on every surface that a reader
+ * has no other way to interrogate from where they are standing.
  */
 export function StatusStrip({ context }: { readonly context: PageContext }) {
   const freshness = context.monitor.state === 'ok'
@@ -31,6 +35,7 @@ export function StatusStrip({ context }: { readonly context: PageContext }) {
     : null;
   return (
     <div className="strip" role="group" aria-label="Source state and publication boundary">
+      <a className="strip-monitor" href={href('/status', context)}>
       {context.monitor.state === 'ok' ? (
         freshness?.state === 'stale' ? (
           <span className="tag tag-unknown">
@@ -50,6 +55,8 @@ export function StatusStrip({ context }: { readonly context: PageContext }) {
       ) : (
         <span className="tag tag-unknown">Monitor state not read</span>
       )}
+      <span className="sr-only">. What this means, on the Status surface.</span>
+      </a>
       {context.selection.state === 'ok' ? (
         <span className="mono sec-ink">
           <span className="cap">

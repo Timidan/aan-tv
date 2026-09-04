@@ -58,6 +58,10 @@ export default async function CoveragePage({
     : context.selection;
 
   const signals = coverage.state === 'ok' ? coverage.value.data.signals : [];
+  // The count this surface exists to state: how many carried series have no
+  // measurement. It is a count of records, and never a share of them.
+  const withoutMeasurement = signals
+    .filter((signal) => signal.measure.kind === 'unavailable').length;
 
   return (
     <PageShell
@@ -96,9 +100,18 @@ export default async function CoveragePage({
               note: 'a record with no measurement is never a zero',
             },
             {
+              key: 'unmeasured',
+              name: 'Carried with no measurement',
+              reading: 'observed',
+              value: coverage.state === 'ok' ? formatCount(withoutMeasurement) : null,
+              scope: 'Of the signal records above',
+              note: 'each states its own recorded reason',
+            },
+            {
               key: 'source',
               name: 'Probed source',
               reading: 'operational',
+              kind: 'term',
               value: coverage.state === 'ok' ? coverage.value.data.sourceId : null,
               scope: 'At the time the contract was taken',
               note: 'what the probe reported, never a judgment',

@@ -309,8 +309,29 @@ describe('what this landing must never become again', () => {
 
   it('puts no prose between the top of the page and the display line', async () => {
     const { container } = await renderHome();
-    const copy = container.querySelector('.rc-copy');
-    const children = Array.from(copy?.children ?? []);
-    expect(children[0]?.tagName).toBe('H1');
+    expect(firstPrintingElement(container.querySelector('.rc-copy'))?.tagName).toBe('H1');
+  });
+
+  it('names its subject in the opening screen, under the display line', async () => {
+    // A reader who never scrolls used to be shown a slogan and nothing else.
+    // The sentence shares the headline's layer, so it is on screen at rest.
+    const { container } = await renderHome();
+    const lead = container.querySelector('.rc-copy [data-layer="headline"]');
+    expect(lead?.querySelector('h1')).not.toBeNull();
+    expect(lead?.textContent).toContain('An independent public record');
+    expect(lead?.textContent).toContain('Not an official Vara product');
   });
 });
+
+/**
+ * The first element in a subtree that prints text of its own.
+ *
+ * A layer wrapper contains its children's text but writes none itself, so the
+ * rule "nothing is printed above the display line" is asked of the elements
+ * that actually print rather than of the first child element.
+ */
+function firstPrintingElement(root: Element | null): Element | undefined {
+  return Array.from(root?.querySelectorAll('*') ?? []).find((element) =>
+    Array.from(element.childNodes).some((node) =>
+      node.nodeType === 3 && (node.textContent ?? '').trim() !== ''));
+}

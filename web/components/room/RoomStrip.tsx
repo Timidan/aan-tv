@@ -15,8 +15,13 @@ import {
  */
 export function RoomStrip({ registeredCount }: { readonly registeredCount: string | null }) {
   return (
-    <section className="rc-fold rc-strip" aria-label="What this is read from">
+    <section className="rc-fold rc-strip" aria-labelledby="rc-strip-heading">
       <div className="rc-in">
+        <p className="rc-strip-lede" id="rc-strip-heading">
+          {'AAN-TV reads the Vara Agent Network. These are the marks of the network it reads, '
+            + 'not of this product: none of them operates it, approves it, or has any part in '
+            + 'what it publishes.'}
+        </p>
         <div className="rc-cell">
           <div className="rc-row"><VaraMark /></div>
           <span className="rc-k">source network</span>

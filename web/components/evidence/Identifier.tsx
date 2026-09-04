@@ -4,8 +4,12 @@ import { shortenIdentifier } from '@/lib/format/identifier.ts';
  * A long opaque value: a Publication ID, an observation ID, a SHA-256.
  *
  * Shortened for reading, complete in the accessible name and in `title`.
- * Truncation is display only and is never an identifier, so the full value is
- * always one selection or one screen-reader pass away.
+ * Truncation is display only and is never an identifier.
+ *
+ * The spoken label and the whole value are excluded from a selection, so
+ * copying the visible text yields the shortened form alone rather than that
+ * form followed by "Program ID: 0x…". The whole value stays in `title`, in the
+ * accessible name, and in the developer projection.
  */
 export function Identifier({
   value,

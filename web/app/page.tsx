@@ -264,9 +264,22 @@ export default async function HomePage({
             + 'photograph of a control room. The photograph is decoration; the marks are read.'}
         >
           <div className="rc-copy">
-            <h1 className="rc-h1 rc-t" data-layer="headline">
-              Someone has to call <em>the room.</em>
-            </h1>
+            {/*
+              * The headline and the sentence that says what this is share one
+              * layer, so a reader who never scrolls still learns the subject.
+              * The scrub stacks the layers of .rc-copy into a single screen
+              * cell, so the two have to arrive as one element rather than as
+              * siblings that would print over each other.
+              */}
+            <div className="rc-lead rc-t" data-layer="headline">
+              <h1 className="rc-h1">
+                Someone has to call <em>the room.</em>
+              </h1>
+              <p className="rc-stand">
+                {'An independent public record of what is observably happening among Vara’s '
+                  + 'registered agents. Not an official Vara product.'}
+              </p>
+            </div>
             <p className="rc-dek rc-t" data-layer="deck">
               {registered === null ? 'The register could not be read. ' : null}
               <b>
