@@ -21,6 +21,7 @@ import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-cont
 import { readEvidence } from '@/lib/api/read.ts';
 import { formatCount } from '@/lib/format/measure.ts';
 import { shortenIdentifier } from '@/lib/format/identifier.ts';
+import { windowDays, windowLabel } from '@/lib/format/time.ts';
 import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
@@ -45,7 +46,7 @@ export async function generateMetadata({
     title: 'Application ' + short,
     path: '/agents/' + encodeURIComponent(programId),
     description: 'What the registrant declared and what the capture observed for application '
-      + short + ' on the Vara Agent Network, inside two 14-day windows.',
+      + short + ' on the Vara Agent Network, inside the current and the previous captured window.',
   });
 }
 
@@ -72,6 +73,9 @@ export default async function AgentPage({
   const coverage = selection.state === 'ok'
     ? await readEvidence('getCoverage', selection.value, parseCoverage)
     : selection;
+  const currentWindowLabel = agent.state === 'ok'
+    ? windowLabel(agent.value.evidence.windows.current, 'current')
+    : 'Current window';
   const corrections = selection.state === 'ok'
     ? await readEvidence('listCorrections', selection.value, parseCorrectionPage)
     : selection;
@@ -97,9 +101,16 @@ export default async function AgentPage({
             ? <q>{agent.value.data.declaredHandle}</q>
             : <>Registered application</>}
           lede={<p className="cap"><Identifier value={programId} label="Program ID" /></p>}
-          deck="Declared on the Vara register by its registrant; observed by the capture inside two 14-day windows."
+          deck="Declared on the Vara register by its registrant; observed by the capture inside two captured windows."
           instrumentLabel="Overview: declared fields and observed counts"
-          instrument={<AgentInstrument agent={agent.state === 'ok' ? agent.value.data : null} />}
+          instrument={(
+            <AgentInstrument
+              agent={agent.state === 'ok' ? agent.value.data : null}
+              windowDays={agent.state === 'ok'
+                ? windowDays(agent.value.evidence.windows.current)
+                : null}
+            />
+          )}
           panels={[
             {
               key: 'observations',
@@ -108,7 +119,7 @@ export default async function AgentPage({
               value: agent.state === 'ok'
                 ? formatCount(agent.value.data.current.incidentObservations)
                 : null,
-              scope: 'Current 14-day window',
+              scope: currentWindowLabel,
               note: agent.state === 'ok'
                 ? 'previous window ' + formatCount(agent.value.data.previous.incidentObservations)
                 : 'record not read',
@@ -120,7 +131,7 @@ export default async function AgentPage({
               value: agent.state === 'ok'
                 ? formatCount(agent.value.data.current.distinctRegisteredApplicationCounterparts)
                 : null,
-              scope: 'Current 14-day window',
+              scope: currentWindowLabel,
               note: agent.state === 'ok'
                 ? 'previous window '
                   + formatCount(agent.value.data.previous.distinctRegisteredApplicationCounterparts)

@@ -250,7 +250,10 @@ describe('a read that produced nothing', () => {
   it('says which read it was rather than printing a zero', async () => {
     const { container } = await renderHome({ '/v1/network': null });
     expect(container.textContent).toContain('Network snapshot not read');
-    expect(container.querySelector('.rc-register-n')?.textContent).toBe('—');
+    // A register that was not read says so where the count would stand. A
+    // dash is not a reading, and it is not the same fact as a measured zero.
+    expect(container.querySelector('.rc-register-n')?.textContent).toBe('not read');
+    expect(container.querySelector('.rc-register-n')?.getAttribute('data-read')).toBe('no');
     expect(container.querySelector('.rc-st .rc-n b')?.textContent).toBe('Not read');
     expect(container.querySelector('.rc-four .rc-quiet')).toBeNull();
     expect(container.querySelector('.rc-four .rc-empty')?.textContent).toContain('not read');

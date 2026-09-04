@@ -277,6 +277,12 @@ body:has(.roll-call) {
   line-height: 1;
 }
 
+/* A register that was not read says so, at a size that reads as a sentence. */
+.rc-register .rc-register-n[data-read='no'] {
+  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  line-height: 1;
+}
+
 .rc-register .rc-register-n {
   display: block;
   font-size: clamp(9rem, 24vw, 21rem);

@@ -16,6 +16,7 @@ import {
   type Signal,
 } from '@/lib/api/signals.ts';
 import { formatCount } from '@/lib/format/measure.ts';
+import { windowLabel } from '@/lib/format/time.ts';
 import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
@@ -204,7 +205,7 @@ export default async function CoveragePage({
               key={family}
               family={family}
               signals={signals}
-              scopeLabel="Current 14-day window"
+              scopeLabel={windowLabel(coverage.value.evidence.windows.current, 'current')}
             />
           ))}
 

@@ -23,6 +23,7 @@ import { hasNoObservations, parseNetworkSnapshot } from '@/lib/api/network.ts';
 import { href, param, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
 import { formatCount } from '@/lib/format/measure.ts';
+import { windowLabel } from '@/lib/format/time.ts';
 import { fieldStateCounts, registryField } from '@/lib/home/dashboard.ts';
 import { declaredOwnerGroups, lifecycleGroups } from '@/lib/network/distributions.ts';
 import { surfaceMetadata } from '@/lib/seo/metadata.ts';
@@ -43,7 +44,7 @@ export const metadata = surfaceMetadata({
   title: 'Network',
   path: '/network',
   description:
-    'Every registered application on the Vara Agent Network, with what the capture observed inside the current and the previous 14-day window.',
+    'Every registered application on the Vara Agent Network, with what the capture observed inside the current and the previous captured window.',
 });
 
 function readOrder(value: string | undefined): NetworkOrder {
@@ -118,7 +119,9 @@ export default async function NetworkPage({
               name: 'Named this window',
               reading: 'observed',
               value: network.state === 'ok' ? formatCount(counts.current) : null,
-              scope: 'Current 14-day window',
+              scope: network.state === 'ok'
+                ? windowLabel(network.value.evidence.windows.current, 'current')
+                : 'Current window',
               note: 'previous window only ' + formatCount(counts.previous_only),
             },
             {

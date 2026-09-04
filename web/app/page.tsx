@@ -40,8 +40,9 @@ import { SITE_DESCRIPTION, surfaceMetadata } from '@/lib/seo/metadata.ts';
  * What the port changed, and why every change is in the same direction:
  *
  *   - the prototype's counts, block number, event ticker, channel cards,
- *     Edition plate and correction records are sample data. Each of them is
- *     read here from the selected Publication at request time, and a read that
+ *     Edition plate and correction records were sample data, and none of it
+ *     survives. Each of them is read here from the selected Publication at
+ *     request time; nothing on this page is written as a value, and a read that
  *     did not complete says so in place of a figure rather than printing a zero;
  *   - the prototype's four named labels for an application are a judgment
  *     AAN-TV does not publish. The fold that carried them carries the three
@@ -289,8 +290,8 @@ export default async function HomePage({
           </div>
 
           <div className="rc-register rc-t" data-layer="register">
-            <span className="rc-register-n">
-              {registered === null ? '—' : formatCount(registered)}
+            <span className="rc-register-n" data-read={registered === null ? 'no' : 'yes'}>
+              {registered === null ? 'not read' : formatCount(registered)}
             </span>
             registered
             <small>
@@ -394,6 +395,7 @@ export default async function HomePage({
           monitor={monitor.state === 'ok' ? monitor.value : null}
           monitorMaxAgeMs={context.monitorMaxAgeMs}
           now={context.now}
+          windowDays={windowDays}
           windowStart={currentWindow === null ? null : currentWindow.start}
           windowEnd={currentWindow === null ? null : currentWindow.end}
           previousStart={previousWindow === null ? null : previousWindow.start}

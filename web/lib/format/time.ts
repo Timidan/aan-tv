@@ -51,3 +51,22 @@ export function describeDuration(ms: number): string {
 function plural(value: number, unit: string): string {
   return String(value) + ' ' + unit + (value === 1 ? '' : 's');
 }
+
+/** Whole days in a captured window, from its own duration rather than from copy. */
+export function windowDays(window: { readonly durationMs: number }): number {
+  return Math.round(window.durationMs / 86_400_000);
+}
+
+/**
+ * How a captured window is named on a surface: `Current 14-day window`.
+ *
+ * The length is read from the Publication's window record. No surface writes
+ * the number, so a Publication built with a different trailing window names
+ * itself correctly without a copy change.
+ */
+export function windowLabel(
+  window: { readonly durationMs: number },
+  kind: 'current' | 'previous',
+): string {
+  return (kind === 'current' ? 'Current ' : 'Previous ') + String(windowDays(window)) + '-day window';
+}

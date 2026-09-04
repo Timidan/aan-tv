@@ -5,6 +5,7 @@ import type { EvidenceWindow } from '@/lib/api/model.ts';
 import type { AgentRow, AgentWindowCounts } from '@/lib/api/network.ts';
 import { formatCount } from '@/lib/format/measure.ts';
 import { signalLensLabel, signalsOfFamily, type Signal } from '@/lib/api/signals.ts';
+import { windowLabel } from '@/lib/format/time.ts';
 
 /**
  * One registered application.
@@ -120,11 +121,11 @@ export function AgentObservations({
           <tr>
             <th scope="col">Measure</th>
             <th scope="col" className="num">
-              Current 14-day window
+              {windowLabel(windows.current, 'current')}
               <span className="th-sub">{windowRange(windows.current)}</span>
             </th>
             <th scope="col" className="num">
-              Previous 14-day window
+              {windowLabel(windows.previous, 'previous')}
               <span className="th-sub">{windowRange(windows.previous)}</span>
             </th>
           </tr>

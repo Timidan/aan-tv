@@ -23,7 +23,8 @@ import { parseCorrectionPage, parseEdition } from '@/lib/api/editorial.ts';
 import { parseNetworkSnapshot } from '@/lib/api/network.ts';
 import { parseObservation, parseTapePage } from '@/lib/api/observation.ts';
 import { parseExplanation } from '@/lib/explanation/parse.ts';
-import { fixtureWindows } from '@/test/fixtures/publications/envelope.ts';
+import { fixtureEnvelope, fixtureWindows } from '@/test/fixtures/publications/envelope.ts';
+import { parseEvidenceEnvelope } from '@/lib/api/parse.ts';
 import {
   fixtureCorrection,
   fixtureCoverage,
@@ -234,9 +235,10 @@ describe('agent dossier sections', () => {
   });
 
   it('separates window counts from all-time, which has no measurement', () => {
-    const { container } = render(
-      <AgentObservations agent={agent as never} windows={fixtureWindows as never} />,
-    );
+    // The window label is read from the window's own duration, so the
+    // component gets windows the way a page gets them: parsed off the wire.
+    const windows = parseEvidenceEnvelope(fixtureEnvelope(null), () => null).evidence.windows;
+    const { container } = render(<AgentObservations agent={agent as never} windows={windows} />);
     expect(container.textContent).toContain('Current 14-day window');
     expect(container.textContent).toContain('Previous 14-day window');
     expect(container.textContent).toContain('All-time last activity');

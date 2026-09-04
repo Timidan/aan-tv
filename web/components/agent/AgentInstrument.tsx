@@ -12,9 +12,12 @@ import type { AgentRow } from '@/lib/api/network.ts';
  */
 export function AgentInstrument({
   agent,
+  windowDays,
   headingId = domId('agent-instrument'),
 }: {
   readonly agent: AgentRow | null;
+  /** Whole days in the current window, read from the Publication. */
+  readonly windowDays: number | null;
   readonly headingId?: string;
 }) {
   if (agent === null) {
@@ -42,7 +45,7 @@ export function AgentInstrument({
 
       <dl className="overview-col" data-reading="observed">
         <div className="kv">
-          <dt>Observations (14d)</dt>
+          <dt>{windowDays === null ? 'Observations (current window)' : 'Observations (' + String(windowDays) + 'd)'}</dt>
           <dd>{String(agent.current.incidentObservations)}</dd>
         </div>
         <div className="kv">

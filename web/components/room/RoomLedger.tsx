@@ -42,6 +42,7 @@ export function RoomLedger({
   monitor,
   monitorMaxAgeMs,
   now,
+  windowDays,
   windowStart,
   windowEnd,
   previousStart,
@@ -59,6 +60,8 @@ export function RoomLedger({
   readonly monitor: LiveMonitorClock | null;
   readonly monitorMaxAgeMs: number;
   readonly now: Date;
+  /** Whole days in the current window, read from the Publication. */
+  readonly windowDays: number | null;
   readonly windowStart: string | null;
   readonly windowEnd: string | null;
   readonly previousStart: string | null;
@@ -88,7 +91,9 @@ export function RoomLedger({
           </div>
           <ul className="limits">
             <li>
-              <span className="cap">Current 14-day window</span>
+              <span className="cap">
+                {windowDays === null ? 'Current window' : 'Current ' + String(windowDays) + '-day window'}
+              </span>
               {windowStart === null || windowEnd === null ? (
                 <span>not read</span>
               ) : (

@@ -4,9 +4,9 @@ import type { FieldCell, FieldObservedState } from '@/lib/home/dashboard.ts';
  * The register, laid out as the wall of the room.
  *
  * The landing page draws one mark per registered application over a photograph
- * of a control room, in the rows the prototype
- * `design/ui/roll-call-a2-control-room.html` places them in: fourteen to a row,
- * spread across the crop the photograph is taken from.
+ * of a control room, fourteen to a row, spread across the crop the photograph
+ * is taken from. The row length is layout, not data: it changes how the wall
+ * is filled and nothing about what any mark says.
  *
  * The layout carries nothing. Marks are in the order the Publication lists
  * them, every mark is the same size, and a row and a column are a place on a
