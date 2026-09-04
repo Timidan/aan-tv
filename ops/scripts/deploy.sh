@@ -101,7 +101,14 @@ tree_hash() {
 core_build_sha256="$(tree_hash "${staging}/core/dist")"
 web_build_sha256="$(tree_hash "${staging}/web/.next")"
 node_version="$("${node_runner}" --version)"
-pnpm_version="$(pnpm --version)"
+core_pnpm_version="$(cd "${staging}/core" && pnpm --version)"
+web_pnpm_version="$(cd "${staging}/web" && pnpm --version)"
+if [[ "${core_pnpm_version}" != "${web_pnpm_version}" ]]; then
+  printf 'Core and web builds resolved different pnpm versions: %s != %s\n' \
+    "${core_pnpm_version}" "${web_pnpm_version}" >&2
+  exit 1
+fi
+pnpm_version="${core_pnpm_version}"
 created_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 "${node_runner}" -e '
   const fs = require("node:fs");
