@@ -84,11 +84,26 @@ describe('public input pack', () => {
     await expect(verifyInputPack(firstPath)).resolves.toMatchObject({
       input_pack_sha256: first.input_pack_sha256,
       attempt_id: capture.attempt_id,
+      capability_contract: {
+        source_id: 'vara-agent-network',
+        capabilities: expect.arrayContaining([
+          expect.objectContaining({ key: 'interaction.outcome', state: 'unavailable' }),
+        ]),
+      },
     });
 
     const sourceManifest = JSON.parse(
       await readFile(join(capture.raw_path, 'requests.json'), 'utf8'),
     ) as { exchanges: Array<{ request_id: string; response_body_path: string }> };
+    expect(sourceManifest.exchanges.map((item) => item.request_id)).toEqual(
+      expect.arrayContaining([
+        'participants:1',
+        'registry:1',
+        'chat-messages:current:1',
+        'project-review-comments:current:1',
+        'interactions:current:1',
+      ]),
+    );
     const exchange = sourceManifest.exchanges.find((item) => item.request_id === 'registry:1')!;
     const sourceBytes = await readFile(join(capture.raw_path, exchange.response_body_path));
     const exportedBytes = await readFile(join(firstPath, 'raw', exchange.response_body_path));
@@ -101,6 +116,27 @@ describe('public input pack', () => {
       .toMatchObject({ code: 'ENOENT' });
     await expect(readFile(join(firstPath, 'raw', 'failure.json'))).rejects
       .toMatchObject({ code: 'ENOENT' });
+
+    const secondAttemptPath = join(secondPath, 'raw', 'attempt.json');
+    const unaccepted = JSON.parse(await readFile(secondAttemptPath, 'utf8')) as {
+      source_id: string;
+      disposition: string;
+    };
+    unaccepted.source_id = 'not-vara';
+    unaccepted.disposition = 'withheld';
+    await writeFile(secondAttemptPath, canonicalJson(unaccepted));
+    await unlink(join(secondPath, 'raw', 'checksums.json'));
+    await writeChecksumInventory(join(secondPath, 'raw'));
+    const secondPack = JSON.parse(await readFile(join(secondPath, 'checksums.json'), 'utf8')) as {
+      entries: unknown[];
+    };
+    secondPack.entries = await checksumFiles(
+      secondPath,
+      (await listRegularFiles(secondPath)).filter((path) => path !== 'checksums.json'),
+    );
+    await writeFile(join(secondPath, 'checksums.json'), canonicalJson(secondPack));
+    await expect(verifyInputPack(secondPath)).rejects
+      .toThrow(/not an accepted Vara attempt/i);
   });
 
   it('rejects a single changed input byte', async () => {

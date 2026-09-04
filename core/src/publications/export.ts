@@ -7,6 +7,7 @@ import { sha256Bytes, syncDirectory, writeDurableFile } from '../capture/files.j
 import { CaptureStore } from '../capture/store.js';
 import { CaptureAttemptSchema, type CaptureAttempt } from '../contracts/index.js';
 import { canonicalJson } from '../evidence/canonical.js';
+import { deriveAndPersistActivity, type ActivityArtifact } from '../activity/index.js';
 import {
   type CorrectionArtifactCollection,
   type EditionArtifactCollection,
@@ -24,6 +25,7 @@ import { verifyInputPack } from './input-pack.js';
 import type { ArtifactPointer } from './types.js';
 
 export interface PublicationArtifacts {
+  activity: ActivityArtifact;
   normalization: NormalizationArtifact;
   traces: TraceArtifact;
   observations: ObservationArtifact;
@@ -102,6 +104,10 @@ export async function derivePublicationArtifacts(input: {
     staging_path: join(input.clean_path, '.capture-staging'),
   });
 
+  const activityResult = await deriveAndPersistActivity({
+    database_path: databasePath,
+    attempt_id: pack.attempt_id,
+  });
   const traceResult = await deriveAndPersistTraces({
     database_path: databasePath,
     attempt_id: pack.attempt_id,
@@ -116,6 +122,7 @@ export async function derivePublicationArtifacts(input: {
     attempt_id: pack.attempt_id,
   });
   const artifacts: PublicationArtifacts = {
+    activity: activityResult.artifact,
     normalization: traceResult.normalization,
     traces: traceResult.trace_artifact,
     observations: observationResult.artifact,

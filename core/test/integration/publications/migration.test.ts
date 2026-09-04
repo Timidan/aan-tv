@@ -21,7 +21,7 @@ describe('publication migration', () => {
     const databasePath = join(root, 'aan-tv.sqlite');
     const report = await migrateEvidenceDatabase(databasePath);
 
-    expect(report.schema_version).toBe(8);
+    expect(report.schema_version).toBe(9);
     const database = new Database(databasePath, { readonly: true });
     try {
       expect(database.prepare([
@@ -34,6 +34,13 @@ describe('publication migration', () => {
       expect(database.prepare(
         'select version, name from schema_migrations where version = 5',
       ).get()).toEqual({ version: 5, name: 'immutable-publications' });
+      expect(database.prepare(
+        'select version, name from schema_migrations where version = 9',
+      ).get()).toEqual({ version: 9, name: 'publication-activity-artifact' });
+      expect((database.prepare([
+        "select sql from sqlite_master where type = 'table'",
+        "and name = 'publication_artifacts'",
+      ].join(' ')).get() as { sql: string }).sql).toContain("'activity'");
     } finally {
       database.close();
     }
@@ -56,7 +63,7 @@ describe('publication migration', () => {
         database.exec('drop table disputes_public; drop table dispute_receipts;');
         database.exec('drop table corrections; drop table editions;');
         database.exec('drop table publication_artifacts; drop table publications;');
-        database.prepare('delete from schema_migrations where version in (5, 6, 7, 8)').run();
+        database.prepare('delete from schema_migrations where version in (5, 6, 7, 8, 9)').run();
         database.pragma('user_version = 4');
       })();
     } finally {
@@ -64,7 +71,7 @@ describe('publication migration', () => {
     }
 
     await expect(migrateEvidenceDatabase(capture.database_path)).resolves
-      .toMatchObject({ schema_version: 8, integrity: 'ok' });
+      .toMatchObject({ schema_version: 9, integrity: 'ok' });
     const upgraded = new Database(capture.database_path, { readonly: true });
     try {
       expect(upgraded.prepare([
@@ -135,7 +142,7 @@ describe('publication migration', () => {
           '(publication_id, artifact_name, artifact_path, artifact_sha256)',
           "values (?, 'normalization', 'normalization.json', ?)",
         ].join(' ')).run(publicationId, 'd'.repeat(64));
-        database.prepare('delete from schema_migrations where version in (6, 7, 8)').run();
+        database.prepare('delete from schema_migrations where version in (6, 7, 8, 9)').run();
         database.pragma('user_version = 5');
       })();
     } finally {
@@ -143,7 +150,7 @@ describe('publication migration', () => {
     }
 
     await expect(migrateEvidenceDatabase(capture.database_path)).resolves
-      .toMatchObject({ schema_version: 8, integrity: 'ok' });
+      .toMatchObject({ schema_version: 9, integrity: 'ok' });
     const upgraded = new Database(capture.database_path, { readonly: true });
     try {
       expect(upgraded.prepare([

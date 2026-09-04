@@ -5,9 +5,12 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { sha256Bytes } from '../../../src/capture/files.js';
+import { contentSha256 } from '../../../src/evidence/canonical.js';
 import {
   derivePublicationArtifacts,
   exportInputPack,
+  validateActivityArtifact,
+  verifyInputPack,
   type MethodRelease,
 } from '../../../src/publications/index.js';
 import {
@@ -89,10 +92,52 @@ describe('clean-room publication derivation', () => {
 
     expect(second.artifacts).toEqual(first.artifacts);
     expect(second.checksums).toEqual(first.checksums);
+    expect(first.artifacts.activity).toMatchObject({
+      normalization_version: 'activity-v1',
+      participants: expect.any(Array),
+      programs: expect.any(Array),
+      events: [expect.objectContaining({
+        event_kind: 'program_message_sent',
+        capabilities: {
+          method: expect.objectContaining({ state: 'unavailable' }),
+          value_paid_raw: expect.objectContaining({ state: 'unavailable' }),
+          payload: expect.objectContaining({ state: 'unavailable' }),
+          reply_reference: expect.objectContaining({ state: 'unavailable' }),
+          outcome: expect.objectContaining({ state: 'unavailable' }),
+          causality: expect.objectContaining({ state: 'unavailable' }),
+        },
+      })],
+    });
     for (const artifact of Object.values(first.checksums)) {
       const firstBytes = await readFile(join(first.output_path, artifact.path));
       const secondBytes = await readFile(join(second.output_path, artifact.path));
       expect(secondBytes).toEqual(firstBytes);
     }
+
+    const pack = await verifyInputPack(packPath, { replay_capture: true });
+    expect(pack.accepted_capture).not.toBeNull();
+    const overclaim = structuredClone(first.artifacts.activity);
+    overclaim.events[0]!.summary += ' and completed the task';
+    const { artifact_sha256: ignored, ...overclaimBody } = overclaim;
+    void ignored;
+    overclaim.artifact_sha256 = contentSha256(overclaimBody);
+    await expect(validateActivityArtifact({
+      activity: overclaim,
+      capability_contract: pack.capability_contract,
+      capability_contract_sha256: pack.capability_contract_sha256,
+      accepted_capture: pack.accepted_capture!,
+    })).rejects.toThrow(/diverged from canonical raw normalization/i);
+
+    const sourceMutation = structuredClone(first.artifacts.activity);
+    sourceMutation.events[0]!.block_number = 42;
+    const { artifact_sha256: oldHash, ...sourceMutationBody } = sourceMutation;
+    void oldHash;
+    sourceMutation.artifact_sha256 = contentSha256(sourceMutationBody);
+    await expect(validateActivityArtifact({
+      activity: sourceMutation,
+      capability_contract: pack.capability_contract,
+      capability_contract_sha256: pack.capability_contract_sha256,
+      accepted_capture: pack.accepted_capture!,
+    })).rejects.toThrow(/diverged from canonical raw normalization/i);
   }, 30_000);
 });

@@ -4,14 +4,17 @@ import { isAbsolute, relative, resolve } from 'node:path';
 import type Database from 'better-sqlite3';
 import { Value } from '@sinclair/typebox/value';
 
-import { openAcceptedCapture } from '../capture/index.js';
+import { openAcceptedCapture, type AcceptedCapture } from '../capture/index.js';
 import { sha256Bytes } from '../capture/files.js';
 import { CoordinationWindowQuerySpecs } from '../capture/queries.js';
 import type { RecordedExchange, RequestManifest } from '../capture/recording.js';
 import { openEvidenceWriter } from '../evidence/database.js';
 import { canonicalJson, compareText, contentSha256, stableId } from '../evidence/canonical.js';
 import { unavailableInteractionCapabilities } from '../evidence/interaction-capabilities.js';
-import { openIdentityIndex, type IdentityIndex } from '../identity/index.js';
+import {
+  identityIndexFromAcceptedCapture,
+  type IdentityIndex,
+} from '../identity/index.js';
 import {
   ActivityArtifactSchema,
   type ActivityArtifact,
@@ -780,6 +783,12 @@ export async function normalizeActivityCapture(input: {
   attempt_id: string;
 }): Promise<ActivityArtifact> {
   const accepted = await openAcceptedCapture(input);
+  return normalizeAcceptedActivityCapture(accepted);
+}
+
+export async function normalizeAcceptedActivityCapture(
+  accepted: AcceptedCapture,
+): Promise<ActivityArtifact> {
   const capabilityContractSha256 = accepted.attempt.capability_contract_sha256;
   if (capabilityContractSha256 === null) {
     throw new Error('Accepted capture had no capability contract');
@@ -795,7 +804,7 @@ export async function normalizeActivityCapture(input: {
   };
   const [participantRows, identity, projectSummaryRows, chatMentionRows] = await Promise.all([
     loadRows({ ...common, pattern: /^participants:([1-9][0-9]*)$/, root: 'allParticipants' }),
-    openIdentityIndex(input),
+    identityIndexFromAcceptedCapture(accepted),
     loadRows({
       ...common,
       pattern: /^project-review-summaries:([1-9][0-9]*)$/,

@@ -1,5 +1,6 @@
 export {
   deriveAndPersistActivity,
+  normalizeAcceptedActivityCapture,
   normalizeActivityCapture,
   type ActivityBuildResult,
   type ActivityPersistenceReport,

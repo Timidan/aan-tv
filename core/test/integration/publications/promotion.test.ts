@@ -5,7 +5,11 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { sha256Bytes } from '../../../src/capture/files.js';
+import {
+  sha256Bytes,
+  writeChecksumInventory,
+  writeDurableFile,
+} from '../../../src/capture/files.js';
 import {
   buildAndPromotePublication,
   recomputePublication,
@@ -141,6 +145,15 @@ describe('immutable publication promotion', () => {
     });
 
     expect(result.publication_id).toMatch(/^pub_[a-f0-9]{64}$/);
+    const manifest = JSON.parse(
+      await readFile(join(result.publication_path, 'manifest.core.json'), 'utf8'),
+    ) as { artifacts: Record<string, { path: string; sha256: string }> };
+    expect(manifest.artifacts.activity).toMatchObject({
+      path: 'activity.json',
+      sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+    });
+    await expect(access(join(result.publication_path, 'schemas', 'activity-event.schema.json')))
+      .resolves.toBeUndefined();
     await expect(verifyPublicationDirectory(result.publication_path, {
       trusted_public_key: keys.publicKey,
     })).resolves.toMatchObject({
@@ -182,6 +195,16 @@ describe('immutable publication promotion', () => {
       trusted_public_key: keys.publicKey,
       method_release: methodRelease('5'),
     })).rejects.toThrow(/Method release did not match/i);
+
+    await writeDurableFile(
+      join(result.publication_path, 'schemas', 'participants.json'),
+      '{}',
+    );
+    await rm(join(result.publication_path, 'checksums.json'));
+    await writeChecksumInventory(result.publication_path);
+    await expect(verifyPublicationDirectory(result.publication_path, {
+      trusted_public_key: keys.publicKey,
+    })).rejects.toThrow(/schema inventory was not exact/i);
   }, 30_000);
 
   it('never moves current when any pre-cutover stage is interrupted', async () => {
@@ -262,7 +285,7 @@ describe('immutable publication promotion', () => {
       ) as { index: { current_publication_id: string } };
       expect(current.index.current_publication_id).toBe(recovered.publication_id);
     }
-  }, 60_000);
+  }, 120_000);
 
   it('merges publication fields into the freshest live operational status', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-promotion-status-'));

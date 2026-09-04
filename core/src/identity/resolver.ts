@@ -3,7 +3,7 @@ import { isAbsolute, join, relative, resolve } from 'node:path';
 
 import { Value } from '@sinclair/typebox/value';
 
-import { openAcceptedCapture } from '../capture/index.js';
+import { openAcceptedCapture, type AcceptedCapture } from '../capture/index.js';
 import { sha256Bytes } from '../capture/files.js';
 import type { CaptureAttempt } from '../contracts/index.js';
 import type { RecordedExchange, RequestManifest } from '../capture/recording.js';
@@ -496,6 +496,12 @@ export async function openIdentityIndex(input: {
   attempt_id: string;
 }): Promise<IdentityIndex> {
   const accepted = await openAcceptedCapture(input);
+  return identityIndexFromAcceptedCapture(accepted);
+}
+
+export async function identityIndexFromAcceptedCapture(
+  accepted: AcceptedCapture,
+): Promise<IdentityIndex> {
   const attempt = accepted.attempt;
   const rawPath = accepted.raw_path;
   const manifestValue = JSON.parse(

@@ -22,6 +22,7 @@ export {
   type PublicationBuildStage,
 } from './promote.js';
 export {
+  validateActivityArtifact,
   verifyPublicationDirectory,
   type PublicationVerification,
 } from './validate.js';

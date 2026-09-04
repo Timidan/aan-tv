@@ -19,6 +19,7 @@ import {
   writeDurableFile,
 } from '../capture/files.js';
 import { NormalizationArtifactSchema, type NormalizationArtifact } from '../evidence/normalize.js';
+import { ActivityArtifactSchema } from '../activity/index.js';
 import { openEvidenceWriter } from '../evidence/database.js';
 import { OperationalStatusSchema, type OperationalStatus } from '../contracts/index.js';
 import { canonicalJson } from '../evidence/canonical.js';
@@ -137,6 +138,7 @@ async function writePublicationSchemas(path: string): Promise<void> {
     ['signature.schema.json', SignatureSchema],
     ['publication-index.schema.json', PublicationIndexSchema],
     ['normalization.schema.json', NormalizationArtifactSchema],
+    ['activity-event.schema.json', ActivityArtifactSchema],
     ['traces.schema.json', TraceArtifactSchema],
     ['observations.schema.json', ObservationArtifactSchema],
     ['explanations.schema.json', ExplanationArtifactSchema],

@@ -74,6 +74,12 @@ const MIGRATIONS: readonly MigrationDefinition[] = Object.freeze([
     applied_at: '2026-09-04T00:00:00.000Z',
     resource: new URL('../../migrations/0008_activity_events.sql', import.meta.url),
   }),
+  Object.freeze({
+    version: 9,
+    name: 'publication-activity-artifact',
+    applied_at: '2026-09-04T00:00:00.000Z',
+    resource: new URL('../../migrations/0009_publication_activity_artifact.sql', import.meta.url),
+  }),
 ]);
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

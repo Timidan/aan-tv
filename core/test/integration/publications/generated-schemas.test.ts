@@ -14,6 +14,7 @@ describe('generated publication schemas', () => {
       'publication-index.schema.json',
       'release.schema.json',
       'signature.schema.json',
+      'activity-event.schema.json',
     ];
     const rendered = renderPublicSchemas();
     const schemaRoot = resolve(import.meta.dirname, '../../../schemas');

@@ -4,7 +4,7 @@ export {
   identityCoverageContractSha256,
   sourceCoverageRules,
 } from './coverage.js';
-export { openIdentityIndex } from './resolver.js';
+export { identityIndexFromAcceptedCapture, openIdentityIndex } from './resolver.js';
 export {
   AvailabilityReasonCodeSchema,
   DeclaredOwnerComparisonSchema,
