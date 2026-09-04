@@ -1453,12 +1453,22 @@ body:has(.roll-call) {
   color: var(--rc-ink-3);
 }
 
+/*
+ * The change line, which may carry a recorded reason code.
+ *
+ * `historical_registry_snapshot_not_captured` is one unbroken token in a tile
+ * a sixth of the page wide: without this it ran out of its own cell and
+ * printed over the tile beside it.
+ */
 .rc-kpi-d {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--rc-ink-3);
   font-variant-numeric: tabular-nums;
   min-height: 1.2em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
 
 /* tables: latest observations and the register */
@@ -1519,12 +1529,20 @@ body:has(.roll-call) {
   color: var(--rc-accent);
 }
 
+/*
+ * The declared handle, as the registrant wrote it.
+ *
+ * It was drawn uppercase, so "fake-bot-999" was published as "FAKE-BOT-999".
+ * This product quotes a self-authored value; it does not restyle one into a
+ * different string, for the same reason an identifier is never uppercased.
+ */
 .rc-app {
   font-family: var(--font-display);
   font-size: 1.2rem;
-  text-transform: uppercase;
+  text-transform: none;
   letter-spacing: 0.02em;
   line-height: 1;
+  overflow-wrap: anywhere;
 }
 
 .rc-app small {
