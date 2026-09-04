@@ -12,6 +12,10 @@ import { formatCount } from '@/lib/format/measure.ts';
  * the contract's own identity for the series, read at request time like every
  * other value here, and it makes which series a surface chose to render an
  * observable fact rather than something inferred from a label.
+ *
+ * That identifier is also the tile's address. A figure printed on another
+ * surface links to the tile that shows its derivation and its exclusions, so a
+ * reader is never left with a number and no way to ask how it was counted.
  */
 export function MeasureTile({
   name,
@@ -28,7 +32,11 @@ export function MeasureTile({
   readonly series?: string | undefined;
 }) {
   return (
-    <li className="measure" data-signal-series={series}>
+    <li
+      className="measure"
+      {...(series === undefined ? {} : { id: 'series-' + series })}
+      data-signal-series={series}
+    >
       <span className="num">{formatCount(value)}</span>
       <span className="name">{name}</span>
       <span className="scope">{scope}</span>
@@ -51,7 +59,11 @@ export function UnavailableMeasureTile({
   readonly series?: string | undefined;
 }) {
   return (
-    <li className="measure" data-signal-series={series}>
+    <li
+      className="measure"
+      {...(series === undefined ? {} : { id: 'series-' + series })}
+      data-signal-series={series}
+    >
       <span className="tag tag-unknown">No measurement</span>
       <span className="name">{name}</span>
       {scope === undefined ? null : <span className="scope">{scope}</span>}
@@ -78,7 +90,11 @@ export function RatioTile({
   readonly series?: string | undefined;
 }) {
   return (
-    <li className="measure" data-signal-series={series}>
+    <li
+      className="measure"
+      {...(series === undefined ? {} : { id: 'series-' + series })}
+      data-signal-series={series}
+    >
       <span className="num">
         {formatCount(numerator)}
         <span className="sec-ink" style={{ fontSize: '18px' }}>

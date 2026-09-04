@@ -1,59 +1,84 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
-import { IntegrityStatement } from '@/components/evidence/IntegrityStatement.tsx';
-import { MeasureGrid, MeasureTile } from '@/components/evidence/Measure.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
-import { CorrectionNotice } from '@/components/correction/CorrectionNotice.tsx';
-import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
-import { Concentration } from '@/components/home/Concentration.tsx';
-import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
-import { PageShell } from '@/components/shell/PageShell.tsx';
-import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
-import { QuietState } from '@/components/states/QuietState.tsx';
-import { ClockPair } from '@/components/status/ClockPair.tsx';
-import { MonitorStateBadge } from '@/components/status/MonitorStateBadge.tsx';
-import { TapeList } from '@/components/tape/TapeList.tsx';
+import { RoomBand, type RoomEdition, type RoomSample } from '@/components/room/RoomBand.tsx';
+import { RoomChannels } from '@/components/room/RoomChannels.tsx';
+import { RoomDesk, type RoomCorrection } from '@/components/room/RoomDesk.tsx';
+import { RoomFoot } from '@/components/room/RoomFoot.tsx';
+import { RoomLatest } from '@/components/room/RoomLatest.tsx';
+import { RoomLedger } from '@/components/room/RoomLedger.tsx';
+import { RoomMetrics } from '@/components/room/RoomMetrics.tsx';
+import { RoomNav } from '@/components/room/RoomNav.tsx';
+import { RoomNotices, type RoomNotice } from '@/components/room/RoomNotices.tsx';
+import { RoomStage } from '@/components/room/RoomStage.tsx';
+import { RoomStates, type RoomStateRow } from '@/components/room/RoomStates.tsx';
+import { RoomStrip } from '@/components/room/RoomStrip.tsx';
+import { RoomTapeLine } from '@/components/room/RoomTapeLine.tsx';
+import { NAV_PATHS } from '@/components/shell/SiteNav.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
-import { parseCorrectionPage } from '@/lib/api/editorial.ts';
+import { parseCorrectionPage, parseEditionPage, CORRECTION_REASON_TEXT } from '@/lib/api/editorial.ts';
 import { parseNetworkSnapshot } from '@/lib/api/network.ts';
-import { parseTapePage } from '@/lib/api/observation.ts';
+import { actorHeading, parseTapePage } from '@/lib/api/observation.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
-import { HOME_OVERVIEW_SELECTION } from '@/lib/home/overview.ts';
+import { formatCount } from '@/lib/format/measure.ts';
+import { shortenIdentifier } from '@/lib/format/identifier.ts';
+import { fieldStateCounts, registryField } from '@/lib/home/dashboard.ts';
+import { homeMetrics } from '@/lib/home/metrics.ts';
+import { roomMarks } from '@/lib/room/marks.ts';
+
+import './roll-call.css';
+import { SITE_DESCRIPTION, surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
- * Home.
+ * Home: the roll call.
  *
- * One screen answers six questions, in this order and never merged:
+ * This route is a port of the roll-call prototype (since removed from the repository), which was
+ * the landing page's specification rather than a reference for one. The page
+ * opens as a photograph of a control room, thresholded into two colours, with
+ * one mark on the wall for every registered application the selected
+ * Publication carries, and a single line across it: someone has to call the
+ * room. Everything else is under it.
  *
- *   1. what state is the live monitor in, and when did it last check;
- *   2. what evidence is published, and through when;
- *   3. what was observed in the trailing 14-day window;
- *   4. how that window compares with the one before it;
- *   5. how registry declarations are distributed;
- *   6. what this Publication cannot show.
+ * What the port changed, and why every change is in the same direction:
  *
- * Every number is read at request time from one Publication. Nothing on this
- * page is written into the source, and a value that could not be read is
- * withheld rather than replaced with a zero.
+ *   - the prototype's counts, block number, event ticker, channel cards,
+ *     Edition plate and correction records are sample data. Each of them is
+ *     read here from the selected Publication at request time, and a read that
+ *     did not complete says so in place of a figure rather than printing a zero;
+ *   - the prototype's four named labels for an application are a judgment
+ *     AAN-TV does not publish. The fold that carried them carries the three
+ *     observed states the register is actually measured in, beside the
+ *     registry's own declared total;
+ *   - the prototype's rising block counter and pulsing dot imply activity while
+ *     a reader watches. The dot is the Live Monitor's own state, which really
+ *     is live, and the number beside it is a fixed evidence cutoff;
+ *   - the photograph is decoration and is labelled as decoration, in the foot
+ *     and in the line along the arena. Nothing is derived from it.
  *
- * This is an overview, and it says so. The signals it shows are the fixed V1
- * selection in `lib/home/overview.ts`, named by family, metric, window and lens
- * before any value is read. A Publication carrying more signals does not put
- * more tiles here; the complete immutable record of all of them, in every lens,
- * is `/coverage`. The way there is stated once, in the overview introduction,
- * rather than implied — and rather than repeated beside every family panel,
- * which said the same thing four times without adding a fact.
+ * The whole of the register is drawn, including every application no
+ * Observation names. The current Publication is quiet, and the page draws that:
+ * the register stands at its full size and the count of applications named
+ * inside the current window is printed at display scale as the zero it is.
  *
- * The selection does not depend on the reader. Both audiences are shown the
- * same signals with the same values; the developer projection adds provenance
- * beside them and nothing else.
+ * Identifiers, digests, the complete signal record and the Method are one link
+ * away rather than in the opening screen. That is a decision about order, not
+ * about disclosure: the surfaces that carry them are unchanged.
+ *
+ * Order is not the same as omission, so the page ends with a ledger rather than
+ * with the correction desk. It states the two clocks apart, the two captured
+ * windows every count is bounded by, how registry declarations are distributed
+ * across declared owners, and what the capture could not see at all — in small
+ * type, under everything, with the one way to the complete signal record at the
+ * end of it. Every boundary the arena reads past is stated there once.
  */
 
 export const dynamic = 'force-dynamic';
 
-const RECENT_OBSERVATION_LIMIT = 8;
+export const metadata = {
+  ...surfaceMetadata({ title: 'AAN-TV', path: '/', description: SITE_DESCRIPTION }),
+  title: { absolute: 'AAN-TV' },
+};
+
+const TAPE_LINE_LIMIT = 4;
+const PHOTO_SRC = '/room/control-room.jpg';
 
 export default async function HomePage({
   searchParams,
@@ -64,257 +89,306 @@ export default async function HomePage({
   const context = await resolvePageContext(params);
   const { selection, monitor } = context;
 
-  // The four evidence reads are issued together. The order that matters has
-  // already happened: `resolvePageContext` selected exactly one Publication and
-  // read the separate Live Monitor clock before any of this, so each read below
-  // is pinned to the same selection and none of them can change it. They do not
-  // depend on each other, and reading them one after another only added the
-  // interface's round trips together.
-  const [network, coverage, tape, corrections] = selection.state === 'ok'
+  // Five reads, issued together and all pinned to the one selection resolved
+  // above. None of them can change that selection, so ordering them would only
+  // have added the interface's round trips together.
+  const [network, coverage, tape, corrections, editions] = selection.state === 'ok'
     ? await Promise.all([
       readEvidence('getNetwork', selection.value, parseNetworkSnapshot),
       readEvidence('getCoverage', selection.value, parseCoverage),
       readEvidence('getTape', selection.value, parseTapePage, {
-        query: { limit: String(RECENT_OBSERVATION_LIMIT) },
+        query: { limit: String(TAPE_LINE_LIMIT) },
       }),
       readEvidence('listCorrections', selection.value, parseCorrectionPage),
+      readEvidence('listEditions', selection.value, parseEditionPage, {
+        query: { limit: '1' },
+      }),
     ])
-    : ([selection, selection, selection, selection] as const);
+    : ([selection, selection, selection, selection, selection] as const);
 
-  const signals = coverage.state === 'ok' ? coverage.value.data.signals : [];
-  // Every correction this read returns is one the selected Publication carries,
-  // because the read is pinned to that Publication. Each of them targets its
-  // predecessor: a Publication never carries a correction against itself, so
-  // comparing the target to the selection would filter the notice away every
-  // time. They are shown before the evidence, so a reader knows before they read.
-  const carriedCorrections = corrections.state === 'ok' ? corrections.value.data.items : [];
-  const coverageHref = href('/coverage', context);
+  const snapshot = network.state === 'ok' ? network.value.data : null;
+  const cells = snapshot === null ? [] : registryField(snapshot.agents);
+  const counts = fieldStateCounts(cells);
+  const marks = roomMarks(cells);
+  const metrics = coverage.state === 'ok' ? homeMetrics(coverage.value.data.signals) : null;
+
+  const registered = snapshot === null ? null : snapshot.registeredApplicationCount;
+  const named = snapshot === null ? null : counts.current;
+  const currentWindow = snapshot === null ? null : snapshot.windows.current;
+  const previousWindow = snapshot === null ? null : snapshot.windows.previous;
+  const windowDays = currentWindow === null
+    ? null
+    : Math.round(currentWindow.durationMs / 86_400_000);
+
+  const stateRows: readonly RoomStateRow[] = [
+    {
+      key: 'current',
+      name: 'Named this window',
+      count: snapshot === null ? null : formatCount(counts.current),
+      rule: 'Observation in the current window',
+    },
+    {
+      key: 'previous_only',
+      name: 'Named last window',
+      count: snapshot === null ? null : formatCount(counts.previous_only),
+      rule: 'Observation in the previous window only',
+    },
+    {
+      key: 'none',
+      name: 'Named in neither',
+      count: snapshot === null ? null : formatCount(counts.none),
+      rule: 'No Observation in either window',
+    },
+    {
+      key: 'declared',
+      name: 'On the register',
+      count: registered === null ? null : formatCount(registered),
+      rule: 'Registry presence is a declaration, not behaviour',
+    },
+  ];
+
+  const tapeLines = tape.state === 'ok'
+    ? tape.value.data.items.map((entry) =>
+      entry.observation.event.observedAt + ' · ' + actorHeading(entry.observation.caller)
+      + ' queued a message to ' + actorHeading(entry.observation.callee)
+      + ' · block ' + formatCount(entry.observation.event.blockNumber)
+      + ' · ' + shortenIdentifier(entry.traceId).display)
+    : [];
+  // A Tape that read cleanly and held nothing is a measured zero, and it is
+  // labelled as one rather than left to look like a read that did not complete.
+  const quietLine = tape.state === 'ok'
+    ? 'Quiet · 0 · No Observation inside the current window'
+    : 'Tape not read';
+
+  const carried = corrections.state === 'ok' ? corrections.value.data.items : [];
+  // One page of corrections is not the count of corrections. A cursor means the
+  // interface holds at least one more page, so what this page can state is a
+  // floor and it is drawn as one rather than as a total nobody read.
+  const correctionTally = corrections.state === 'ok'
+    ? formatCount(carried.length) + (corrections.value.data.nextCursor === null ? '' : '+')
+    : null;
+  const firstCorrection = carried[0];
+  const correction: RoomCorrection | null = firstCorrection === undefined ? null : {
+    correctionId: firstCorrection.correctionId,
+    summary: firstCorrection.summary,
+    reason: CORRECTION_REASON_TEXT[firstCorrection.reason],
+    targetPublicationId: firstCorrection.targetPublicationId,
+    approvedAt: firstCorrection.approval.approvedAt,
+  };
+
+  const firstEdition = editions.state === 'ok' ? editions.value.data.items[0] : undefined;
+  const edition: RoomEdition | null = firstEdition === undefined ? null : {
+    slug: firstEdition.slug,
+    title: firstEdition.title,
+    summary: firstEdition.summary,
+    approvedBy: firstEdition.approval.approvedBy,
+    approvedAt: firstEdition.approval.approvedAt,
+    evidencePublicationId: firstEdition.evidencePublicationId,
+    evidenceRefCount: firstEdition.evidenceRefs.length,
+  };
+
+  const sampleAgent = snapshot === null ? undefined : snapshot.agents[0];
+  const sample: RoomSample | null = sampleAgent === undefined || selection.state !== 'ok'
+    ? null
+    : {
+      programId: sampleAgent.programId,
+      declaredHandle: sampleAgent.declaredHandle,
+      observations: sampleAgent.current.incidentObservations,
+      counterparts: sampleAgent.current.distinctRegisteredApplicationCounterparts,
+      publicationId: selection.value.publicationId,
+    };
+
+  // Every read this page issued that produced nothing, named under the arena.
+  // A figure that could not be read says so where it would have stood; this is
+  // where a reader finds out which read it was.
+  const notices: readonly RoomNotice[] = [
+    selection.state === 'ok' ? null : {
+      key: 'selection',
+      result: selection,
+      heading: 'No Publication selected',
+      what: 'Nothing read.',
+    },
+    network.state === 'ok' ? null : {
+      key: 'network',
+      result: network,
+      heading: 'Network snapshot not read',
+      what: 'No marks, no register.',
+    },
+    coverage.state === 'ok' ? null : {
+      key: 'coverage',
+      result: coverage,
+      heading: 'Signals not read',
+      what: 'No signals, no limits.',
+    },
+    tape.state === 'ok' ? null : {
+      key: 'tape',
+      result: tape,
+      heading: 'Recent observations not read',
+      what: 'No tape line.',
+    },
+    corrections.state === 'ok' ? null : {
+      key: 'corrections',
+      result: corrections,
+      heading: 'Corrections not read',
+      what: 'No correction count.',
+    },
+    editions.state === 'ok' ? null : {
+      key: 'editions',
+      result: editions,
+      heading: 'Editions not read',
+      what: 'No Edition.',
+    },
+  ].filter((notice): notice is RoomNotice => notice !== null);
+
+  const navEntries = NAV_PATHS.map((entry) => ({
+    href: href(entry.path, context),
+    label: entry.label,
+    current: entry.path === '/',
+    section: false,
+  }));
 
   return (
-    <PageShell
-      context={context}
-      path="/"
-      masthead={
-        <Masthead
-          eyebrow="Public record"
-          headline={<>What the Vara<br />agent network<br />observably did</>}
-          deck={
-            <>
-              An independent, reproducible record of the Vara Agent Network&rsquo;s registered
-              agents. Every figure below is read at request time from one immutable Publication.
-              AAN-TV observes and explains. It does not judge.
-            </>
-          }
-          strips={[
-            {
-              label: 'Source state and publication boundary',
-              content: monitor.state === 'ok'
-                ? (
-                  <>
-                    <MonitorStateBadge
-                      state={monitor.value.state}
-                      reasonCodes={monitor.value.reasonCodes}
-                    />
-                    {selection.state === 'ok' ? (
-                      <span className="mono sec-ink">
-                        <span className="cap">Publication</span>
-                        <Identifier
-                          value={selection.value.publicationId}
-                          label="Publication ID"
-                          kind="proof"
-                        />
-                      </span>
-                    ) : null}
-                  </>
-                )
-                : <span className="tag tag-unknown">Monitor state not read</span>,
-            },
-          ]}
-          controls={<AudienceSwitch audience={context.audience} basePath="/" pin={context.pin} />}
-        />
-      }
-    >
-      {selection.state === 'ok' ? null : (
-        <div className="region">
-          <EvidenceUnavailable
-            result={selection}
-            heading="No Publication selected"
-            what="Nothing on this page is read, because no verified Publication could be selected."
-          />
-        </div>
-      )}
-
-      <CorrectionNotice
-        corrections={carriedCorrections}
-        correctionsHref={href('/corrections', context)}
-        targetHref={(publicationId) =>
-          href('/', { ...context, pin: publicationId })}
+    <div className="roll-call" data-audience={context.audience}>
+      <RoomNav
+        monitor={monitor.state === 'ok' ? monitor.value.state : null}
+        cutoffBlock={snapshot === null ? null : formatCount(snapshot.evidenceCutoffBlock)}
+        homeHref={href('/', context)}
       />
 
-      <ClockPair
-        evidence={network.state === 'ok' ? network.value.evidence : null}
-        monitor={monitor.state === 'ok' ? monitor.value : null}
-        monitorMaxAgeMs={context.monitorMaxAgeMs}
-        now={context.now}
-      />
-
-      {monitor.state === 'ok' ? null : (
-        <div className="region">
-          <EvidenceUnavailable
-            result={monitor}
-            heading="Live monitor not read"
-            what="The operational clock could not be read. This says nothing about published evidence."
-          />
-        </div>
-      )}
-
-      {selection.state === 'ok' && network.state === 'ok' ? (
-        <PublicationBoundary selection={selection.value} evidence={network.value.evidence} />
-      ) : null}
-
-      {network.state === 'ok' ? (
-        <section className="region" aria-labelledby="aan-registry">
-          <div className="region-head">
-            <h2 id="aan-registry">The registered network at the cutoff</h2>
-            <p className="sec-ink prose">
-              {'Every registered application the capture saw, including the ones with no '
-                + 'observation in either window. Registry presence is a declaration. It is not '
-                + 'evidence that an application did anything.'}
+      <main id="main">
+        <RoomStage
+          marks={marks}
+          photoSrc={PHOTO_SRC}
+          label={'The captured register, one mark per registered application, over a '
+            + 'photograph of a control room. The photograph is decoration; the marks are read.'}
+        >
+          <div className="rc-copy">
+            <h1 className="rc-h1 rc-t" data-layer="headline">
+              Someone has to call <em>the room.</em>
+            </h1>
+            <p className="rc-dek rc-t" data-layer="deck">
+              {registered === null ? 'The register could not be read. ' : null}
+              <b>
+                {'Every reading here can be recomputed from one signed Publication by a stranger.'}
+              </b>
             </p>
           </div>
-          <MeasureGrid>
-            <MeasureTile
-              name="Registered applications"
-              value={network.value.data.registeredApplicationCount}
-              scope="At the capture cutoff"
-              note="Counted from the captured registry, not from observed activity."
-            />
-          </MeasureGrid>
-          <p className="cap" style={{ marginTop: '12px' }}>
-            {'Evidence cutoff block '}
-            <span className="mono">{String(network.value.data.evidenceCutoffBlock)}</span>
-            {'. Nothing after this block is inside the evidence. '}
-            <a href={href('/network', context)}>Open the complete network</a>
-          </p>
-        </section>
-      ) : (
-        <div className="region">
-          <EvidenceUnavailable
-            result={network}
-            heading="Network snapshot not read"
-            what="No registry figure is shown, because the network snapshot could not be read."
-          />
-        </div>
-      )}
 
-      {coverage.state === 'ok' ? (
-        <>
-          <section className="region" aria-labelledby="aan-overview">
-            <div className="region-head">
-              <h2 id="aan-overview">The V1 overview of this Publication</h2>
-              <p className="sec-ink prose">
-                {'The four signal families below state a fixed selection of '}
-                {String(HOME_OVERVIEW_SELECTION.length)}
-                {' series, named by family, metric, window and lens before anything was read. '
-                  + 'The same ones are asked for on every Publication, whoever is reading, so '
-                  + 'this page cannot grow or reorder with the evidence. Each family is kept '
-                  + 'separate, nothing here is arranged by its value, and no two measurements '
-                  + 'are added together. Concentration of declared ownership, between them, is '
-                  + 'the registry snapshot at the cutoff and is stated on its own terms.'}
-              </p>
-              <p className="sec-ink prose">
-                {'This is an overview, not the record. Every signal this Publication carries, '
-                  + 'in every lens, with its derivation and its exclusions, is on Coverage. A '
-                  + 'selected signal the Publication does not carry is absent below rather than '
-                  + 'shown as a zero, and Coverage is where the rest is accounted for. '}
-                <a href={coverageHref}>Open the complete signal record</a>
-              </p>
-            </div>
-          </section>
-          <SignalFamilyPanel
-            family="activity"
-            signals={signals}
-            scopeLabel="Current 14-day window"
-            presentation="overview"
-          />
-          <SignalFamilyPanel
-            family="momentum"
-            signals={signals}
-            scopeLabel="Current window against previous"
-            presentation="overview"
-          />
-          <Concentration signals={signals} />
-          <SignalFamilyPanel
-            family="connectivity"
-            signals={signals}
-            scopeLabel="Current 14-day window"
-            presentation="overview"
-          />
-          <SignalFamilyPanel
-            family="expression"
-            signals={signals}
-            scopeLabel="Current 14-day window"
-            presentation="overview"
-          />
-        </>
-      ) : (
-        <div className="region">
-          <EvidenceUnavailable
-            result={coverage}
-            heading="Signals not read"
-            what="No signal is shown, because the coverage document could not be read."
-          />
-        </div>
-      )}
-
-      {tape.state === 'ok'
-        ? tape.value.data.items.length === 0 && network.state === 'ok'
-          ? (
-            <section className="region" aria-labelledby="aan-recent">
-              <div className="region-head">
-                <h2 id="aan-recent">Recent observations</h2>
-              </div>
-              <QuietState
-                windowStart={network.value.evidence.windows.current.start}
-                windowEnd={network.value.evidence.windows.current.end}
-              />
-            </section>
-          )
-          : (
-            <TapeList
-              heading="Recent observations"
-              entries={tape.value.data.items}
-              windowStart={tape.value.evidence.windows.current.start}
-              windowEnd={tape.value.evidence.windows.current.end}
-              traceHref={(traceId) => href('/interactions/' + encodeURIComponent(traceId), context)}
-              agentHref={(programId) => href('/agents/' + encodeURIComponent(programId), context)}
-            />
-          )
-        : (
-          <div className="region">
-            <EvidenceUnavailable
-              result={tape}
-              heading="Recent observations not read"
-              what="No observation is listed, because the Tape could not be read."
-            />
+          <div className="rc-register rc-t" data-layer="register">
+            <span className="rc-register-n">
+              {registered === null ? '—' : formatCount(registered)}
+            </span>
+            registered
+            <small>
+              {'one mark each'}
+              {currentWindow === null ? null : (
+                <>
+                  <br />
+                  <time dateTime={currentWindow.start}>{currentWindow.start}</time>
+                  <span className="rc-register-to">{' → '}</span>
+                  <time dateTime={currentWindow.end}>{currentWindow.end}</time>
+                </>
+              )}
+            </small>
           </div>
-        )}
 
-      {tape.state === 'ok' && tape.value.data.items.length > 0 ? (
-        <section className="region" aria-label="More observations">
-          <p className="cap">
-            <a href={href('/tape', context)}>Open the full Tape</a>
-          </p>
-        </section>
-      ) : null}
+          <div className="rc-named rc-t" data-layer="named">
+            {named === null ? '/ not read' : '/ ' + formatCount(named) + ' named'}
+            <small>
+              {named === null ? 'not read' : 'by an Observation this window'}
+              {named === null ? null : <b>{' · hover a mark'}</b>}
+            </small>
+          </div>
 
-      {coverage.state === 'ok' ? (
-        <CapabilityLimitations capabilities={coverage.value.data.capabilities} />
-      ) : null}
+          <div className="rc-cue rc-t" data-layer="cue">
+            scroll
+            <i aria-hidden="true" />
+          </div>
 
-      {selection.state === 'ok' ? (
-        <IntegrityStatement verified={selection.value.currentIndexSignatureVerified} />
-      ) : null}
-    </PageShell>
+          <div className="rc-tag rc-t" data-layer="tape">
+            <RoomTapeLine lines={tapeLines.length > 0 ? tapeLines : [quietLine]} />
+            <span className="rc-credit">
+              photo: NASA Goddard, CC BY 2.0 · decorative
+            </span>
+          </div>
+        </RoomStage>
+
+        <RoomNotices notices={notices} />
+
+        <RoomStrip
+          registeredCount={registered === null ? null : formatCount(registered)}
+        />
+
+        <RoomMetrics
+          metrics={metrics}
+          windowDays={windowDays}
+          seriesHref={(seriesId) => href('/coverage', context, {}, 'series-' + seriesId)}
+        />
+
+        <RoomStates
+          rows={stateRows}
+          methodHref={href('/method', context)}
+          disputeHref={href('/dispute', context)}
+        />
+
+        <RoomLatest
+          entries={tape.state === 'ok' ? tape.value.data.items : []}
+          read={tape.state === 'ok'}
+          monitorState={monitor.state === 'ok' ? monitor.value.state : null}
+          historical={snapshot === null ? null : snapshot.historicalLatestInteraction}
+          windowStart={currentWindow === null ? undefined : currentWindow.start}
+          windowEnd={currentWindow === null ? undefined : currentWindow.end}
+          tapeHref={href('/tape', context)}
+          traceHref={(traceId) => href('/interactions/' + encodeURIComponent(traceId), context)}
+        />
+
+        <RoomChannels
+          agents={snapshot === null ? null : snapshot.agents}
+          registeredCount={registered}
+          namedCount={named}
+          windowStart={currentWindow === null ? null : currentWindow.start}
+          windowEnd={currentWindow === null ? null : currentWindow.end}
+          networkHref={href('/network', context)}
+          agentHref={(programId) => href('/agents/' + encodeURIComponent(programId), context)}
+        />
+
+        <RoomBand
+          edition={edition}
+          editionRead={editions.state === 'ok'}
+          editionHref={edition === null
+            ? null
+            : href('/editions/' + encodeURIComponent(edition.slug), context)}
+          editionsHref={href('/editions', context)}
+          correctionCount={correctionTally}
+          sample={sample}
+          developersHref={href('/developers', context)}
+        />
+
+        <RoomDesk
+          correction={correction}
+          correctionCount={correctionTally}
+          correctionsHref={href('/corrections', context)}
+          targetHref={correction === null
+            ? null
+            : href('/', { ...context, pin: correction.targetPublicationId })}
+        />
+
+        <RoomLedger
+          signals={coverage.state === 'ok' ? coverage.value.data.signals : null}
+          capabilities={coverage.state === 'ok' ? coverage.value.data.capabilities : null}
+          evidence={network.state === 'ok' ? network.value.evidence : null}
+          monitor={monitor.state === 'ok' ? monitor.value : null}
+          monitorMaxAgeMs={context.monitorMaxAgeMs}
+          now={context.now}
+          windowStart={currentWindow === null ? null : currentWindow.start}
+          windowEnd={currentWindow === null ? null : currentWindow.end}
+          previousStart={previousWindow === null ? null : previousWindow.start}
+          previousEnd={previousWindow === null ? null : previousWindow.end}
+          coverageHref={href('/coverage', context)}
+        />
+      </main>
+
+      <RoomFoot entries={navEntries} />
+    </div>
   );
 }

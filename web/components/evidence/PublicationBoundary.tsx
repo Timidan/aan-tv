@@ -97,7 +97,16 @@ export function PublicationBoundary({
           {selection.pinned ? (
             <span className="tag">Pinned by this request</span>
           ) : (
-            <span className="tag">Selected from the signed current index</span>
+            <span className="tag">
+              {'Selected from the signed current index'
+                + (selection.currentIndexSignatureVerified ? ' · signature verified' : '')}
+              <span className="sr-only">
+                {selection.currentIndexSignatureVerified
+                  ? '. The read interface verified the current index against the operator’s '
+                    + 'external public key. This page did not verify it and does not claim to.'
+                  : ''}
+              </span>
+            </span>
           )}
         </div>
         <p className="normal-only sec-ink" style={{ fontSize: '13.5px' }}>

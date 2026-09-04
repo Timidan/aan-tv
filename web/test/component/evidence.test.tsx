@@ -55,7 +55,9 @@ describe('publication boundary', () => {
 
   it('says how the publication was selected', () => {
     render(<PublicationBoundary selection={selection} evidence={envelope.evidence} />);
-    expect(screen.getByText('Selected from the signed current index')).toBeDefined();
+    // The verdict the read interface reported travels with the selection line.
+    // This page does not verify a signature and says so in the spoken text.
+    expect(screen.getByText(/Selected from the signed current index/)).toBeDefined();
   });
 
   it('marks an explicit pin as pinned', () => {

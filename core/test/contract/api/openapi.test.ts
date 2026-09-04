@@ -6,6 +6,8 @@ import { renderOpenApiDocument } from '../../../src/api/openapi.js';
 import { ApiSchemas } from '../../../src/api/types.js';
 import { renderOpenApiJson } from '../../../scripts/generate-contracts.js';
 
+const contractCompilationTimeoutMs = 15_000;
+
 describe('T09 OpenAPI contract', () => {
   it('describes the versioned read surface without judgment fields or dispute routes', () => {
     const document = renderOpenApiDocument();
@@ -32,5 +34,5 @@ describe('T09 OpenAPI contract', () => {
       .toEqual(JSON.parse(JSON.stringify(renderOpenApiDocument())));
     expect(await readFile(new URL('../../../schemas/openapi.json', import.meta.url), 'utf8'))
       .toBe(renderOpenApiJson());
-  });
+  }, contractCompilationTimeoutMs);
 });

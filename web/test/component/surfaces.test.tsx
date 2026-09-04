@@ -12,7 +12,6 @@ import { EditionHeader } from '@/components/edition/EditionHeader.tsx';
 import { EvidenceRefList } from '@/components/edition/EvidenceRefList.tsx';
 import { MeasureTile, RatioTile, UnavailableMeasureTile } from '@/components/evidence/Measure.tsx';
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
-import { Concentration } from '@/components/home/Concentration.tsx';
 import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
 import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
 import { NetworkTable } from '@/components/network/NetworkTable.tsx';
@@ -116,19 +115,6 @@ describe('signal families', () => {
   });
 });
 
-describe('concentration', () => {
-  it('denies that a distribution is evidence of coordination', () => {
-    render(<Concentration signals={coverage.signals} />);
-    expect(screen.getByText(/not evidence of coordination, common control/)).toBeDefined();
-  });
-
-  it('reports an absent share without inventing one', () => {
-    const { container } = render(<Concentration signals={[]} />);
-    expect(container.textContent).toContain('No measurement');
-    expect(container.textContent).not.toContain('%');
-  });
-});
-
 describe('capability limitations', () => {
   it('lists every capability the contract did not answer usably', () => {
     const { container } = render(
@@ -203,7 +189,13 @@ describe('network table', () => {
       <NetworkTable agents={snapshot.agents} agentHref={(id) => '/agents/' + id} />,
     );
     expect(container.textContent).toContain('fixture-quiet');
-    expect(container.textContent).toContain('None in either window');
+    // The window the count was taken in is on the column header, so the cell
+    // states the measurement rather than repeating the scope 97 times. The
+    // full sentence is still spoken.
+    expect(container.querySelector('thead')?.textContent).toContain('in either window');
+    expect(container.textContent).toContain(
+      'the capture holds no observation naming this application inside the two windows',
+    );
   });
 
   it('states in its caption that order carries no judgment', () => {
@@ -211,6 +203,17 @@ describe('network table', () => {
       <NetworkTable agents={snapshot.agents} agentHref={(id) => '/agents/' + id} />,
     );
     expect(container.querySelector('caption')?.textContent).toContain('carries no judgment');
+  });
+
+  it('is keyboard reachable as a scroller while staying a native table', () => {
+    const { container } = render(
+      <NetworkTable agents={snapshot.agents} agentHref={(id) => '/agents/' + id} />,
+    );
+    const table = container.querySelector('table.aan-table') as HTMLTableElement;
+
+    expect(table.tabIndex).toBe(0);
+    expect(table.getAttribute('role')).toBe(null);
+    expect(table.querySelector('caption')?.textContent).toBeTruthy();
   });
 
   it('marks the declared handle as a row header so a row reads as a unit', () => {

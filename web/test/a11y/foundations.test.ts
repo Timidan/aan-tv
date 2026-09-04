@@ -162,4 +162,46 @@ describe('interaction foundations', () => {
     expect(css).not.toMatch(/\.claim[^{]*\{[^}]*text-overflow:\s*ellipsis/);
     expect(css).not.toMatch(/\.disclosure-body[^{]*\{[^}]*overflow:\s*hidden/);
   });
+
+  it('keeps the control room inside the viewport at 390, 768 and 1440', () => {
+    // The dashboard is the widest thing this package draws: a display numeral,
+    // a field of cells and three charts in one view. Every track it uses has to
+    // be allowed to shrink, and its unbroken text has to wrap rather than push
+    // the document wider than the screen.
+    expect(css).toMatch(/\.cr-hero \{[^}]*grid-template-columns:\s*minmax\(0, 7fr\) minmax\(0, 5fr\)/);
+    for (const rule of ['.cr-hero', '.cr-field', '.cell-field', '.panel', '.bar-row', '.chart']) {
+      expect(css).toMatch(new RegExp('\\' + rule + ' \\{[^}]*min-width:\\s*0'));
+    }
+    expect(css).toMatch(/\.panel-rail \{[^}]*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/\.dashboard-grid \{[^}]*grid-template-columns:\s*repeat\(3, minmax\(0, 1fr\)\)/);
+    // 768px: the hero stops being two columns and the rail and charts halve.
+    expect(css).toMatch(/@media \(width <= 1099px\) \{[^@]*\.cr-hero \{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+    // 390px: one column, and the field keeps a legible cell by wrapping.
+    expect(css).toMatch(/@media \(width <= 719px\) \{[^@]*\.panel-rail,\s*\.dashboard-grid \{[^}]*grid-template-columns:\s*1fr/);
+    expect(css).toMatch(/\.cell-field \{[^}]*grid-template-columns:\s*repeat\(auto-fill, minmax\(1[46]px, 1fr\)\)/);
+    // The instrument's cell grid and an intake form field must never share a
+    // class: the form inherited the 16px column track and every label broke
+    // one word per line on a deployment with intake configured.
+    expect(css).not.toMatch(/\n\.field \{/);
+    expect(css).not.toMatch(/\.(?:cr-hero|panel|chart|bar-row)[^{]*\{[^}]*text-overflow:\s*ellipsis/);
+  });
+
+  it('keeps the register table inside the viewport at 390px', () => {
+    // /network measured 576px wide at 390px. The table already scrolled
+    // sideways on its own, but it was not positioned, so the absolutely
+    // positioned .sr-only text in its cells resolved against the page rather
+    // than against the scroller, escaped its clip and widened the document.
+    // The scroller and the position have to be declared together.
+    expect(css).toMatch(
+      /@media \(width <= 719px\) \{[^@]*\.aan-table \{[^}]*position:\s*relative;[^}]*overflow-x:\s*auto/,
+    );
+  });
+
+  it('marks every field cell state by shape as well as by colour', () => {
+    // A cell no Observation names is drawn as a dashed outline rather than as a
+    // paler fill, so the three states are told apart with no colour at all. The
+    // count of each state is printed beside its key entry either way.
+    expect(css).toMatch(/\.cell\[data-observed='none'\] \{[^}]*border-style:\s*dashed/);
+    expect(css).toMatch(/\.field-key li\[data-observed='none'\] \.key-cell \{[^}]*border-style:\s*dashed/);
+  });
 });

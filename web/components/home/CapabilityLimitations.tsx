@@ -11,6 +11,10 @@ import type { Capability } from '@/lib/api/developer.ts';
  * the list of limits cannot drift away from the list of probes.
  *
  * A limitation is never collapsed behind a control that can be left closed.
+ *
+ * `compact` drops the paragraph over the list. The limits themselves are never
+ * dropped: what is removed is the explanation of where they come from, which
+ * Coverage owns and the landing page links to.
  */
 
 /** How each capability key reads in a sentence about what is missing. */
@@ -31,10 +35,13 @@ export function CapabilityLimitations({
   capabilities,
   headingId = domId('limits'),
   heading = 'What this Publication cannot show',
+  compact = false,
 }: {
   readonly capabilities: readonly Capability[];
   readonly headingId?: string;
   readonly heading?: string;
+  /** Drop the paragraph over the list. The limits themselves always render. */
+  readonly compact?: boolean;
 }) {
   const limits = capabilities.filter((capability) => capability.state !== 'available');
 
@@ -42,17 +49,21 @@ export function CapabilityLimitations({
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
         <h2 id={headingId}>{heading}</h2>
-        <p className="sec-ink prose">
-          {'Each line is an entry in the captured capability contract that the source did not '
-            + 'answer with a usable value. These are the limits of the evidence, not of the '
-            + 'interface, and they are read from the same Publication as everything above.'}
-        </p>
+        {compact ? null : (
+          <p className="sec-ink prose">
+            {'Each line is an entry in the captured capability contract that the source did not '
+              + 'answer with a usable value. These are the limits of the evidence, not of the '
+              + 'interface, and they are read from the same Publication as everything above.'}
+          </p>
+        )}
       </div>
 
       {limits.length === 0 ? (
         <p className="sec-ink prose">
-          {'Every entry in the captured capability contract is available for this Publication. '
-            + 'The contract itself is listed on the Coverage surface.'}
+          {compact
+            ? 'Every entry in the captured capability contract is available for this Publication.'
+            : 'Every entry in the captured capability contract is available for this Publication. '
+              + 'The contract itself is listed on the Coverage surface.'}
         </p>
       ) : (
         <ul className="limits">

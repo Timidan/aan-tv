@@ -1,7 +1,7 @@
 /*
  * AAN-TV runtime design system.
  *
- * Carried from the active prototype at design/ui/explanation-observatory.html
+ * Carried from the early control-room prototype (since removed from the repository)
  * and the rules in DESIGN.md. Token values are imported from the brand package
  * rather than restated, so brand/tokens.css stays the single source.
  *
@@ -78,14 +78,19 @@ dd {
   margin: 0;
 }
 
+/*
+ * Links are ink. --aan-proof belongs to a digest and to a verified value; when
+ * every link carried it, the colour stopped naming anything, and a Publication
+ * identifier that is not a link was drawn as though it were one.
+ */
 a {
-  color: var(--aan-proof);
+  color: var(--aan-bone);
   text-decoration: none;
-  border-bottom: 1px solid rgb(120 183 255 / 35%);
+  border-bottom: 1px solid var(--aan-rule);
 }
 
 a:hover {
-  border-bottom-color: var(--aan-proof);
+  border-bottom-color: var(--aan-vermilion);
 }
 
 /* One focus treatment everywhere, always visible, never removed. */
@@ -97,6 +102,11 @@ a:hover {
 
 /* ---------- primitives ---------- */
 
+/* An exact UTC instant is one value and never breaks across two lines. */
+time {
+  white-space: nowrap;
+}
+
 .mono {
   font-family: var(--font-mono);
   font-size: 12.5px;
@@ -105,9 +115,22 @@ a:hover {
 }
 
 /*
+ * An identifier is bytes, not prose. Inside an uppercasing caption the program
+ * address 0x0000…deadbe was drawn as 0X0000…DEADBE, which is a different
+ * string from the one the Publication carries.
+ */
+.mono,
+.hash,
+code {
+  text-transform: none;
+}
+
+/*
  * Secondary text uses --aan-bone-2 (#A9A49A, 7.98:1 on --aan-black).
- * --aan-bone-3 is reserved for non-semantic rules and diagram strokes, where
- * it never carries meaning on its own.
+ *
+ * --aan-bone-3 was documented as reserved for non-semantic rules, but it also
+ * carries the sentences that keep a reader from misreading a zero, so it is
+ * held at 4.76:1 rather than at the 2.93:1 it used to be.
  */
 .cap {
   font-family: var(--font-mono);
@@ -290,10 +313,15 @@ a:hover {
   background: var(--aan-ground-2);
 }
 
+/*
+ * The Control Room set the shell's vertical rhythm, so every masthead uses it.
+ * A reader moving from Home to Tape should not cross a seam between two
+ * different products; only the content inside the frame changes.
+ */
 .masthead-in {
   padding: var(--pad);
   display: grid;
-  gap: 18px;
+  gap: 26px;
 }
 
 .brandline {
@@ -362,11 +390,21 @@ a:hover {
 }
 
 /* Navigation is a plain list of links: no script, no menu state to get wrong. */
+/*
+ * The surface list, drawn above the masthead and again after the body. The
+ * rule sits under it in both places, so it reads as a bar over what follows
+ * rather than as a footer of what came before.
+ */
 .site-nav {
   padding: 10px var(--pad);
-  border-top: 1px solid var(--aan-rule);
+  border-bottom: 1px solid var(--aan-rule);
   display: grid;
   gap: 8px;
+}
+
+main + .site-nav {
+  border-top: 1px solid var(--aan-rule);
+  border-bottom: 0;
 }
 
 .site-nav ul {
@@ -393,9 +431,21 @@ a:hover {
   border-bottom-color: var(--aan-rule);
 }
 
-.site-nav a[aria-current='page'] {
+.site-nav a[data-current='page'] {
   color: var(--aan-bone);
   border-bottom-color: var(--aan-vermilion);
+}
+
+/*
+ * The parent surface of a dynamic route.
+ *
+ * An agent dossier sits under Network and an interaction under Tape, so that
+ * entry is cued — but with the rule and not the signal colour, and without
+ * `aria-current`, because the reader is not on that page.
+ */
+.site-nav a[data-current='section'] {
+  color: var(--aan-bone);
+  border-bottom-color: var(--aan-rule);
 }
 
 .site-footer {
@@ -1084,6 +1134,1304 @@ svg.graph .edge[data-edge-class='context'] {
   display: none !important;
 }
 
+/* ---------- control room ---------- */
+
+/*
+ * Home's first screen.
+ *
+ * The layout is the prototype's: hairline rules, edge-aligned columns, one
+ * vermilion signal, and no nested cards. Everything is a grid of shrinkable
+ * tracks — `minmax(0, …)` and `min-width: 0` throughout — so a long identifier
+ * or an unbroken reason code wraps inside its column instead of widening the
+ * document at 390px.
+ */
+.cr-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 28px var(--pad);
+  align-items: end;
+  min-width: 0;
+}
+
+.cr-hero-copy {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  align-self: start;
+}
+
+.cr-field {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.field-figure {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/*
+ * One cell per registered application, every cell the same size.
+ *
+ * The track is `auto-fill` over a fixed minimum, so a larger registry wraps
+ * into more rows rather than shrinking a cell below a legible size. Nothing
+ * here scales a cell by a count.
+ */
+.cell-field {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16px, 1fr));
+  gap: 4px;
+  min-width: 0;
+}
+
+.cell {
+  aspect-ratio: 1;
+  min-width: 0;
+  border: 1px solid var(--aan-rule);
+  border-radius: 1px;
+  background: transparent;
+}
+
+.cell[data-observed='current'] {
+  background: var(--aan-vermilion);
+  border-color: var(--aan-vermilion);
+}
+
+.cell[data-observed='previous_only'] {
+  background: var(--aan-bone-3);
+  border-color: var(--aan-bone-3);
+}
+
+/*
+ * Quiet is a measured result, so it draws as an outlined cell, not as a gap.
+ * The outline is what tells it apart from a named cell — fill against no fill —
+ * so the state survives with no colour at all.
+ */
+.cell[data-observed='none'] {
+  background: rgb(242 239 232 / 7%);
+  border-color: rgb(242 239 232 / 34%);
+  border-style: dashed;
+}
+
+.field-key {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field-key li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.key-cell {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--aan-rule);
+  border-radius: 1px;
+}
+
+.field-key li[data-observed='current'] .key-cell {
+  background: var(--aan-vermilion);
+  border-color: var(--aan-vermilion);
+}
+
+.field-key li[data-observed='previous_only'] .key-cell {
+  background: var(--aan-bone-3);
+  border-color: var(--aan-bone-3);
+}
+
+.field-key li[data-observed='none'] .key-cell {
+  background: rgb(242 239 232 / 4%);
+  border-color: rgb(242 239 232 / 20%);
+  border-style: dashed;
+}
+
+.key-text {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--aan-bone-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.field-note,
+.cr-boundary {
+  max-width: 62ch;
+  line-height: 1.7;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- panel rail ---------- */
+
+.panel-rail {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--aan-rule);
+  border: 1px solid var(--aan-rule);
+  min-width: 0;
+}
+
+/*
+ * A rail that states three readings draws three tracks. The fourth track of the
+ * default rhythm would otherwise stand on the screen as an empty lit cell, and
+ * an empty cell in a rail of measurements reads as a measurement that is
+ * missing rather than as one that was never asked for.
+ */
+.panel-rail[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.panel-rail[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.panel-rail[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.panel {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 14px;
+  background: var(--aan-black);
+  min-width: 0;
+}
+
+.panel-value {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(34px, 4.4vw, 58px);
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.panel-reading {
+  color: var(--aan-bone-3);
+}
+
+.panel[data-reading='observed'] .panel-reading {
+  color: var(--aan-vermilion);
+}
+
+.panel-name {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.panel-scope,
+.panel-extra,
+.panel-why {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--aan-bone-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.panel-why {
+  color: var(--aan-bone-3);
+  line-height: 1.6;
+}
+
+.cr-declared {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* ---------- distributions ---------- */
+
+/*
+ * A bar is decoration on a row that already states its label and its count, so
+ * the whole shape reads with no colour and no geometry.
+ */
+.distribution {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bars {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  align-items: baseline;
+  min-width: 0;
+}
+
+.bar-label {
+  font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.bar-value {
+  justify-self: end;
+  color: var(--aan-bone);
+}
+
+.bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 6px;
+  width: var(--fill);
+  min-width: 1px;
+  background: var(--aan-bone-3);
+  border-radius: 1px;
+}
+
+.bar-row[data-tone='observed'] .bar {
+  background: var(--aan-vermilion);
+}
+
+.bar-row[data-tone='unavailable'] .bar {
+  background: var(--aan-unknown);
+}
+
+.bar-why,
+.bar-scale {
+  grid-column: 1 / -1;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--aan-bone-3);
+  max-width: 62ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- dashboard ---------- */
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--pad);
+  min-width: 0;
+}
+
+.chart {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 16px;
+  border: 1px solid var(--aan-rule);
+  min-width: 0;
+}
+
+.chart-part {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.chart-part-name {
+  font-size: 13px;
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chart-why {
+  font-size: 12.5px;
+  line-height: 1.6;
+  max-width: 62ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+
+/* ---------- the opening screen ---------- */
+
+/*
+ * Home is not a page with a picture on it. Home *is* the picture: the captured
+ * registry drawn at the size of the screen, with the line that says what this
+ * publication is for laid over it and the key that reads the drawing along the
+ * foot. Everything a reader checks afterwards — the declared shape, the rail of
+ * figures, the surfaces, the evidence — is below it, in that order.
+ *
+ * Nothing in this composition is decorative. The wall is one cell per
+ * registered application, read at request time; the veil exists only so the
+ * type over it clears contrast; and a capture that named nothing draws the same
+ * wall with the same cells, because quiet is a measurement and it should look
+ * like the same instrument reading a quieter room.
+ */
+.control-room[data-route='/'] .masthead-in {
+  position: relative;
+  padding: 0;
+  gap: 0;
+}
+
+.control-room[data-route='/'] .brandline {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto 0;
+  padding: var(--pad);
+  align-items: center;
+}
+
+.brandline-end {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.cr-hero[data-instrument-width='stage'] {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  min-height: 100svh;
+  overflow: hidden;
+  padding: calc(var(--pad) * 3) var(--pad) var(--pad);
+  gap: 22px;
+  align-items: stretch;
+}
+
+.cr-hero[data-instrument-width='stage'] > .cr-field {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  padding: var(--pad);
+}
+
+.cr-hero[data-instrument-width='stage'] .field-figure {
+  height: 100%;
+}
+
+/*
+ * On the stage the cells stretch to the screen rather than to a fixed square.
+ * Every cell is still exactly the same size as every other one, which is the
+ * property that matters: area carries nothing here either.
+ */
+.cr-hero[data-instrument-width='stage'] .cell-field {
+  height: 100%;
+  gap: 6px;
+  grid-template-columns: repeat(var(--field-cols, 12), minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  align-content: stretch;
+}
+
+.cr-hero[data-instrument-width='stage'] .cell {
+  aspect-ratio: auto;
+}
+
+.cr-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      rgb(10 10 10 / 82%) 0%,
+      rgb(10 10 10 / 20%) 26%,
+      rgb(10 10 10 / 55%) 62%,
+      rgb(10 10 10 / 96%) 100%
+    ),
+    linear-gradient(90deg, rgb(10 10 10 / 92%) 0%, rgb(10 10 10 / 45%) 42%, rgb(10 10 10 / 0%) 72%);
+}
+
+.cr-stage-note {
+  position: relative;
+  z-index: 2;
+  max-width: 48ch;
+}
+
+.cr-hero[data-instrument-width='stage'] > .cr-hero-copy {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  grid-template-areas:
+    'headline numerals'
+    'strip numerals'
+    'controls numerals';
+  align-items: end;
+  gap: 16px var(--pad);
+}
+
+.cr-hero[data-instrument-width='stage'] > .cr-hero-copy > h1.display {
+  grid-area: headline;
+  font-size: clamp(52px, 9.4vw, 132px);
+  line-height: 0.86;
+  letter-spacing: 0.005em;
+  max-width: 9ch;
+  text-wrap: balance;
+}
+
+.cr-hero[data-instrument-width='stage'] > .cr-hero-copy > h1.display em {
+  font-style: normal;
+  color: var(--aan-vermilion);
+}
+
+.cr-hero[data-instrument-width='stage'] .numerals {
+  grid-area: numerals;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  justify-self: end;
+  text-align: right;
+  max-width: 34ch;
+}
+
+.cr-hero[data-instrument-width='stage'] .numeral {
+  justify-items: end;
+}
+
+.cr-hero[data-instrument-width='stage'] .numeral-why {
+  text-align: right;
+}
+
+.cr-hero[data-instrument-width='stage'] > .cr-hero-copy > .strip {
+  grid-area: strip;
+}
+
+.cr-hero[data-instrument-width='stage'] > .cr-hero-copy > .controls {
+  grid-area: controls;
+}
+
+/*
+ * The scroll cue. It is a mark, not a control: the screen below it is reachable
+ * by scrolling, by the keyboard and by the skip link with or without this, and
+ * it carries no reading, so it is hidden from assistive technology entirely.
+ */
+.cr-cue {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: calc(var(--pad) * 3.4);
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--aan-bone-3);
+  text-align: center;
+}
+
+.cr-cue i {
+  display: block;
+  width: 1px;
+  height: 26px;
+  margin: 8px auto 0;
+  background: var(--aan-bone-3);
+  animation: aan-cue 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes aan-cue {
+  0% {
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+
+  50% {
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+
+  51% {
+    transform-origin: bottom;
+  }
+
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+}
+
+.cr-foot {
+  position: relative;
+  z-index: 2;
+  align-self: end;
+  border-top: 1px solid var(--aan-rule);
+  padding-top: 14px;
+}
+
+.field-read {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px var(--pad);
+  align-items: start;
+  min-width: 0;
+}
+
+.field-block {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+/*
+ * The declared reading, drawn under the opening screen rather than over it. It
+ * is a different kind of fact from the wall — what applications say about
+ * themselves, not what the capture saw — so it never shares the screen the
+ * observed field owns.
+ */
+.cr-band {
+  padding: var(--pad);
+  border-top: 1px solid var(--aan-rule);
+  min-width: 0;
+}
+
+@media (width <= 1099px) {
+  .cr-hero[data-instrument-width='stage'] > .cr-hero-copy {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'headline'
+      'numerals'
+      'strip'
+      'controls';
+  }
+
+  .cr-hero[data-instrument-width='stage'] .numerals {
+    justify-self: start;
+    text-align: left;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: none;
+    width: 100%;
+  }
+
+  .cr-hero[data-instrument-width='stage'] .numeral {
+    justify-items: start;
+  }
+
+  .cr-hero[data-instrument-width='stage'] .numeral-why {
+    text-align: left;
+  }
+
+  .field-read {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cr-hero[data-instrument-width='stage'] .cell-field {
+    grid-template-columns: repeat(var(--field-cols-narrow, 7), minmax(0, 1fr));
+  }
+}
+
+@media (width <= 719px) {
+  /*
+   * At 390px the opening screen stops being exactly one viewport tall. The
+   * headline, the two figures and the key all have to be drawn whole, and a
+   * fixed screen height would either crush them together or cut one off.
+   */
+  .cr-hero[data-instrument-width='stage'] {
+    min-height: 92svh;
+    padding-top: calc(var(--pad) * 4);
+    gap: 26px;
+  }
+
+  .cr-hero[data-instrument-width='stage'] > .cr-hero-copy {
+    gap: 22px;
+  }
+
+  .cr-cue {
+    display: none;
+  }
+
+  .cr-hero[data-instrument-width='stage'] .cell-field {
+    gap: 4px;
+    grid-template-columns: repeat(var(--field-cols-narrow, 7), minmax(0, 1fr));
+  }
+
+  .cr-hero[data-instrument-width='stage'] .numerals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- instruments ---------- */
+
+/*
+ * Away from Home the headline is a label on an instrument, not the screen. It
+ * is set well below display scale and the instrument takes the wider track, so
+ * a reader meets the surface's picture first and the words that name it second.
+ * Home is the exception on purpose: there the screen is the instrument.
+ */
+.control-room:not([data-route='/']) .cr-hero {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+
+.control-room:not([data-route='/']) h1.display {
+  font-size: clamp(30px, 4vw, 50px);
+}
+
+/*
+ * Every surface opens with an instrument, so every instrument shares one set of
+ * rules: it is a grid of shrinkable tracks, it never scrolls sideways, and the
+ * geometry it draws is always accompanied by the text it stands for. A shape
+ * that could not be read renders its sentence in the same slot at the same
+ * width, so the composition holds at 390, 768 and 1440 whether a read completed
+ * or not.
+ */
+.control-room .cr-hero[data-instrument-width='full'] {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.cr-instrument {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.declaration-figure,
+.timeline-figure,
+.flow-figure,
+.dial-figure,
+.dossier-figure,
+.window-figure {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/*
+ * The generalised field: one cell per record, keyed by the state the record
+ * carries.
+ *
+ * Every state is distinguished by fill *and* by border style, so the four
+ * capability states and the five correction reasons are told apart with no
+ * colour at all, and the key beneath prints the count of each one either way. A
+ * state this build has never met falls through to the outlined default rather
+ * than borrowing another state's colour.
+ */
+.cell[data-state='available'] {
+  background: var(--aan-vermilion);
+  border-color: var(--aan-vermilion);
+}
+
+.cell[data-state='unavailable'] {
+  background: transparent;
+  border-color: var(--aan-unknown);
+  border-style: dashed;
+}
+
+.cell[data-state='ambiguous'] {
+  background: var(--aan-context);
+  border-color: var(--aan-context);
+}
+
+.cell[data-state='probe_failed'] {
+  background: var(--aan-bone-3);
+  border-color: var(--aan-bone-3);
+  border-style: dotted;
+}
+
+.cell[data-state='data_error'],
+.cell[data-state='method_error'] {
+  background: var(--aan-correction);
+  border-color: var(--aan-correction);
+}
+
+.cell[data-state='method_error'] {
+  border-style: dashed;
+}
+
+.cell[data-state='editorial_error'] {
+  background: var(--aan-context);
+  border-color: var(--aan-context);
+}
+
+.cell[data-state='source_revision'] {
+  background: var(--aan-bone-3);
+  border-color: var(--aan-bone-3);
+}
+
+.cell[data-state='other'] {
+  background: transparent;
+  border-color: var(--aan-unknown);
+  border-style: dotted;
+}
+
+.field-key li[data-state] .key-cell {
+  background: transparent;
+  border-color: var(--aan-unknown);
+}
+
+.field-key li[data-state='available'] .key-cell {
+  background: var(--aan-vermilion);
+  border-color: var(--aan-vermilion);
+}
+
+.field-key li[data-state='unavailable'] .key-cell {
+  border-color: var(--aan-unknown);
+  border-style: dashed;
+}
+
+.field-key li[data-state='ambiguous'] .key-cell,
+.field-key li[data-state='editorial_error'] .key-cell {
+  background: var(--aan-context);
+  border-color: var(--aan-context);
+}
+
+.field-key li[data-state='probe_failed'] .key-cell {
+  background: var(--aan-bone-3);
+  border-color: var(--aan-bone-3);
+  border-style: dotted;
+}
+
+.field-key li[data-state='data_error'] .key-cell,
+.field-key li[data-state='method_error'] .key-cell {
+  background: var(--aan-correction);
+  border-color: var(--aan-correction);
+}
+
+.field-key li[data-state='method_error'] .key-cell {
+  border-style: dashed;
+}
+
+.field-key li[data-state='source_revision'] .key-cell {
+  background: var(--aan-bone-3);
+  border-color: var(--aan-bone-3);
+}
+
+.field-key li[data-state='other'] .key-cell {
+  border-color: var(--aan-unknown);
+  border-style: dotted;
+}
+
+/* ---------- the two figures the Control Room opens with ---------- */
+
+/*
+ * Two readings, drawn the same size on purpose. Neither is the headline, so
+ * neither gets more room, and a figure that was not read keeps its slot and its
+ * sentence rather than collapsing the row.
+ */
+.numerals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--pad);
+  min-width: 0;
+}
+
+.numeral {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--aan-rule);
+}
+
+.numeral[data-reading='observed'] {
+  border-top-color: var(--aan-vermilion);
+}
+
+.numeral-value {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(44px, 8vw, 92px);
+  line-height: 0.86;
+  letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.numeral-name {
+  font-size: 14px;
+  color: var(--aan-bone);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.numeral-why {
+  letter-spacing: 0.06em;
+  text-transform: none;
+  font-size: 11px;
+  line-height: 1.5;
+  max-width: 40ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- the Tape laid out across its window ---------- */
+
+/*
+ * One column per equal span of the stated window. Columns are drawn against the
+ * largest of them and against nothing else, and a span the capture measured as
+ * empty keeps its column at a hairline rather than disappearing, because a
+ * measured none is a result.
+ */
+.timeline {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 3px;
+  height: 118px;
+  min-width: 0;
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--aan-rule);
+}
+
+.timeline-slot {
+  display: grid;
+  align-items: end;
+  min-width: 0;
+  height: 100%;
+  /*
+   * The ground of the column. A window the capture measured as holding nothing
+   * still has spans in it, and drawing them keeps the instrument readable as a
+   * measured window rather than as an empty area with nothing drawn in it.
+   */
+  background: rgb(242 239 232 / 3%);
+}
+
+.timeline-bar {
+  display: block;
+  width: 100%;
+  min-height: 1px;
+  height: var(--fill, 0%);
+  align-self: end;
+  background: var(--aan-vermilion);
+}
+
+/*
+ * A span with no observation in it keeps a baseline instead of disappearing.
+ * The baseline is never the signal colour and never scales, so it cannot be
+ * read as a small count: it marks the span, and the count beside it is zero.
+ */
+.timeline-slot[data-quiet='true'] .timeline-bar {
+  background: rgb(242 239 232 / 26%);
+  min-height: 3px;
+}
+
+.timeline-axis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- named sequences ---------- */
+
+/*
+ * A flow is stages in the caller's order and nothing else. Every stage is the
+ * same width, so no step can look larger than another, and the lane each one
+ * belongs to is written in its text as well as carried in `data-lane`.
+ */
+.flow-stack {
+  display: grid;
+  gap: 22px;
+  min-width: 0;
+}
+
+.flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.flow-stage {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border-top: 2px solid var(--aan-rule);
+  background: rgb(255 255 255 / 2%);
+}
+
+.flow-stage[data-lane='evidence'] {
+  border-top-color: var(--aan-vermilion);
+}
+
+.flow-stage[data-lane='private'] {
+  border-top-color: var(--aan-unknown);
+  border-top-style: dashed;
+}
+
+.flow-stage[data-lane='operational'] {
+  border-top-color: var(--aan-bone-3);
+}
+
+.flow-index {
+  font-size: 11px;
+  color: var(--aan-bone-3);
+}
+
+.flow-label {
+  font-size: 14.5px;
+  line-height: 1.25;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.flow-caption,
+.flow-lane {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--aan-bone-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.flow-lane {
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: var(--aan-bone-3);
+}
+
+.flow-join {
+  position: absolute;
+  right: -9px;
+  top: -1px;
+  width: 16px;
+  height: 6px;
+  fill: none;
+  stroke: var(--aan-rule);
+  stroke-width: 1.5;
+  overflow: visible;
+}
+
+/* ---------- the two clocks, drawn ---------- */
+
+/*
+ * The operational clock and the evidence boundary are two different things, so
+ * they are two rows that never share a track or a fill. The monitor's age is
+ * the only thing here with a length, and it is drawn against its own stated
+ * maximum; the evidence row carries a mark rather than a bar, because a
+ * boundary is not an amount.
+ */
+.dial {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--aan-rule);
+}
+
+.dial-name {
+  color: var(--aan-bone);
+}
+
+.dial-track {
+  display: block;
+  height: 8px;
+  min-width: 0;
+  background: var(--aan-rule);
+}
+
+.dial-track::before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: var(--fill, 0%);
+  background: var(--aan-vermilion);
+}
+
+/*
+ * A stale monitor is an operational fact about AAN-TV's own clock. It is not a
+ * retraction, so it does not borrow the correction hue, and it does not paint
+ * the largest coloured object on the surface.
+ */
+.dial[data-state='stale'] .dial-track::before {
+  background: var(--aan-bone-3);
+}
+
+.dial[data-state='unknown'] .dial-track::before {
+  background: var(--aan-unknown);
+}
+
+.dial-mark {
+  display: block;
+  height: 8px;
+  min-width: 0;
+  border-left: 2px solid var(--aan-bone-2);
+  background: repeating-linear-gradient(
+    90deg,
+    var(--aan-rule) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.dial-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dial-why {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--aan-bone-2);
+  max-width: 52ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- one application, declared beside observed ---------- */
+
+/*
+ * Two halves, side by side, because the point of the dossier is that a handle a
+ * registrant wrote and a count the capture took are different kinds of fact.
+ * They never share a rule colour and neither is given more room.
+ */
+.dossier-figure {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--pad);
+}
+
+.dossier-half {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--aan-rule);
+}
+
+.dossier-half[data-reading='observed'] {
+  border-top-color: var(--aan-vermilion);
+}
+
+.dossier-quote {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4.4vw, 48px);
+  line-height: 0.98;
+  text-transform: uppercase;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dossier-why {
+  letter-spacing: 0.06em;
+  text-transform: none;
+  font-size: 11px;
+  line-height: 1.5;
+  max-width: 46ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- the two captured windows ---------- */
+
+/*
+ * Both spans are drawn the same length. They are half-open and equal by
+ * construction, so drawing one longer than the other would state a difference
+ * the Method never made.
+ */
+.window-track {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.window-span {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.window-name {
+  color: var(--aan-bone);
+}
+
+.window-bar {
+  display: block;
+  height: 8px;
+  min-width: 0;
+  background: var(--aan-rule);
+}
+
+.window-span[data-window='current'] .window-bar {
+  background: var(--aan-vermilion);
+}
+
+.window-bounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- editions ---------- */
+
+/*
+ * An Edition is the one object here written by a person, so it is the one place
+ * display type is the honest presentation. What is designed is the reading
+ * order — approval, title, summary — and nothing else: no cover carries a
+ * figure, a chart or a count.
+ */
+.edition-lead,
+.edition-plate {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  padding-top: 12px;
+  border-top: 2px solid var(--aan-vermilion);
+}
+
+/*
+ * The cover slot with no cover in it. It keeps the frame and the kicker and
+ * loses the vermilion rule, which belongs to an approved Edition and to nothing
+ * else, so the empty state can never be mistaken for one.
+ */
+.edition-lead-empty {
+  border: 1px dashed var(--aan-rule);
+  border-top-color: var(--aan-rule);
+  border-top-width: 1px;
+  border-top-style: dashed;
+  padding: 18px;
+  min-height: 168px;
+  align-content: center;
+}
+
+.edition-lead-empty .edition-lead-kicker {
+  color: var(--aan-bone-2);
+}
+
+.edition-lead-link {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  border-bottom: 0;
+  color: inherit;
+}
+
+.edition-lead-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-lead-title {
+  font-family: var(--font-display);
+  font-size: clamp(32px, 5.2vw, 58px);
+  line-height: 0.95;
+  text-transform: uppercase;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-lead-link:hover .edition-lead-title,
+.edition-cover-link:hover .edition-cover-title {
+  color: var(--aan-vermilion);
+}
+
+.edition-lead-summary,
+.edition-plate-summary {
+  color: var(--aan-bone-2);
+  font-size: 15px;
+  max-width: 56ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--pad);
+  min-width: 0;
+}
+
+.edition-cover {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--aan-rule);
+}
+
+.edition-cover-link {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  border-bottom: 0;
+  color: inherit;
+}
+
+.edition-cover-kicker {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-cover-title {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.6vw, 32px);
+  line-height: 1;
+  text-transform: uppercase;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-cover-summary {
+  color: var(--aan-bone-2);
+  font-size: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-cover-approval,
+.edition-article-note {
+  letter-spacing: 0.06em;
+  text-transform: none;
+  font-size: 11px;
+  line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.edition-article {
+  min-width: 0;
+}
+
+/*
+ * An Edition's prose is the one long-form reading on the product, so it gets a
+ * measure rather than the full width of the surface.
+ */
+.edition-column {
+  max-width: var(--measure);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- the audience control ---------- */
+
+.audience-switch {
+  min-width: 0;
+}
+
+.dashboard {
+  min-width: 0;
+}
+
 /* ---------- responsive ---------- */
 
 @media (width <= 1399px) {
@@ -1092,18 +2440,90 @@ svg.graph .edge[data-edge-class='context'] {
   }
 }
 
+/*
+ * The control room reflows at the two widths the package is checked at.
+ *
+ * At 768px the hero stops being two columns, the rail halves and the three
+ * charts stack in two, so no track is asked to hold a display numeral and a
+ * mono sentence at the same time. At 390px everything is one column and the
+ * field keeps a legible cell by wrapping into more rows.
+ */
 @media (width <= 1099px) {
+  .cr-hero {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .panel-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-grid,
   .state-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /*
+   * The Control Room's instrument stops standing beside the headline, so the
+   * field and the declared shape sit one under the other at full width rather
+   * than in two half-width tracks neither of them fits.
+   */
+  .cr-instrument {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .edition-index {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   }
 }
 
 @media (width <= 719px) {
+  /*
+   * A phone has one column. The framed hero stacks the copy over the
+   * instrument, and a rail of three panels stops sharing one row: a value
+   * like a reason code that had to break mid-word in a third of the width is
+   * drawn whole in the full width instead.
+   */
+  .control-room .cr-hero[data-instrument-width] {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .panel-rail[data-count],
+  .panel-rail,
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cell-field {
+    grid-template-columns: repeat(auto-fill, minmax(14px, 1fr));
+  }
+
   .clocks,
   .measures,
   .legend,
-  .kv-columns {
+  .kv-columns,
+  .numerals,
+  .edition-index {
     grid-template-columns: 1fr;
+  }
+
+  /*
+   * At 390px a flow is one stage per row, so the connector between consecutive
+   * stages would point across a break it no longer spans. It is dropped, and
+   * the order is carried by the ordered list and the printed index, which were
+   * always the fact the arrow only decorated.
+   */
+  .flow {
+    grid-template-columns: 1fr;
+  }
+
+  .flow-join {
+    display: none;
+  }
+
+  .timeline {
+    height: 84px;
   }
 
   .state-grid {
@@ -1118,8 +2538,10 @@ svg.graph .edge[data-edge-class='context'] {
   .control-link {
     flex: 1 1 0;
     min-height: 44px;
-    padding: 10px 12px;
+    padding: 10px 8px;
     font-size: 12px;
+    /* Three filter labels share 390px; nowrap clipped the third mid-word. */
+    white-space: normal;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1160,4 +2582,274 @@ svg.graph .edge[data-edge-class='context'] {
     transition: none !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---------- tables in the analytics grammar ---------- */
+
+.aan-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.aan-table caption {
+  text-align: left;
+}
+
+.aan-table th[scope='col'] {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+  text-align: left;
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid var(--aan-rule);
+  vertical-align: bottom;
+}
+
+.aan-table th[scope='col'] .th-sub {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  color: var(--aan-bone-3);
+  margin-top: 3px;
+}
+
+.aan-table th[scope='row'] {
+  font-weight: 400;
+  text-align: left;
+  color: var(--aan-bone);
+  padding: 12px 16px 12px 0;
+  border-bottom: 1px solid var(--aan-rule);
+}
+
+.aan-table td {
+  padding: 12px 16px 12px 0;
+  border-bottom: 1px solid var(--aan-rule);
+  vertical-align: middle;
+  color: var(--aan-bone);
+}
+
+.aan-table th.num,
+.aan-table td.num {
+  text-align: right;
+}
+
+.aan-table td.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--aan-bone-2);
+}
+
+.aan-table tr:hover td,
+.aan-table tr:hover th[scope='row'] {
+  background: var(--aan-ground-2);
+}
+
+/* the dossier overview: two columns of labels and values */
+
+.overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+  margin: 0;
+  min-width: 0;
+}
+
+.overview-col {
+  min-width: 0;
+}
+
+.overview-col[data-reading='observed'] .kv dt {
+  color: var(--aan-vermilion);
+}
+
+@media (width <= 719px) {
+  /*
+   * The table carries its own sideways scroller, and it is positioned so that
+   * scroller is what its contents are laid out against. The screen-reader text
+   * in the cells is absolutely positioned, and an absolutely positioned box is
+   * not clipped by an ancestor that scrolls but is not itself positioned: it
+   * resolves against the page instead and drags the page's scrollable width out
+   * to wherever it lands. On /network at 390px that escape, not the table box,
+   * is what made the document wider than the screen.
+   */
+  .aan-table {
+    position: relative;
+    display: block;
+    overflow-x: auto;
+  }
+
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* application links inside tables, and the chips a declared field is counted in */
+
+.app-link {
+  border-bottom: 0;
+  color: var(--aan-bone);
+  text-decoration: none;
+}
+
+.app-link:hover q {
+  color: var(--aan-vermilion);
+}
+
+.app-link small,
+.actor-cell small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--aan-bone-3);
+  margin-top: 3px;
+}
+
+.actor-cell {
+  display: grid;
+  gap: 0;
+  min-width: 0;
+}
+
+.aan-table tr[data-observed='current'] th[scope='row'] .app-link q {
+  color: var(--aan-vermilion);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--aan-rule);
+  font-size: 14px;
+  color: var(--aan-bone-2);
+}
+
+.chip b {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1;
+  color: var(--aan-bone);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The last activity anywhere, stated apart from every windowed reading.
+ *
+ * It sits in its own block rather than in the panel rail, because a rail panel
+ * is a reading over a window and this value is deliberately outside both.
+ */
+.last-activity {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--aan-rule);
+  border-left: 2px solid var(--aan-bone-3);
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.last-activity-value {
+  font-size: 18px;
+  color: var(--aan-bone);
+  overflow-wrap: anywhere;
+}
+
+/*
+ * A quiet window states the measured result and the last activity side by
+ * side: one says nothing happened inside the window, the other says when
+ * something last did.
+ */
+.rc-quiet-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  align-items: start;
+  min-width: 0;
+}
+
+/*
+ * A pinned reading is not the current one and does not look like it.
+ *
+ * The bar states the boundary and carries the way back; without it a shared
+ * pinned link is byte-identical to the live page apart from one identifier.
+ */
+.pinned-bar {
+  margin: 0;
+  padding: 10px var(--pad);
+  border-bottom: 1px solid var(--aan-rule);
+  background: var(--aan-ground-2);
+  color: var(--aan-bone-2);
+}
+
+/*
+ * The register lookup: a GET form, so a search is an address.
+ *
+ * It sits with the filter and order controls because it does the same kind of
+ * thing: it hides rows from view and removes nothing from the Publication.
+ */
+.lookup {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.lookup-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.lookup input[type='search'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--aan-bone);
+  background: var(--aan-ground-2);
+  border: 1px solid var(--aan-rule);
+  padding: 8px 10px;
+}
+
+.lookup input[type='search']::placeholder {
+  color: var(--aan-bone-3);
+}
+
+@media (width <= 719px) {
+  .lookup {
+    flex: 1 1 100%;
+  }
+
+  .lookup input[type='search'],
+  .lookup .btn {
+    min-height: 44px;
+  }
+}
+
+/*
+ * A term is machine text, not a figure.
+ *
+ * A reason code set at display scale in a condensed face was the largest thing
+ * on the Status surface and broke across two lines mid-word. It is read, not
+ * counted, so it is set in mono at reading size and allowed to wrap on its own
+ * separators.
+ */
+.panel-value[data-kind='term'] {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
 }

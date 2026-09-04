@@ -1,12 +1,16 @@
+import { CorrectionInstrument } from '@/components/correction/CorrectionInstrument.tsx';
 import { CorrectionList } from '@/components/correction/CorrectionList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
+import { FlowDiagram } from '@/components/instrument/FlowDiagram.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { parseCorrectionPage } from '@/lib/api/editorial.ts';
 import { href, param, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
+import { formatCount } from '@/lib/format/measure.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * Corrections.
@@ -21,6 +25,13 @@ import { readEvidence } from '@/lib/api/read.ts';
  */
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = surfaceMetadata({
+  title: 'Corrections',
+  path: '/corrections',
+  description:
+    'Every correction this Publication carries, and how something gets corrected. A correction adds a record; it never edits one.',
+});
 
 const PAGE_SIZE = 25;
 
@@ -44,33 +55,62 @@ export default async function CorrectionsPage({
       context={context}
       path="/corrections"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/corrections"
           eyebrow="Corrections"
           headline={<>What was wrong,<br />and what replaced it</>}
-          deck={
-            <>
-              A correction adds a record. It never edits one. The Publication a correction names
-              keeps its exact bytes and its exact hash, and both remain readable after the
-              correction is published.
-            </>
+          deck="A correction adds a record. It never edits one."
+          instrumentLabel="Every correction this Publication carries"
+          instrument={
+            <CorrectionInstrument
+              corrections={corrections.state === 'ok' ? corrections.value.data.items : null}
+            />
           }
+          panels={[
+            {
+              key: 'carried',
+              name: 'Corrections carried',
+              reading: 'declared',
+              value: corrections.state === 'ok'
+                ? formatCount(corrections.value.data.items.length)
+                : null,
+              scope: 'On this page of this Publication',
+              note: corrections.state === 'ok'
+                ? 'each an immutable record naming the Publication it corrects'
+                : 'not read; no claim that there are none',
+            },
+            {
+              key: 'bytes',
+              name: 'Corrected bytes',
+              reading: 'declared',
+              value: 'Unchanged',
+              scope: 'The Publication a correction names',
+              note: 'same bytes, same hash, still readable',
+            },
+            {
+              key: 'more',
+              name: 'More of this Publication',
+              reading: 'operational',
+              value: corrections.state === 'ok'
+                ? (corrections.value.data.nextCursor === null ? 'Last page' : 'More pages')
+                : null,
+              scope: 'The interface cursor',
+              note: 'cursor pinned to this Publication',
+            },
+          ]}
+          panelsLabel="Readings on the correction record"
           controls={
             <AudienceSwitch
               audience={context.audience}
               basePath="/corrections"
               pin={context.pin}
+              keep={{ cursor }}
             />
           }
         />
       }
     >
-      {corrections.state === 'ok' && context.selection.state === 'ok' ? (
-        <PublicationBoundary
-          selection={context.selection.value}
-          evidence={corrections.value.evidence}
-        />
-      ) : null}
-
       {corrections.state === 'ok' ? (
         <>
           <CorrectionList
@@ -78,6 +118,7 @@ export default async function CorrectionsPage({
             heading="Corrections in this Publication"
             emptySentence="This Publication carries no correction. That is the record, not an absence of checking."
             publicationHref={(publicationId) => href('/', { ...context, pin: publicationId })}
+            audience={context.audience}
           />
 
           <nav className="region" aria-label="Correction pages">
@@ -106,33 +147,49 @@ export default async function CorrectionsPage({
             <div className="region-head">
               <h2 id="aan-correction-route">How something gets corrected</h2>
             </div>
-            <ol className="limits">
-              <li>
-                <span className="cap">1 · Raise it</span>
-                <span>
-                  {'Anyone can submit a bounded dispute naming the exact record they think is '
-                    + 'wrong. Nothing about the submission is published.'}
-                </span>
-              </li>
-              <li>
-                <span className="cap">2 · Triage</span>
-                <span>
-                  {'An operator reads it. A submission that becomes a case gets a public case '
-                    + 'identifier, which carries no submitted text and no contact detail.'}
-                </span>
-              </li>
-              <li>
-                <span className="cap">3 · Correct</span>
-                <span>
-                  {'If the evidence supports it, a correction is approved and published, and a '
-                    + 'superseding Publication is produced. The original stays exactly as it was '
-                    + 'signed.'}
-                </span>
-              </li>
-            </ol>
+            <FlowDiagram
+              stages={[
+                {
+                  key: 'raise',
+                  label: 'Raise it',
+                  caption: 'Name the exact record. Nothing about the submission is published.',
+                  lane: 'private',
+                },
+                {
+                  key: 'triage',
+                  label: 'Triage',
+                  caption: 'A case identifier, carrying no submitted text and no contact detail.',
+                  lane: 'private',
+                },
+                {
+                  key: 'correct',
+                  label: 'Correct',
+                  caption: 'A published correction, and a superseding Publication.',
+                  lane: 'evidence',
+                },
+              ]}
+              caption="The path from a dispute to a published correction"
+            />
             <p className="cap" style={{ marginTop: '12px' }}>
               <a href={href('/dispute', context)}>Raise a dispute</a>
             </p>
+          </section>
+
+          <section className="region" aria-labelledby="aan-corrections-proof">
+            <div className="region-head">
+              <h2 id="aan-corrections-proof">Check this record</h2>
+            </div>
+            <details className="disclosure">
+              <summary>The Publication boundary this record was read under</summary>
+              <div className="disclosure-body">
+                {context.selection.state === 'ok' ? (
+                  <PublicationBoundary
+                    selection={context.selection.value}
+                    evidence={corrections.value.evidence}
+                  />
+                ) : null}
+              </div>
+            </details>
           </section>
         </>
       ) : (
@@ -140,7 +197,7 @@ export default async function CorrectionsPage({
           <EvidenceUnavailable
             result={corrections}
             heading="Corrections not read"
-            what="The correction record could not be read, so this page does not claim there are none."
+            what="Corrections not read. No claim that there are none."
           />
         </div>
       )}

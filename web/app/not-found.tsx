@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { StateBlock } from '@/components/states/StateBlock.tsx';
 
 /**
@@ -28,14 +28,19 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <div data-audience="normal_user">
-      <Masthead
+      <SurfaceHeader
+        context={null}
+        route="/not-found"
         eyebrow="Not found"
         headline={<>No such record</>}
-        deck={
-          <>
-            Nothing at this address belongs to a Publication this deployment serves. No evidence
-            was read, so nothing is shown in its place.
-          </>
+        deck="Nothing at this address belongs to a Publication this deployment serves."
+        instrumentLabel="Nothing was read"
+        instrument={
+          <p className="sec-ink">
+            {'No evidence was read for this address, so nothing is drawn. An identifier that does '
+              + 'not match the shape its route expects is rejected before any read, so a '
+              + 'malformed address never reaches the read interface.'}
+          </p>
         }
       />
       <main id="main" className="region" aria-labelledby="aan-not-found">

@@ -6,7 +6,7 @@
   --aan-rule:#242424;       /* hairlines */
   --aan-bone:#F2EFE8;       /* ink */
   --aan-bone-2:#A9A49A;     /* secondary ink */
-  --aan-bone-3:#5F5B54;     /* muted ink, captions */
+  --aan-bone-3:#807C74;     /* muted ink, captions: 4.76:1 on --aan-black */
   --aan-dither:#E8E0D5;     /* dither dot colour, image only */
   --aan-vermilion:#FF3D00;  /* the signal: one per view */
   /* evidence states: colour plus text/icon, never colour alone */

@@ -1,15 +1,19 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
+import { RelationshipLegend } from '@/components/graph/RelationshipLegend.tsx';
+import { MethodInstrument } from '@/components/method/MethodInstrument.tsx';
+import { WindowDiagram } from '@/components/method/WindowDiagram.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { parseMethod } from '@/lib/api/developer.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
 import { SIGNAL_FAMILY_ORDER, SIGNAL_FAMILY_TEXT } from '@/lib/api/signals.ts';
-import { EDGE_CLASSES, EDGE_CLASS_ORDER, TRACE_KIND_TEXT } from '@/lib/provenance/edge-class.ts';
+import { TRACE_KIND_TEXT } from '@/lib/provenance/edge-class.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * The Method.
@@ -22,6 +26,13 @@ import { EDGE_CLASSES, EDGE_CLASS_ORDER, TRACE_KIND_TEXT } from '@/lib/provenanc
  */
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = surfaceMetadata({
+  title: 'Method',
+  path: '/method',
+  description:
+    'The versioned rules that turn captured bytes into every figure this product publishes, pinned to the release that produced this Publication.',
+});
 
 export default async function MethodPage({
   searchParams,
@@ -38,16 +49,45 @@ export default async function MethodPage({
       context={context}
       path="/method"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/method"
           eyebrow="Method"
           headline={<>The rules,<br />and their version</>}
-          deck={
-            <>
-              Every figure this product publishes comes from these rules applied to captured bytes.
-              The rules are versioned, the release is pinned, and both are read from the same
-              Publication as the evidence they produced.
-            </>
-          }
+          deck="Every figure this product publishes comes from these rules applied to captured bytes."
+          instrumentLabel="The pipeline, and the version each stage ran at"
+          instrument={<MethodInstrument method={method.state === 'ok' ? method.value.data : null} />}
+          panels={[
+            {
+              key: 'method',
+              name: 'Method version',
+              reading: 'declared',
+              value: method.state === 'ok' ? method.value.data.config.methodVersion : null,
+              scope: 'In force for this Publication',
+              note: 'each pipeline stage versioned separately',
+            },
+            {
+              key: 'window',
+              name: 'Trailing window',
+              reading: 'declared',
+              value: method.state === 'ok'
+                ? String(method.value.data.config.trailingWindowDays) + ' days'
+                : null,
+              scope: 'Half-open, and compared with the one before it',
+              note: 'a boundary record belongs to exactly one window',
+            },
+            {
+              key: 'release',
+              name: 'Method release',
+              reading: 'declared',
+              value: method.state === 'ok'
+                ? method.value.data.release.methodReleaseVersion
+                : null,
+              scope: 'What a clean-room recompute reproduces',
+              note: 'source, lockfiles, runtime and build',
+            },
+          ]}
+          panelsLabel="Versions in force for this Publication"
           controls={
             <AudienceSwitch audience={context.audience} basePath="/method" pin={context.pin} />
           }
@@ -65,66 +105,67 @@ export default async function MethodPage({
         <>
           <section className="region" aria-labelledby="aan-method-versions">
             <div className="region-head">
-              <h2 id="aan-method-versions">Versions in force for this Publication</h2>
-              <p className="sec-ink prose">
-                {'Each stage of the pipeline is versioned separately, so a change to one of them '
-                  + 'is visible without reading a changelog.'}
-              </p>
+              <h2 id="aan-method-versions">Every version in force</h2>
             </div>
-            <KeyValueList
-              columns
-              entries={[
-                { term: 'Method', value: method.value.data.config.methodVersion },
-                { term: 'Identity resolution', value: method.value.data.config.identityVersion },
-                { term: 'Normalization', value: method.value.data.config.normalizationVersion },
-                { term: 'Observation', value: method.value.data.config.observationVersion },
-                { term: 'Trace construction', value: method.value.data.config.traceVersion },
-                { term: 'Explanation', value: method.value.data.config.explanationVersion },
-                {
-                  term: 'Trailing window',
-                  value: String(method.value.data.config.trailingWindowDays) + ' days, half-open',
-                },
-                {
-                  term: 'Capture cutoff',
-                  value: (
-                    <time dateTime={method.value.data.config.cutoffAt}>
-                      {method.value.data.config.cutoffAt}
-                    </time>
-                  ),
-                },
-              ]}
-            />
+            <details className="disclosure">
+              <summary>The exact version each stage of the pipeline ran at</summary>
+              <div className="disclosure-body">
+                <KeyValueList
+                  columns
+                  entries={[
+                    { term: 'Method', value: method.value.data.config.methodVersion },
+                    {
+                      term: 'Identity resolution',
+                      value: method.value.data.config.identityVersion,
+                    },
+                    {
+                      term: 'Normalization',
+                      value: method.value.data.config.normalizationVersion,
+                    },
+                    { term: 'Observation', value: method.value.data.config.observationVersion },
+                    { term: 'Trace construction', value: method.value.data.config.traceVersion },
+                    { term: 'Explanation', value: method.value.data.config.explanationVersion },
+                    {
+                      term: 'Trailing window',
+                      value: String(method.value.data.config.trailingWindowDays)
+                        + ' days, half-open',
+                    },
+                    {
+                      term: 'Capture cutoff',
+                      value: (
+                        <time dateTime={method.value.data.config.cutoffAt}>
+                          {method.value.data.config.cutoffAt}
+                        </time>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
+            </details>
           </section>
 
           <section className="region" aria-labelledby="aan-method-windows">
             <div className="region-head">
               <h2 id="aan-method-windows">Windows and comparison</h2>
             </div>
-            <p className="prose">
-              {'Evidence is bounded to two windows of equal length: the current window and the '
-                + 'one immediately before it. Both are half-open, so a record on the boundary '
-                + 'belongs to exactly one of them and no record is counted twice.'}
-            </p>
-            <p className="prose" style={{ marginTop: '10px' }}>
-              {'A comparison is the same measurement taken in both windows, and the difference '
-                + 'between the two counts. It is a direction between two windows. It is not a '
-                + 'trend, not a forecast, and it says nothing about why two counts differ.'}
-            </p>
-            <p className="prose" style={{ marginTop: '10px' }}>
-              {'A window that measured nothing is a result. The source responded, the boundary is '
-                + 'exact, and nothing was inside it. That is different from a window this product '
-                + 'could not measure, which is reported as having no measurement.'}
-            </p>
+            <WindowDiagram windows={method.value.evidence.windows} />
+            <details className="disclosure">
+              <summary>What a comparison between two windows does and does not say</summary>
+              <div className="disclosure-body">
+                <p className="prose">
+                  The same measurement in both windows, and the difference. A direction, not a trend or a forecast.
+                </p>
+                <p className="prose" style={{ marginTop: '10px' }}>
+                  A window that measured nothing is a result. A window that could not be measured says no measurement.
+                </p>
+              </div>
+            </details>
           </section>
 
           <section className="region" aria-labelledby="aan-method-signals">
             <div className="region-head">
               <h2 id="aan-method-signals">The five signal families</h2>
-              <p className="sec-ink prose">
-                {'Five separate measurements of five separate things. They are never added, '
-                  + 'weighted, or reduced to one figure, because there is no supported way to '
-                  + 'compare a registry count with a message count.'}
-              </p>
+              <p className="sec-ink prose">Five separate measurements, never added or reduced to one figure.</p>
             </div>
             <ul className="limits">
               {SIGNAL_FAMILY_ORDER.map((family) => (
@@ -134,6 +175,10 @@ export default async function MethodPage({
                 </li>
               ))}
             </ul>
+            <p className="sec-ink prose" style={{ marginTop: '12px' }}>
+              {'The audience control adds identifiers, digests and schema names to a page. '
+                + 'Both projections carry the same claims.'}
+            </p>
             <p className="cap" style={{ marginTop: '12px' }}>
               <a href={href('/coverage', context)}>
                 Every derivation, with its exclusions, on the Coverage surface
@@ -141,37 +186,16 @@ export default async function MethodPage({
             </p>
           </section>
 
-          <section className="region" aria-labelledby="aan-method-relationships">
-            <div className="region-head">
-              <h2 id="aan-method-relationships">Relationship classes</h2>
-              <p className="sec-ink prose">
-                {'Three classes, kept apart everywhere. A relationship carried by a source field '
-                  + 'and a grouping formed by a proximity rule are different things and are never '
-                  + 'presented as one.'}
-              </p>
-            </div>
-            <ul className="limits">
-              {EDGE_CLASS_ORDER.map((edgeClass) => (
-                <li key={edgeClass}>
-                  <span className="cap">
-                    {EDGE_CLASSES[edgeClass].label + ' · ' + EDGE_CLASSES[edgeClass].marker}
-                  </span>
-                  <span>{EDGE_CLASSES[edgeClass].meaning}</span>
-                  <span>{EDGE_CLASSES[edgeClass].boundary}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <div className="region">
+            <RelationshipLegend />
+            <p className="cap cr-boundary">Three classes, kept apart everywhere.</p>
+          </div>
 
           <section className="region" aria-labelledby="aan-method-objects">
             <div className="region-head">
               <h2 id="aan-method-objects">The context rule, and the objects it produces</h2>
               <p className="sec-ink prose">
-                {'A Context Cluster is a different object from a Trace. It is formed by a '
-                  + 'published proximity rule over records that share a registered program inside '
-                  + 'a stated time window. The exact thresholds travel with every cluster and are '
-                  + 'shown on the cluster itself, so the rule is never described in general terms '
-                  + 'here and applied differently there.'}
+                A Context Cluster is formed by a published proximity rule; its thresholds travel with every cluster.
               </p>
             </div>
             <ul className="limits">
@@ -183,21 +207,17 @@ export default async function MethodPage({
                   </li>
                 ))}
             </ul>
-            <p className="prose" style={{ marginTop: '12px' }}>
-              {'A context edge never counts as activity or connectivity. Those families count '
-                + 'records the source named directly, and a grouping formed by a rule is not one '
-                + 'of them.'}
-            </p>
+            <p className="cap" style={{ marginTop: '12px' }}>A context edge never counts as activity or connectivity.</p>
           </section>
 
           <section className="region" aria-labelledby="aan-method-release">
             <div className="region-head">
               <h2 id="aan-method-release">The pinned release</h2>
-              <p className="sec-ink prose">
-                {'The exact source, lockfiles, runtime and build that produced this Publication. '
-                  + 'These are what a clean-room recompute reproduces.'}
-              </p>
+              <p className="sec-ink prose">What a clean-room recompute reproduces.</p>
             </div>
+            <details className="disclosure">
+              <summary>The exact source, lockfiles, runtime and build</summary>
+              <div className="disclosure-body">
             <KeyValueList
               columns
               entries={[
@@ -255,6 +275,9 @@ export default async function MethodPage({
               </dl>
             </div>
 
+              </div>
+            </details>
+
             <p className="cap" style={{ marginTop: '12px' }}>
               <a href={href('/developers', context)}>Recompute this Publication yourself</a>
             </p>
@@ -265,7 +288,7 @@ export default async function MethodPage({
           <EvidenceUnavailable
             result={method}
             heading="Method not read"
-            what="No version or digest is shown, because the Method document could not be read from this Publication."
+            what="No version or digest is shown."
           />
         </div>
       )}

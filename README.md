@@ -28,7 +28,7 @@ AAN-TV does not rate, rank, score, certify, or recommend agents. It distinguishe
 
 ## Design inputs
 
-The static files under `design/ui/` are retained as visual exploration. Some predate the current product decision and contain sample tiers, ratings, counts, endpoints, and outcomes. They must not be reused as factual copy. `PRD.md`, `PRODUCT.md`, `STATUS.md`, and `DESIGN.md` take precedence.
+The pre-product mockups were removed on 2026-08-30. `PRD.md`, `PRODUCT.md`, `STATUS.md` and `DESIGN.md` are the authorities; `brand/` holds the real brand assets.
 
 ## Development state
 
@@ -43,4 +43,4 @@ for the exact current boundary.
 
 ## Photo credits
 
-Wikimedia Commons, CC BY 2.0, attribution required. See [design/ui/assets/CREDITS.md](design/ui/assets/CREDITS.md).
+Wikimedia Commons, CC BY 2.0, attribution required. See [web/public/room/CREDITS.md](web/public/room/CREDITS.md).

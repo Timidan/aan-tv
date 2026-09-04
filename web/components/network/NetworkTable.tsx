@@ -2,18 +2,16 @@ import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import { hasNoObservations, type AgentRow } from '@/lib/api/network.ts';
 import { formatCount } from '@/lib/format/measure.ts';
+import { shortenIdentifier } from '@/lib/format/identifier.ts';
 
 /**
  * The complete registered network, as a table.
  *
- * A table because the content is tabular: every cell is reachable from a row
- * header and a column header, keyboard navigation is the browser's, and a
- * screen reader can read a row without the page inventing a widget.
- *
- * Every registered application the capture saw is here, including the ones with
- * no Observation in either window. A row with zero observations is a complete
- * row: the registry declared the application, and the capture saw nothing from
- * it inside the two windows. That is a measurement, not a gap.
+ * The directory every analytics page carries: one row per application, the
+ * declared status beside the observed counts, the identifiers in mono. A row
+ * with zero observations is a complete row: the registry declared the
+ * application, and the capture saw nothing from it inside the two windows.
+ * That is a measurement, not a gap.
  */
 
 export const ORDER_BOUNDARY =
@@ -22,9 +20,9 @@ export const ORDER_BOUNDARY =
 export type NetworkOrder = 'declared_handle' | 'program_id' | 'current_observations';
 
 export const NETWORK_ORDERS: readonly { readonly value: NetworkOrder; readonly label: string }[] = [
-  { value: 'declared_handle', label: 'Declared handle' },
+  { value: 'declared_handle', label: 'Handle' },
   { value: 'program_id', label: 'Program ID' },
-  { value: 'current_observations', label: 'Observations in the current window' },
+  { value: 'current_observations', label: 'Observations' },
 ];
 
 export type NetworkFilter = 'all' | 'observed' | 'no_observations';
@@ -36,7 +34,7 @@ export const NETWORK_FILTERS: readonly {
 }[] = [
   {
     value: 'all',
-    label: 'Every registered application',
+    label: 'All',
     meaning: 'The complete captured registry, with nothing removed.',
   },
   {
@@ -48,7 +46,7 @@ export const NETWORK_FILTERS: readonly {
     value: 'no_observations',
     label: 'Named by no observation',
     meaning:
-      'Applications the registry declared and that no captured record names inside either window. This is a measured result, not a missing row.',
+      'Applications the registry declared and that no captured record names inside either window. Measured, not missing.',
   },
 ];
 
@@ -89,45 +87,110 @@ export function filterAgents(
   return agents;
 }
 
+/**
+ * Find rows by declared handle or program identifier.
+ *
+ * A substring match over two fields the Publication already carries. It is a
+ * lookup: matching rows keep the order they were already in,
+ * and a row is either named by the text or it is not.
+ */
+export function searchAgents(agents: readonly AgentRow[], query: string): readonly AgentRow[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return agents;
+  return agents.filter((agent) =>
+    agent.declaredHandle.toLowerCase().includes(needle)
+    || agent.programId.toLowerCase().includes(needle));
+}
+
 export function NetworkTable({
   agents,
   agentHref,
+  windows,
   captionId = domId('network-table'),
 }: {
   readonly agents: readonly AgentRow[];
   readonly agentHref: (programId: string) => string;
+  /**
+   * The two half-open windows every count in this table was taken inside.
+   * Printed once on the header rather than repeated in 97 cells.
+   */
+  readonly windows?: {
+    readonly current: { readonly start: string; readonly end: string };
+    readonly previous: { readonly start: string; readonly end: string };
+  };
   readonly captionId?: string;
 }) {
   return (
-    <table className="graph-table">
-      <caption id={captionId}>
+    /*
+     * Below 719px this table is its own sideways scroller, and a region that
+     * scrolls has to be reachable by keyboard or its right-hand columns are
+     * only readable with a pointer. The tab stop sits on the table itself
+     * rather than on a wrapper: a wrapper would need a role to be named, and
+     * any such role would sit between the table and its rows. The caption
+     * already names it, so the focus stop announces what it scrolls.
+     */
+    <table className="aan-table" tabIndex={0}>
+      <caption className="sr-only" id={captionId}>
         {'Registered applications in this Publication. ' + ORDER_BOUNDARY}
       </caption>
       <thead>
         <tr>
-          <th scope="col">Declared handle</th>
-          <th scope="col">Lifecycle, as declared</th>
-          <th scope="col">Observations, current window</th>
-          <th scope="col">Observations, previous window</th>
-          <th scope="col">Latest observation in the captured windows</th>
+          <th scope="col">Application</th>
+          <th scope="col">Declared status</th>
+          <th scope="col">Declared owner</th>
+          <th scope="col" className="num">
+            Observations
+            {windows === undefined ? null : (
+              <span className="th-sub">
+                {windows.current.start + ' → ' + windows.current.end}
+              </span>
+            )}
+          </th>
+          <th scope="col" className="num">
+            Previous window
+            {windows === undefined ? null : (
+              <span className="th-sub">
+                {windows.previous.start + ' → ' + windows.previous.end}
+              </span>
+            )}
+          </th>
+          <th scope="col" className="num">
+            Counterparts
+            <span className="th-sub">registered applications</span>
+          </th>
+          <th scope="col">
+            Last observed
+            <span className="th-sub">in either window</span>
+          </th>
           <th scope="col" className="dev-only">Program ID</th>
         </tr>
       </thead>
       <tbody>
         {agents.map((agent) => (
-          <tr key={agent.programId}>
+          <tr
+            key={agent.programId}
+            data-observed={agent.current.incidentObservations > 0 ? 'current' : undefined}
+          >
             <th scope="row">
-              <a href={agentHref(agent.programId)}>
+              <a className="app-link" href={agentHref(agent.programId)}>
                 <q>{agent.declaredHandle}</q>
+                <small aria-hidden="true">{shortenIdentifier(agent.programId).display}</small>
               </a>
               <span className="sr-only">
-                {'. Declared handle, written by the registrant.'}
+                {'. Declared handle, written by the registrant. Program identifier '
+                  + agent.programId}
               </span>
             </th>
             <td>{agent.lifecycleStatus}</td>
-            <td>{formatCount(agent.current.incidentObservations)}</td>
-            <td>{formatCount(agent.previous.incidentObservations)}</td>
-            <td>
+            <td className="mono">
+              <Identifier value={agent.declaredOwner} label="Declared owner" head={6} tail={6} />
+            </td>
+            <td className="num mono">{formatCount(agent.current.incidentObservations)}</td>
+            <td className="num mono">{formatCount(agent.previous.incidentObservations)}</td>
+            <td className="num mono">
+              {formatCount(agent.current.distinctRegisteredApplicationCounterparts)}
+            </td>
+            <td className="mono">
               {agent.latestBoundedObservation.state === 'observed_in_captured_windows'
                 ? (
                   <time dateTime={agent.latestBoundedObservation.observedAt}>
@@ -136,7 +199,7 @@ export function NetworkTable({
                 )
                 : (
                   <span>
-                    None in either window
+                    None
                     <span className="sr-only">
                       {'. Measured: the capture holds no observation naming this application '
                         + 'inside the two windows.'}
@@ -144,7 +207,7 @@ export function NetworkTable({
                   </span>
                 )}
             </td>
-            <td className="dev-only">
+            <td className="dev-only mono">
               <Identifier value={agent.programId} label="Program ID" />
             </td>
           </tr>

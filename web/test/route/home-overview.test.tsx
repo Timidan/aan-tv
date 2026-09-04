@@ -5,21 +5,28 @@ import CoveragePage from '@/app/coverage/page.tsx';
 import HomePage from '@/app/page.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { findSignal, REGISTRY_SNAPSHOT_LENS } from '@/lib/api/signals.ts';
+import { homeMetricSeriesIds } from '@/lib/home/metrics.ts';
 import {
   homeOverviewSignals,
   HOME_OVERVIEW_FAMILIES,
   HOME_OVERVIEW_SELECTION,
 } from '@/lib/home/overview.ts';
-import { fixtureCoverage } from '@/test/fixtures/publications/records.ts';
+import { fixtureCoverage, fixtureNetworkSnapshot } from '@/test/fixtures/publications/records.ts';
 import { stubReadInterface } from '@/test/fixtures/publications/server.ts';
 
 /**
  * What Home shows, and what only `/coverage` shows.
  *
- * Home is a bounded overview of a declared selection. `/coverage` is the
- * complete immutable record. These are two different promises, and the tests
- * below hold both: Home cannot grow past its selection, and Coverage cannot
- * shrink below the whole signal array the Publication carries.
+ * Home is a bounded overview of one Publication. `/coverage` is the complete
+ * immutable record. These are two different promises, and the tests below hold
+ * both: Home cannot grow into the record, and Coverage cannot shrink below the
+ * whole signal array the Publication carries.
+ *
+ * Home is now the roll call from the (since removed) roll-call prototype,
+ * not the wall of measure tiles it used to be. The bound on it is therefore
+ * stated in what that page draws rather than in a tile count, and the promise
+ * being held is the same one: a fixed, audience-independent set of readings,
+ * with exactly one stated way to everything left out.
  */
 
 afterEach(() => {
@@ -38,20 +45,17 @@ const resolved = HOME_OVERVIEW_FAMILIES.flatMap((family) =>
   [...homeOverviewSignals(fixtureSignals, family)]);
 
 /**
- * The three registry-snapshot concentration measures, plus the headline.
+ * The three registry-snapshot concentration measures.
  *
- * Concentration is rendered by its own component against the registry snapshot
- * rather than through the overview selection, and the registered-application
- * headline is read from `/v1/network`. Both are outside the selection and both
- * are counted here, because the bound this file asserts is on the whole page.
+ * These are the only signals the landing page states values for. They are read
+ * from the registry snapshot rather than through the overview selection, and
+ * they are named here so a page that started stating some other series fails.
  */
 const CONCENTRATION_METRICS: readonly string[] = [
   'distinct_declared_owners',
   'maximum_declared_owner_group_applications',
   'maximum_declared_owner_group_share',
 ];
-const CONCENTRATION_TILES = CONCENTRATION_METRICS.length;
-const REGISTERED_APPLICATIONS_HEADLINE = 1;
 
 const concentrationSeries = CONCENTRATION_METRICS
   .map((metric) =>
@@ -61,6 +65,12 @@ const concentrationSeries = CONCENTRATION_METRICS
       lens: REGISTRY_SNAPSHOT_LENS,
     }))
   .map((signal) => signal?.seriesId ?? '');
+
+/** The registered-application total the fixture Publication carries. */
+const FIXTURE_REGISTERED_COUNT = String(
+  (fixtureNetworkSnapshot() as { readonly registered_application_count: number })
+    .registered_application_count,
+);
 
 async function renderHome(params: Readonly<Record<string, string>> = {}) {
   stubReadInterface();
@@ -81,95 +91,103 @@ function tileNames(container: HTMLElement): string[] {
   return [...container.querySelectorAll('li.measure .name')].map((node) => node.textContent ?? '');
 }
 
-describe('home renders the declared overview and no more', () => {
-  it('renders no more tiles than the selection, the concentration and the headline', async () => {
+describe('home is the roll call, and it accounts for what it leaves out', () => {
+  /**
+   * What changed here, and what did not.
+   *
+   * Home used to be a wall of measure tiles built from the fixed V1 selection,
+   * under a prose masthead. Both were replaced by the prototype landing page,
+   * so every assertion below that named a tile, a family panel or the overview
+   * introduction is gone: those are placements that no longer exist, and a test
+   * that still matched them would only have been vacuously true.
+   *
+   * The promise underneath them is unchanged and is held here instead. Home is
+   * still a bounded overview of one Publication; it still cannot grow into the
+   * complete record; it still shows the same figures to both audiences; and the
+   * one way to everything it leaves out is still stated exactly once.
+   */
+
+  it('opens as the roll call rather than as a wall of tiles', async () => {
     const { container } = await renderHome();
-    const bound = HOME_OVERVIEW_SELECTION.length + CONCENTRATION_TILES
-      + REGISTERED_APPLICATIONS_HEADLINE;
-    expect(container.querySelectorAll('li.measure').length).toBeLessThanOrEqual(bound);
+    // The rejected composition: measure tiles, family panels and the prose
+    // masthead that stood over them. None of it is on this page.
+    expect(container.querySelectorAll('li.measure')).toHaveLength(0);
+    expect(container.querySelector('ul.measures')).toBeNull();
+    expect(container.querySelector('header.masthead')).toBeNull();
+    expect(container.textContent).not.toContain('The V1 overview of this Publication');
+    // What stands in their place, in the prototype's order.
+    expect(container.querySelector('section.rc-stage')).not.toBeNull();
+    for (const fold of ['rc-strip', 'rc-states', 'rc-four', 'rc-band', 'rc-desk', 'rc-ledger']) {
+      expect(container.querySelector('section.' + fold)).not.toBeNull();
+    }
   });
 
-  it('renders one tile for each selected series this Publication carries', async () => {
+  it('reads every figure it states from the Publication', async () => {
     const { container } = await renderHome();
-    const rendered = new Set(seriesIds(container));
-    expect(resolved.length).toBeGreaterThan(0);
-    for (const signal of resolved) expect(rendered).toContain(signal.seriesId);
+    expect(container.querySelector('.rc-register-n')?.textContent)
+      .toBe(FIXTURE_REGISTERED_COUNT);
+    const counts = [...container.querySelectorAll('.rc-st .rc-n b')]
+      .map((node) => node.textContent ?? '');
+    expect(counts).toHaveLength(4);
+    for (const count of counts) expect(count).not.toBe('Not read');
   });
 
-  it('renders no signal tile the selection did not name', async () => {
-    const { container } = await renderHome();
-    const allowed = new Set([
-      ...resolved.map((signal) => signal.seriesId),
-      ...concentrationSeries,
-    ]);
-    for (const id of seriesIds(container)) expect(allowed).toContain(id);
-  });
-
-  it('selects the same series for a normal reader and a developer', async () => {
+  it('states the same readings to a normal reader and a developer', async () => {
     const normal = await renderHome();
     const developer = await renderHome({ view: 'developer' });
+    // The register, the three observed states and the declared total.
+    const readings = (container: HTMLElement) => [
+      container.querySelector('.rc-register-n')?.textContent ?? '',
+      ...[...container.querySelectorAll('.rc-st .rc-n b')].map((node) => node.textContent ?? ''),
+    ];
+    expect(readings(normal.container)).toEqual(readings(developer.container));
+    expect(readings(normal.container)[0]).not.toBe('');
+    // And every series the page does resolve, in the same order for both.
     expect(seriesIds(normal.container)).toEqual(seriesIds(developer.container));
     expect(seriesIds(normal.container).length).toBeGreaterThan(0);
   });
 
-  it('states the same measured figures to both audiences', async () => {
-    const normal = await renderHome();
-    const developer = await renderHome({ view: 'developer' });
-    expect(tileNames(normal.container)).toEqual(tileNames(developer.container));
-  });
-
-  it('never replaces a selected signal with a narrower lens of it', async () => {
+  it('states no series the declared selections did not name', async () => {
     const { container } = await renderHome();
-    for (const name of tileNames(container)) {
-      expect(name).not.toContain('Upstream origin');
-      expect(name).not.toContain('Declared owners');
-      expect(name).not.toContain('Between different declared owners');
-      expect(name).not.toContain('Declared lifecycle status');
-    }
+    // The key-metrics strip and the ownership concentration are the only two
+    // declared selections Home renders a series for.
+    const allowed = new Set([...concentrationSeries, ...homeMetricSeriesIds(fixtureSignals)]);
+    const rendered = seriesIds(container);
+    expect(rendered.length).toBeGreaterThan(0);
+    for (const id of rendered) expect(allowed).toContain(id);
   });
 
-  it('never replaces a selected signal with the window before it', async () => {
+  it('states each observed state once and never adds two of them together', async () => {
     const { container } = await renderHome();
-    const scopes = [...container.querySelectorAll('li.measure .scope')]
-      .map((node) => node.textContent ?? '');
-    expect(scopes).not.toContain('Previous window');
+    const names = [...container.querySelectorAll('.rc-st .rc-n')]
+      .map((node) => (node.textContent ?? '').replace(/[0-9\u202F]+$/, ''));
+    expect(names).toEqual([
+      'Named this window',
+      'Named last window',
+      'Named in neither',
+      'On the register',
+    ]);
+    expect(new Set(names).size).toBe(names.length);
+    // The declared total is never presented as an observed one.
+    expect(container.querySelector('.rc-st[data-observed="declared"]')?.textContent)
+      .toContain('Registry presence is a declaration, not behaviour');
   });
 
-  it('shows the queued-message total once, not beside the registry headline', async () => {
-    const { container } = await renderHome();
-    const queued = tileNames(container)
-      .filter((name) => name === 'Queued-message observations'
-        || name === 'Queued message observations');
-    expect(queued.length).toBe(1);
-  });
-
-  it('says it is the V1 overview and links to the complete record', async () => {
-    const { container } = await renderHome();
-    expect(container.textContent).toContain('V1 overview');
-    expect(container.querySelector('a[href="/coverage"]')).not.toBeNull();
-  });
-
-  it('states the way to the complete record once, not once per family panel', async () => {
+  it('states the way to the complete record once, and not in the opening screen', async () => {
     const { container } = await renderHome();
     const main = container.querySelector('#main');
     expect(main).not.toBeNull();
-    // Every family panel still says what it is and what it is not. What none of
-    // them repeats is the destination: one link in the overview introduction is
-    // what accounts for everything all four of them leave out.
-    const panels = (main?.textContent ?? '').split('This is the V1 overview.').length - 1;
-    expect(panels).toBe(HOME_OVERVIEW_FAMILIES.length);
-    expect(main?.querySelectorAll('a[href="/coverage"]').length).toBe(1);
+    // Exactly one path from the page's own body to the complete signal record,
+    // and it is in the appendix under everything, not over the photograph.
+    expect(main?.querySelectorAll('a[href="/coverage"]')).toHaveLength(1);
+    expect(container.querySelector('section.rc-ledger a[href="/coverage"]')).not.toBeNull();
+    expect(container.querySelector('section.rc-stage a[href="/coverage"]')).toBeNull();
   });
 
-  it('keeps the one link in the introduction rather than in the site navigation', async () => {
+  it('points at the complete record rather than claiming to be it', async () => {
     const { container } = await renderHome();
-    const intro = container.querySelector('#main section[aria-labelledby="aan-overview"]');
-    expect(intro).not.toBeNull();
-    expect(intro?.querySelectorAll('a[href="/coverage"]').length).toBe(1);
-  });
-
-  it('never claims the overview is every signal the family carries', async () => {
-    const { container } = await renderHome();
+    const link = container.querySelector('section.rc-ledger a[href="/coverage"]');
+    expect(link?.textContent).toBe('Complete signal record');
     expect(container.textContent).not.toContain('Every signal in this family');
   });
 
@@ -180,7 +198,7 @@ describe('home renders the declared overview and no more', () => {
     expect(absent.length).toBeGreaterThan(0);
     const { container } = await renderHome();
     for (const entry of absent) {
-      expect(tileNames(container).join(' ')).not.toContain(entry.metric.split('_').join(' '));
+      expect(container.textContent).not.toContain(entry.metric.split('_').join(' '));
     }
   });
 });

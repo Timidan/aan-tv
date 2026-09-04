@@ -1,3 +1,5 @@
+import type { AudienceKind } from '@/lib/explanation/model.ts';
+
 import {
   asArray,
   asEvidenceTimestamp,
@@ -221,11 +223,22 @@ export function parseCorrectionPage(value: unknown, path = 'response.data'): Pag
  * still listed, with its identifier, because dropping it would hide evidence
  * that a piece of human copy actually names.
  */
-export function evidenceRefHref(ref: EditorialEvidenceRef): string | null {
-  const pin = '?publication=' + encodeURIComponent(ref.publicationId);
-  if (ref.kind === 'agent') return '/agents/' + encodeURIComponent(ref.id) + pin;
-  if (ref.kind === 'trace' || ref.kind === 'context_cluster') {
-    return '/interactions/' + encodeURIComponent(ref.id) + pin;
-  }
-  return null;
+export function evidenceRefHref(
+  ref: EditorialEvidenceRef,
+  audience?: AudienceKind,
+): string | null {
+  const path = ref.kind === 'agent'
+    ? '/agents/' + encodeURIComponent(ref.id)
+    : ref.kind === 'trace' || ref.kind === 'context_cluster'
+    ? '/interactions/' + encodeURIComponent(ref.id)
+    : null;
+  if (path === null) return null;
+
+  // The reference pins its own Publication rather than the reader's, which is
+  // the point: it lands them inside the evidence the copy was approved against.
+  // The projection is the reader's own and is carried, so following a reference
+  // does not quietly return a developer to the normal-user density.
+  const query = new URLSearchParams({ publication: ref.publicationId });
+  if (audience === 'developer') query.set('view', 'developer');
+  return path + '?' + query.toString();
 }

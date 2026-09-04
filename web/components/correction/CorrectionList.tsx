@@ -2,6 +2,7 @@ import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { EvidenceRefList } from '@/components/edition/EvidenceRefList.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import { CORRECTION_REASON_TEXT, type Correction } from '@/lib/api/editorial.ts';
+import type { AudienceKind } from '@/lib/explanation/model.ts';
 
 /**
  * Corrections, and what a correction is.
@@ -26,6 +27,7 @@ export function CorrectionList({
   heading = 'Corrections',
   emptySentence = 'This Publication carries no correction.',
   publicationHref,
+  audience,
   headingId = domId('corrections', heading),
 }: {
   readonly corrections: readonly Correction[];
@@ -33,6 +35,8 @@ export function CorrectionList({
   readonly emptySentence?: string;
   /** Links a Publication identifier to a surface pinned to that Publication. */
   readonly publicationHref?: ((publicationId: string) => string) | undefined;
+  /** The reader's projection, carried across every evidence reference link. */
+  readonly audience?: AudienceKind | undefined;
   readonly headingId?: string;
 }) {
   return (
@@ -120,6 +124,7 @@ export function CorrectionList({
               <EvidenceRefList
                 refs={correction.evidenceRefs}
                 heading="Evidence this correction names"
+                audience={audience}
               />
 
               <details className="disclosure dev-only">

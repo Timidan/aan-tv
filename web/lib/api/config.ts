@@ -44,7 +44,10 @@ export type IntakeInterfaceConfig =
   | {
     readonly configured: false;
     readonly reason: 'not_configured' | 'invalid_base_url';
+    /** For an operator, in a log. Names the variable and what is wrong with it. */
     readonly detail: string;
+    /** For a reader, on the page. Says what the deployment does, never how. */
+    readonly readerDetail: string;
   };
 
 function positiveInteger(raw: string | undefined, fallback: number): number {
@@ -82,12 +85,20 @@ export function resolveIntakeInterfaceConfig(
       configured: false,
       reason: 'not_configured',
       detail: 'AAN_INTAKE_BASE_URL is not set, so dispute intake is closed on this deployment.',
+      readerDetail: 'This deployment accepts no submission. Published evidence and corrections '
+        + 'are unaffected, and nothing you send here would reach anyone.',
     };
   }
 
   const normalized = normalizeBaseUrl(raw, 'AAN_INTAKE_BASE_URL');
   if (!('baseUrl' in normalized)) {
-    return { configured: false, reason: 'invalid_base_url', detail: normalized.detail };
+    return {
+      configured: false,
+      reason: 'invalid_base_url',
+      detail: normalized.detail,
+      readerDetail: 'Intake is configured incorrectly on this deployment, so no submission is '
+        + 'accepted. Published evidence and corrections are unaffected.',
+    };
   }
   return {
     configured: true,
@@ -123,4 +134,35 @@ export function resolveReadInterfaceConfig(
     timeoutMs: positiveInteger(env.AAN_API_TIMEOUT_MS, DEFAULT_TIMEOUT_MS),
     monitorMaxAgeMs: positiveInteger(env.AAN_MONITOR_MAX_AGE_MS, DEFAULT_MONITOR_MAX_AGE_MS),
   };
+}
+
+/**
+ * The public origin this web application is served from.
+ *
+ * It is used for exactly one thing: turning the root-relative paths in page
+ * metadata (canonical links, share cards, the sitemap) into absolute URLs.
+ * Nothing is read from it and nothing is written to it. Unset, the paths stay
+ * relative and the framework fills in the host it is serving, which is correct
+ * for local work and wrong for a public deployment behind a proxy.
+ */
+export type PublicOriginConfig =
+  | { readonly configured: true; readonly origin: string }
+  | { readonly configured: false; readonly reason: 'not_configured' | 'invalid_base_url'; readonly detail: string };
+
+export function resolvePublicOriginConfig(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): PublicOriginConfig {
+  const raw = env.AAN_WEB_BASE_URL?.trim() ?? '';
+  if (raw === '') {
+    return {
+      configured: false,
+      reason: 'not_configured',
+      detail: 'AAN_WEB_BASE_URL is not set, so metadata URLs stay relative.',
+    };
+  }
+  const normalized = normalizeBaseUrl(raw, 'AAN_WEB_BASE_URL');
+  if (!('baseUrl' in normalized)) {
+    return { configured: false, reason: 'invalid_base_url', detail: normalized.detail };
+  }
+  return { configured: true, origin: normalized.baseUrl };
 }

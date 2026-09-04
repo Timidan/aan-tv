@@ -1,5 +1,6 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { evidenceRefHref, type EditorialEvidenceRef } from '@/lib/api/editorial.ts';
+import type { AudienceKind } from '@/lib/explanation/model.ts';
 
 /**
  * The evidence a piece of human copy names.
@@ -13,9 +14,12 @@ import { evidenceRefHref, type EditorialEvidenceRef } from '@/lib/api/editorial.
 export function EvidenceRefList({
   refs,
   heading = 'Evidence references',
+  audience,
 }: {
   readonly refs: readonly EditorialEvidenceRef[];
   readonly heading?: string;
+  /** The reader's projection, carried across every reference link. */
+  readonly audience?: AudienceKind | undefined;
 }) {
   if (refs.length === 0) {
     return (
@@ -30,7 +34,7 @@ export function EvidenceRefList({
       <span className="cap">{heading}</span>
       <ul className="limits">
         {refs.map((ref) => {
-          const target = evidenceRefHref(ref);
+          const target = evidenceRefHref(ref, audience);
           return (
             <li key={ref.kind + ':' + ref.id}>
               <span className="cap">{ref.kind.split('_').join(' ')}</span>

@@ -2,7 +2,6 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { AgentExpression } from '@/components/agent/AgentDossier.tsx';
-import { Concentration } from '@/components/home/Concentration.tsx';
 import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { fixtureCoverage } from '@/test/fixtures/publications/records.ts';
@@ -65,9 +64,7 @@ describe('unavailable signal copy', () => {
         scopeLabel="Current window"
       />,
     );
-    expect(container.textContent).toContain(
-      'This Publication carries no measurement for largest component share',
-    );
+    expect(container.textContent).toContain('No measurement for largest component share');
     expect(container.textContent).toContain('That is not a zero');
     expect(container.textContent).toContain('zero_participating_application_denominator');
     expect(container.textContent).not.toContain(
@@ -83,16 +80,8 @@ describe('unavailable signal copy', () => {
         scopeLabel="Current window"
       />,
     );
-    expect(container.textContent).toContain('capture contract for this Publication does not cover');
+    expect(container.textContent).toContain('The capture contract does not cover this channel');
     expect(container.textContent).toContain('expression_source_not_in_capture_contract');
-  });
-});
-
-describe('concentration', () => {
-  it('reads the registry snapshot lens rather than whichever signal came first', () => {
-    const { container } = render(<Concentration signals={coverage.signals} />);
-    expect(container.textContent).toContain('Distinct declared owners');
-    expect(container.textContent).not.toContain('No measurement');
   });
 });
 

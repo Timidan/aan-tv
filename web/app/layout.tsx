@@ -1,17 +1,13 @@
-import type { Metadata, Viewport } from 'next';
+import type { Viewport } from 'next';
 import type { ReactNode } from 'react';
 
 import { SkipLink } from '@/components/a11y/SkipLink.tsx';
 import { SiteFooter } from '@/components/shell/SiteFooter.tsx';
+import { rootMetadata } from '@/lib/seo/metadata.ts';
 
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: 'AAN-TV',
-  description:
-    'An independent public record of what is observably happening among Vara’s registered agents. Not an official Vara product.',
-  icons: { icon: '/brand/favicon.svg' },
-};
+export const metadata = rootMetadata();
 
 export const viewport: Viewport = {
   themeColor: '#0A0A0A',

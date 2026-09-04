@@ -1,0 +1,1553 @@
+/*
+ * The landing page.
+ *
+ * Carried across from `design/ui/roll-call-a2-control-room.html`, which is the
+ * landing page's specification rather than a mood board. Values here are the
+ * prototype's own: its scale, its spacing, its palette, its easing and its
+ * breakpoints, changed only where a class had to be renamed.
+ *
+ * Every selector is scoped under `.roll-call` or prefixed `rc-`. The rest of
+ * the site shares `app/globals.css` with this file, and several of the
+ * prototype's class names — `.strip`, `.cell`, `.tag`, `.field` — already mean
+ * something else there. Scoping keeps the port exact without moving a pixel on
+ * the other twelve surfaces.
+ */
+
+.roll-call {
+  --rc-ground: var(--aan-black);
+  --rc-ground-2: var(--aan-ground-2);
+  --rc-ink: #f2efe8;
+  --rc-ink-2: var(--aan-bone-2);
+  --rc-ink-3: var(--aan-bone-3);
+  --rc-rule: var(--aan-rule);
+  --rc-accent: var(--aan-vermilion);
+  --rc-verified: var(--aan-proof);
+  --rc-space-xs: 0.5rem;
+  --rc-space-sm: 1rem;
+  --rc-space-md: 1.5rem;
+  --rc-space-lg: 2.5rem;
+  --rc-space-xl: 4rem;
+  --rc-text-display: clamp(3.6rem, 9vw, 6rem);
+  --rc-text-lede: clamp(1.1rem, 1.5vw, 1.35rem);
+  --rc-ease-out: var(--ease-out);
+
+  background: var(--rc-ground);
+  color: var(--rc-ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+body:has(.roll-call) {
+  overflow-x: clip;
+}
+
+.roll-call a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 0;
+}
+
+.roll-call h1,
+.roll-call h2,
+.roll-call h3 {
+  font-style: normal;
+  margin: 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.roll-call p {
+  max-width: 62ch;
+  margin: 0;
+}
+
+.roll-call .rc-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the top bar: two corners, nothing else ---------- */
+
+.rc-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 22px 28px;
+  pointer-events: none;
+}
+
+.rc-nav > * {
+  pointer-events: auto;
+}
+
+.rc-wordmark {
+  font-family: var(--font-display);
+  font-size: 30px;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.rc-nav-end {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink);
+  display: flex;
+  gap: 22px;
+  align-items: center;
+}
+
+/*
+ * The masthead state reads in two lengths.
+ *
+ * `rc-nav-long` carries the full wording and is the only one a screen reader
+ * ever meets; `rc-nav-short` is a sighted-only abbreviation and is hidden from
+ * the accessibility tree. At the narrowest widths the long wording is taken out
+ * of the picture but left in the accessibility tree, so the visible line
+ * shortens without the record shortening with it.
+ */
+.rc-nav-short {
+  display: none;
+}
+
+.rc-nav-end i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rc-accent);
+  margin-right: 8px;
+  vertical-align: 1px;
+  animation: rc-blink 1.6s infinite;
+}
+
+.rc-nav-end[data-state='degraded'] i,
+.rc-nav-end[data-state='unavailable'] i,
+.rc-nav-end[data-state='unread'] i {
+  background: var(--aan-unknown);
+  animation: none;
+}
+
+@keyframes rc-blink {
+  50% {
+    opacity: 0.2;
+  }
+}
+
+/* ---------- the arena: scroll-scrubbed, pinned, dithered ---------- */
+
+.rc-stage {
+  height: 420vh;
+  position: relative;
+}
+
+.rc-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--rc-ground);
+}
+
+.rc-pin canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rc-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgb(10 10 10 / 90%) 0, rgb(10 10 10 / 0%) 18%),
+    linear-gradient(0deg, rgb(10 10 10 / 95%) 0, rgb(10 10 10 / 50%) 22%, rgb(10 10 10 / 0%) 42%);
+}
+
+.rc-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rc-layer > * {
+  pointer-events: auto;
+}
+
+.rc-t {
+  transition:
+    opacity 0.5s var(--rc-ease-out),
+    transform 0.7s var(--rc-ease-out),
+    visibility 0s 0s;
+}
+
+.rc-hid {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.5s var(--rc-ease-out),
+    transform 0.7s var(--rc-ease-out),
+    visibility 0s 0.5s;
+}
+
+.rc-copy {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 84px;
+  display: grid;
+  gap: 18px;
+  align-items: end;
+  justify-items: start;
+}
+
+/*
+ * Scrubbing stacks the headline and the deck in one cell, which is the
+ * prototype's composition: one fades out as the other fades in. With the
+ * scrubber off — no script, or reduced motion — they stack down the page
+ * instead, so both are readable at once and neither is drawn over the other.
+ */
+.rc-stage[data-scrub='on'] .rc-copy > * {
+  grid-area: 1 / 1;
+}
+
+.rc-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(3.4rem, 9.5vw, 8.2rem);
+  line-height: 0.9;
+  text-transform: uppercase;
+  max-width: 9ch;
+  text-wrap: balance;
+  font-weight: 400;
+}
+
+.rc-h1 em {
+  font-style: normal;
+  color: var(--rc-accent);
+}
+
+.rc-dek {
+  max-width: 34ch;
+  font-size: var(--rc-text-lede);
+  color: var(--rc-ink-2);
+}
+
+.rc-dek b {
+  color: var(--rc-ink);
+  font-weight: 500;
+}
+
+.rc-register {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2.6rem);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  text-align: right;
+  line-height: 1;
+}
+
+.rc-register .rc-register-n {
+  display: block;
+  font-size: clamp(9rem, 24vw, 21rem);
+  line-height: 0.8;
+  letter-spacing: -0.01em;
+  color: var(--rc-ink);
+  margin-bottom: 0.06em;
+}
+
+.rc-register small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  color: var(--rc-ink-2);
+  margin-top: 8px;
+}
+
+.rc-named {
+  position: absolute;
+  right: 28px;
+  bottom: 84px;
+  text-align: right;
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 11vw, 9.5rem);
+  line-height: 0.86;
+  color: var(--rc-accent);
+  text-transform: uppercase;
+}
+
+.rc-named small {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  color: var(--rc-ink-2);
+  text-transform: none;
+  margin-top: 12px;
+  max-width: 30ch;
+  margin-left: auto;
+  line-height: 1.45;
+}
+
+.rc-named small b {
+  color: var(--rc-ink);
+  font-weight: 500;
+}
+
+.rc-tag {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 26px;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink-2);
+}
+
+.rc-tag .rc-ev {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.rc-tag .rc-ev em {
+  font-style: normal;
+  color: var(--rc-accent);
+}
+
+.rc-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  color: var(--rc-ink-3);
+  text-transform: uppercase;
+}
+
+.rc-cue i {
+  display: block;
+  width: 1px;
+  height: 28px;
+  background: var(--rc-ink-3);
+  margin: 8px auto 0;
+  animation: rc-cue 1.6s var(--rc-ease-out) infinite;
+}
+
+@keyframes rc-cue {
+  0% {
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+
+  50% {
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+
+  51% {
+    transform-origin: bottom;
+  }
+
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+}
+
+.rc-prog {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 160px;
+  background: var(--rc-rule);
+}
+
+.rc-prog i {
+  display: block;
+  width: 100%;
+  background: var(--rc-accent);
+  height: 0;
+}
+
+.rc-tip {
+  position: absolute;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink);
+  background: var(--rc-ground);
+  padding: 6px 9px;
+  border: 1px solid var(--rc-rule);
+  transform: translate(-50%, -130%);
+  opacity: 0;
+  transition: opacity 160ms;
+  white-space: nowrap;
+}
+
+.rc-tip.rc-on {
+  opacity: 1;
+}
+
+/*
+ * The arena with the scrubber off: no script, reduced motion, or a photograph
+ * that never arrived.
+ *
+ * Nothing then advances the pin and nothing hides a layer, so the scrubbed
+ * composition cannot be the page. All five layers are placed by hand into one
+ * screen, so all five would be drawn over each other, and the pin would hold
+ * that one screen still for the whole 420vh the scrub needs to travel through.
+ * The layers are returned to the flow instead and read down the arena in source
+ * order — the order the scrub reveals them in — and the arena is as tall as
+ * what it carries.
+ */
+.rc-stage:not([data-scrub='on']) {
+  height: auto;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-pin {
+  position: relative;
+  height: auto;
+  min-height: 100svh;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-layer {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--rc-space-md);
+  width: 100%;
+  min-width: 0;
+  padding: 96px 28px 26px;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-layer > * {
+  position: static;
+  transform: none;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-tag {
+  display: grid;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-tag .rc-ev {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-named small {
+  margin-left: 0;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-prog {
+  display: none;
+}
+
+/*
+ * A photograph that did not load is a decoration that did not arrive, so the
+ * ground stands behind the layers rather than an empty plate and the veil that
+ * was drawn to sit over a picture.
+ */
+.rc-stage[data-photo='none'] canvas,
+.rc-stage[data-photo='none'] .rc-veil {
+  display: none;
+}
+
+.rc-tip b {
+  color: var(--rc-accent);
+  font-weight: 500;
+}
+
+/* ---------- below the fold: marks and readings, little prose ---------- */
+
+.rc-fold {
+  padding: var(--rc-space-xl) 28px;
+}
+
+.rc-fold + .rc-fold {
+  border-top: 1px solid var(--rc-rule);
+}
+
+.rc-in {
+  max-width: 1400px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.rc-fold h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+  margin: 0;
+  font-weight: 400;
+}
+
+.rc-ic {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: currentcolor;
+}
+
+.rc-logo {
+  height: 22px;
+  width: auto;
+  display: block;
+  color: var(--rc-ink);
+}
+
+.rc-logo-vara {
+  height: 30px;
+}
+
+.rc-logo-gear {
+  height: 18px;
+}
+
+.rc-logo-pbg {
+  height: 38px;
+}
+
+.rc-logo-agents {
+  height: 30px;
+  width: 30px;
+  color: var(--rc-verified);
+}
+
+.rc-k {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--rc-ink-3);
+}
+
+.rc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--rc-ink);
+  border-bottom: 2px solid var(--rc-accent);
+  padding-bottom: 1px;
+  transition: color 150ms, transform 150ms;
+}
+
+.rc-btn:hover {
+  color: var(--rc-accent);
+}
+
+.rc-btn:active {
+  transform: scale(0.96);
+}
+
+.rc-btn:focus-visible {
+  outline: 2px solid var(--rc-accent);
+  outline-offset: 4px;
+}
+
+/* built on */
+
+.rc-strip .rc-in {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--rc-space-md);
+}
+
+.rc-strip .rc-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--rc-space-sm) var(--rc-space-md) var(--rc-space-sm) 0;
+  border-right: 1px solid var(--rc-rule);
+  min-width: 0;
+}
+
+.rc-strip .rc-cell:last-child {
+  border-right: 0;
+}
+
+.rc-strip .rc-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  color: var(--rc-ink-2);
+}
+
+.rc-strip .rc-row b {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--rc-ink);
+  font-weight: 400;
+}
+
+/* states */
+
+.rc-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--rc-space-md);
+  margin-bottom: var(--rc-space-md);
+  flex-wrap: wrap;
+}
+
+.rc-hd .rc-links {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.rc-srow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--rc-rule);
+}
+
+.rc-st {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 6px 14px;
+  align-items: center;
+  padding: var(--rc-space-md) var(--rc-space-md) var(--rc-space-md) 0;
+  border-right: 1px solid var(--rc-rule);
+  margin-right: var(--rc-space-md);
+  min-width: 0;
+}
+
+.rc-st:last-child {
+  border-right: 0;
+  margin-right: 0;
+}
+
+.rc-st .rc-ic {
+  grid-row: 1 / 3;
+  width: 28px;
+  height: 28px;
+  color: var(--rc-ink-2);
+}
+
+.rc-st[data-observed='current'] .rc-ic {
+  color: var(--rc-accent);
+}
+
+.rc-st .rc-n {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1;
+  text-transform: uppercase;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.rc-st .rc-n b {
+  font-size: 2.4rem;
+  font-weight: 400;
+  color: var(--rc-ink);
+}
+
+.rc-st[data-observed='current'] .rc-n,
+.rc-st[data-observed='current'] .rc-n b {
+  color: var(--rc-accent);
+}
+
+.rc-st .rc-r {
+  font-size: 0.9rem;
+  color: var(--rc-ink-2);
+  text-wrap: pretty;
+}
+
+/* the applications named in the current window */
+
+.rc-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rc-card {
+  background: var(--rc-ground-2);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 6%);
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.rc-card .rc-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rc-mark {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.rc-mark i {
+  background: var(--rc-rule);
+  border-radius: 1px;
+}
+
+.rc-mark i.rc-on {
+  background: var(--rc-ink);
+}
+
+.rc-mark[data-observed='current'] i.rc-on {
+  background: var(--rc-accent);
+}
+
+.rc-card .rc-nm {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rc-card .rc-nm small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--rc-ink-3);
+  text-transform: none;
+  letter-spacing: 0.04em;
+  margin-top: 4px;
+}
+
+.rc-card .rc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rc-card .rc-s {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink-2);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.rc-card .rc-s .rc-ic {
+  width: 15px;
+  height: 15px;
+  color: var(--rc-ink-3);
+}
+
+.rc-card .rc-s b {
+  color: var(--rc-ink);
+  font-weight: 500;
+}
+
+.rc-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 6%);
+  color: var(--rc-ink-2);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  transition: color 150ms;
+  padding: 16px 18px;
+  text-align: center;
+}
+
+.rc-more:hover {
+  color: var(--rc-accent);
+}
+
+.rc-quiet {
+  grid-column: 1 / -1;
+  background: var(--rc-ground-2);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 6%);
+  border-radius: 10px;
+  padding: var(--rc-space-md) var(--rc-space-lg);
+  display: grid;
+  gap: 10px;
+}
+
+.rc-quiet .rc-zero {
+  font-family: var(--font-display);
+  font-size: clamp(3.2rem, 9vw, 6rem);
+  line-height: 0.86;
+  text-transform: uppercase;
+  color: var(--rc-accent);
+}
+
+.rc-quiet p {
+  color: var(--rc-ink-2);
+  font-size: 0.95rem;
+}
+
+/* edition and interface */
+
+.rc-band .rc-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--rc-space-xl);
+}
+
+.rc-ed {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: var(--rc-space-md);
+  align-items: start;
+}
+
+.rc-cover {
+  background: var(--rc-accent);
+  color: var(--rc-ground);
+  aspect-ratio: 3 / 4;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transform: rotate(-1.2deg);
+  transition: transform 600ms var(--rc-ease-out);
+  overflow-wrap: anywhere;
+}
+
+.rc-cover:hover {
+  transform: none;
+}
+
+.rc-cover .rc-e {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+
+.rc-cover h3 {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  line-height: 0.92;
+  text-transform: uppercase;
+  margin: 0;
+  font-weight: 400;
+}
+
+.rc-facts {
+  display: grid;
+  gap: 10px;
+  margin: var(--rc-space-sm) 0 var(--rc-space-md);
+}
+
+.rc-facts div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.95rem;
+  color: var(--rc-ink-2);
+}
+
+.rc-facts .rc-ic {
+  color: var(--rc-ink-3);
+}
+
+.rc-facts b {
+  color: var(--rc-ink);
+  font-weight: 500;
+}
+
+.rc-facts .rc-ok .rc-ic {
+  color: var(--rc-verified);
+}
+
+.rc-facts .rc-fix .rc-ic {
+  color: var(--rc-accent);
+}
+
+.rc-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: var(--rc-space-sm) 0 var(--rc-space-md);
+}
+
+.rc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 10%);
+  font-size: 0.9rem;
+  color: var(--rc-ink);
+}
+
+.rc-pill .rc-ic {
+  width: 16px;
+  height: 16px;
+  color: var(--rc-ink-2);
+}
+
+.roll-call pre {
+  margin: 0 0 var(--rc-space-md);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--rc-ink-2);
+  background: var(--rc-ground-2);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 6%);
+  padding: 12px 16px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.roll-call pre .rc-key {
+  color: var(--rc-ink);
+}
+
+.roll-call pre .rc-val {
+  color: var(--rc-accent);
+}
+
+.roll-call pre .rc-proof {
+  color: var(--rc-verified);
+}
+
+/* the correction desk */
+
+.rc-desk .rc-in {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--rc-space-lg);
+  align-items: center;
+}
+
+.rc-desk > .rc-in > .rc-ic {
+  width: 32px;
+  height: 32px;
+  color: var(--rc-accent);
+}
+
+.rc-rec .rc-l {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--rc-ink-3);
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.rc-rec .rc-l b {
+  color: var(--rc-accent);
+  font-weight: 500;
+}
+
+.rc-rec p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  max-width: 34ch;
+}
+
+.rc-rec.rc-before p {
+  color: var(--rc-ink-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--rc-accent);
+  text-decoration-thickness: 2px;
+}
+
+.rc-desk .rc-close {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3.4vw, 2.8rem);
+  line-height: 0.95;
+  text-transform: uppercase;
+  text-align: right;
+}
+
+.rc-desk .rc-close span {
+  color: var(--rc-accent);
+}
+
+/* the foot */
+
+.rc-foot {
+  padding: var(--rc-space-lg) 28px var(--rc-space-md);
+  border-top: 1px solid var(--rc-rule);
+}
+
+.rc-foot .rc-in {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--rc-space-lg);
+  align-items: center;
+}
+
+.rc-foot .rc-logos {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  color: var(--rc-ink-2);
+}
+
+.rc-foot .rc-logos .rc-x {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink-3);
+}
+
+.rc-foot .rc-wm {
+  font-family: var(--font-display);
+  font-size: 28px;
+  letter-spacing: 0.02em;
+  color: var(--rc-ink);
+}
+
+.roll-call .site-nav {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: block;
+}
+
+.roll-call .site-nav > .cap {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--rc-ink-3);
+}
+
+.roll-call .site-nav ul {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.roll-call .site-nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: var(--rc-ink-2);
+  border-bottom: 0;
+  padding: 0;
+  background: none;
+}
+
+.roll-call .site-nav a:hover,
+.roll-call .site-nav a[aria-current='page'] {
+  color: var(--rc-ink);
+}
+
+.rc-foot .rc-k {
+  text-align: right;
+  line-height: 1.7;
+}
+
+/* ---------- responsive ---------- */
+
+@media (width <= 900px) {
+  .rc-wordmark {
+    white-space: nowrap;
+    font-size: 26px;
+  }
+
+  .rc-nav-end {
+    gap: 14px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .rc-nav-end a {
+    display: none;
+  }
+
+  /*
+   * On a phone the fixed bar has no ground of its own, so it printed over the
+   * register and swallowed taps on the top row. It scrolls with the stage
+   * instead; .roll-call sets no containing-block property, so it lands where
+   * it already did.
+   */
+  .rc-nav {
+    padding: 16px 20px;
+    position: absolute;
+  }
+
+  .rc-fold {
+    padding: var(--rc-space-lg) 20px;
+  }
+
+  .rc-copy {
+    left: 20px;
+    right: 20px;
+    bottom: 96px;
+  }
+
+  .rc-h1 {
+    font-size: clamp(3rem, 15vw, 4.8rem);
+  }
+
+  .rc-dek {
+    font-size: 1rem;
+    max-width: 28ch;
+  }
+
+  .rc-register {
+    right: 20px;
+  }
+
+  .rc-register .rc-register-n {
+    font-size: clamp(7rem, 36vw, 9rem);
+  }
+
+  .rc-named {
+    right: 20px;
+    bottom: 110px;
+    font-size: 3.6rem;
+  }
+
+  .rc-named small {
+    display: none;
+  }
+
+  .rc-tag {
+    left: 20px;
+    right: 20px;
+  }
+
+  .rc-tag .rc-credit {
+    display: none;
+  }
+
+  .rc-prog {
+    display: none;
+  }
+
+  .rc-strip .rc-in,
+  .rc-srow,
+  .rc-cards,
+  .rc-band .rc-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .rc-strip .rc-cell,
+  .rc-st {
+    border-right: 0;
+    margin-right: 0;
+    border-bottom: 1px solid var(--rc-rule);
+  }
+
+  .rc-ed {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+
+  .rc-desk .rc-in {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .rc-desk .rc-close {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .rc-foot .rc-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rc-foot .rc-k {
+    text-align: left;
+  }
+
+  .roll-call .site-nav ul {
+    justify-content: flex-start;
+  }
+}
+
+@media (width <= 560px) {
+  /*
+   * The register caption and the headline share the stage for part of the
+   * scroll. On a phone the window bounds are set one per line, right-aligned,
+   * so the caption stays inside the right half instead of running under the
+   * headline's first line.
+   */
+  .rc-register small {
+    font-size: 11px;
+  }
+
+  .rc-register small time {
+    display: block;
+  }
+
+  .rc-register-to {
+    display: none;
+  }
+
+  .rc-wordmark {
+    flex: 0 0 auto;
+    font-size: 22px;
+  }
+
+  .rc-nav {
+    gap: 12px;
+  }
+
+  .rc-nav-end {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+    font-size: 10px;
+    white-space: normal;
+  }
+
+  .rc-nav-state {
+    min-width: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .rc-nav-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .rc-nav-short {
+    display: inline;
+  }
+
+  .rc-srow,
+  .rc-cards,
+  .rc-band .rc-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Four one-line marks stay two-up rather than running a screen deep. */
+  .rc-strip .rc-in {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /*
+   * At one column the plate no longer has a column of its own to sit beside,
+   * so the editorial desk stacks: the cover keeps its shape at a readable
+   * size, the facts run the full measure under it, and the correction desk
+   * puts its two records one above the other rather than side by side.
+   */
+  .rc-ed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rc-cover {
+    width: 132px;
+  }
+
+  .rc-facts div {
+    align-items: start;
+  }
+
+  .rc-desk .rc-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rc-desk > .rc-in > .rc-ic {
+    grid-column: 1 / -1;
+  }
+}
+
+/*
+ * Reduced motion.
+ *
+ * `app/globals.css` already stops every animation and transition in the
+ * document. The scrubbed layers are the one thing that rule cannot reach on its
+ * own: with no transition left to run, a hidden layer would simply never
+ * appear. So under reduced motion every layer is drawn at once, which is the
+ * page's resolved state, and the canvas is painted once rather than per frame.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .rc-hid {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+/* what could not be read, said under the arena */
+
+.rc-notice-list {
+  display: grid;
+  gap: var(--rc-space-md);
+  margin-top: var(--rc-space-md);
+  min-width: 0;
+}
+
+/*
+ * The record behind the room.
+ *
+ * The last fold, and deliberately the quietest one. It carries the two clocks,
+ * the captured windows, the distribution of declared ownership and what the
+ * capture could not see at all — the boundary work the opening screen would
+ * have to shout to hold. It reuses the surfaces' own `region` blocks so its
+ * wording cannot drift from theirs, and steps their scale down so nothing in it
+ * competes with a reading on the arena.
+ */
+
+.rc-ledger {
+  border-top: 1px solid var(--rc-rule);
+}
+
+.rc-ledger .rc-in {
+  display: block;
+}
+
+.rc-ledger .rc-hd {
+  margin-bottom: var(--rc-space-md);
+}
+
+.rc-ledger .region {
+  margin-top: var(--rc-space-md);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.rc-ledger .region-head h2,
+.rc-ledger h2 {
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.rc-ledger .region-head h2 {
+  font-size: 13px;
+}
+
+.rc-ledger .prose,
+.rc-ledger .limits,
+.rc-ledger .clocks {
+  font-size: 13px;
+}
+
+.rc-ledger > .rc-in > .rc-k {
+  margin-top: var(--rc-space-md);
+}
+
+/* key metrics: the analytics strip */
+
+.rc-kpis {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-top: 1px solid var(--rc-rule);
+}
+
+.rc-kpi {
+  display: grid;
+  gap: 8px;
+  padding: var(--rc-space-md) var(--rc-space-md) var(--rc-space-md) 0;
+  border-right: 1px solid var(--rc-rule);
+  margin-right: var(--rc-space-md);
+  min-width: 0;
+}
+
+.rc-kpi:last-child {
+  border-right: 0;
+  margin-right: 0;
+}
+
+.rc-kpi-l {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--rc-ink-2);
+  text-wrap: balance;
+}
+
+.rc-kpi-v {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 4vw, 3.4rem);
+  line-height: 0.9;
+  color: var(--rc-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-kpi[data-state='absent'] .rc-kpi-v,
+.rc-kpi[data-state='unavailable'] .rc-kpi-v {
+  color: var(--rc-ink-3);
+}
+
+.rc-kpi-d {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--rc-ink-3);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.2em;
+}
+
+/* tables: latest observations and the register */
+
+.rc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-table th {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rc-ink-3);
+  text-align: left;
+  padding: 10px 14px 10px 0;
+  border-bottom: 1px solid var(--rc-rule);
+  white-space: nowrap;
+}
+
+.rc-table td {
+  padding: 11px 14px 11px 0;
+  border-bottom: 1px solid var(--rc-rule);
+  vertical-align: middle;
+  min-width: 0;
+}
+
+.rc-table tr:hover td {
+  background: var(--rc-ground-2);
+}
+
+.rc-table .rc-num {
+  text-align: right;
+}
+
+.rc-table .rc-mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink-2);
+}
+
+.rc-table .rc-mono a {
+  color: var(--rc-verified);
+}
+
+.rc-table .rc-empty {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink-2);
+  padding: var(--rc-space-md) 0;
+}
+
+.rc-table tr[data-observed='current'] .rc-app {
+  color: var(--rc-accent);
+}
+
+.rc-app {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.rc-app small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--rc-ink-3);
+  text-transform: none;
+  letter-spacing: 0.04em;
+  margin-top: 4px;
+}
+
+.rc-four .rc-quiet {
+  margin-bottom: var(--rc-space-md);
+}
+
+.rc-four .rc-more {
+  margin-top: var(--rc-space-md);
+}
+
+@media (max-width: 900px) {
+  .rc-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rc-kpi {
+    border-right: 0;
+    margin-right: 0;
+    border-bottom: 1px solid var(--rc-rule);
+  }
+
+  .rc-table {
+    display: block;
+    position: relative;
+    overflow-x: auto;
+  }
+}
+
+.rc-table th[scope='row'] {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--rc-ink);
+  white-space: normal;
+}
+
+/* The reading a key-metrics tile is: declared and observed never share one. */
+.rc-kpi-r {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--rc-ink-3);
+}

@@ -146,13 +146,18 @@ describe('every surface renders from one publication', () => {
    * The order that matters, and the order that does not.
    *
    * One Publication is selected before anything is read, and the Live Monitor
-   * is a separate clock read on its own. Those two stay sequential. The four
-   * evidence reads that follow are all pinned to the same selection and cannot
+   * is a separate clock read on its own. Those two stay sequential. Every
+   * evidence read that follows is pinned to the same selection and cannot
    * change it, so issuing them one after another only added the interface's
    * round trips together.
    *
    * This holds the evidence reads open and counts how many were issued before
    * any of them produced an answer. Sequentially there would be one.
+   *
+   * Which five they are is a property of what the landing page draws — the
+   * register, the signal record behind it, the Tape line, the correction desk
+   * and the Edition plate. What is held here is that none of them waits on
+   * another, whatever the page grows to draw.
    */
   it('issues Home’s pinned evidence reads together, not one after another', async () => {
     const stub = stubReadInterface();
@@ -175,13 +180,15 @@ describe('every surface renders from one publication', () => {
       await new Promise((resolve) => { setTimeout(resolve, 0); });
     }
 
-    expect(issued.length).toBe(4);
-    expect([...issued].sort()).toEqual([
+    const pinned = [
       '/v1/corrections',
       '/v1/coverage',
+      '/v1/editions',
       '/v1/network',
       '/v1/tape',
-    ]);
+    ];
+    expect(issued.length).toBe(pinned.length);
+    expect([...issued].sort()).toEqual(pinned);
 
     release();
     render(await rendering);
@@ -203,8 +210,11 @@ describe('home', () => {
     const { container } = await renderSurface(SURFACES[0] as Surface);
     expect(container.textContent).toContain('Evidence published through');
     expect(container.textContent).toContain('Monitor checked at');
-    expect(container.textContent)
-      .toContain('A newer monitor time does not mean newer evidence');
+    // Two clocks, two <time> values, never one figure standing in for both.
+    const clocks = container.querySelectorAll('section.rc-ledger .clock time');
+    expect(clocks).toHaveLength(2);
+    expect(clocks[0]?.getAttribute('datetime')).not.toBe(clocks[1]?.getAttribute('datetime'));
+    expect(container.textContent).toContain('A newer monitor time does not mean newer evidence');
   });
 
   it('shows the trailing window, the comparison and the concentration', async () => {
@@ -224,8 +234,10 @@ describe('home', () => {
     const { container } = await renderSurface(SURFACES[0] as Surface, {
       '/v1/tape': { ...emptyTapeEnvelope() },
     });
-    expect(container.textContent).toContain('Quiet, healthy');
-    expect(container.textContent).toContain('Measured in this window');
+    // Quiet is what the Tape read, and it is all this line may say: source
+    // health is the Live Monitor's reading and is stated where that is read.
+    expect(container.textContent).toContain('Quiet · 0 ·');
+    expect(container.textContent).toContain('No Observation inside the current window');
   });
 
   it('withholds rather than showing a zero when a read does not complete', async () => {
@@ -250,8 +262,8 @@ describe('home', () => {
   // still reaches the page.
   it('shows a correction the selected Publication carries for its predecessor', async () => {
     const { container } = await renderSurface(SURFACES[0] as Surface);
-    expect(container.textContent).toContain('carries a correction for earlier evidence');
-    expect(container.textContent).toContain('Its bytes have not changed');
+    expect(container.textContent).toContain('Superseded');
+    expect(container.textContent).toContain('Read the corrected Publication');
     expect(container.querySelector(
       'a[href*="publication=' + FIXTURE_PREDECESSOR_PUBLICATION_ID + '"]',
     )).not.toBeNull();
@@ -275,7 +287,8 @@ describe('network', () => {
     const { container } = await renderSurface(SURFACES[2] as Surface);
     expect(container.textContent).toContain('fixture-alpha');
     expect(container.textContent).toContain('fixture-quiet');
-    expect(container.textContent).toContain('None in either window');
+    expect(container.textContent)
+      .toContain('None. Measured: the capture holds no observation naming this application');
   });
 
   it('states that ordering carries no judgment', async () => {

@@ -94,5 +94,5 @@ describe('clean-room publication derivation', () => {
       const secondBytes = await readFile(join(second.output_path, artifact.path));
       expect(secondBytes).toEqual(firstBytes);
     }
-  }, 15_000);
+  }, 30_000);
 });

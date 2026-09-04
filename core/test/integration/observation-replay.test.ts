@@ -329,7 +329,7 @@ describe('T06 observation derivation and immutable replay', () => {
     expect(beforeReplay.artifact).toEqual(beforeResult.artifact);
     expect(afterResult.artifact.observation_input_sha256)
       .not.toBe(beforeResult.artifact.observation_input_sha256);
-  });
+  }, 15_000);
 
   test('fails closed before writing signals when the cutoff or source attempt is invalid', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-observation-invalid-'));

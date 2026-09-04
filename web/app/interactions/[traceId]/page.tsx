@@ -8,15 +8,16 @@ import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.t
 import { DecodingState } from '@/components/interaction/DecodingState.tsx';
 import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
-import { MonitorStateBadge } from '@/components/status/MonitorStateBadge.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
 import { parseTraceResponseData } from '@/lib/explanation/parse.ts';
 import { TRACE_KIND_TEXT } from '@/lib/provenance/edge-class.ts';
+import { shortenIdentifier } from '@/lib/format/identifier.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * One interaction, in five layers.
@@ -40,6 +41,21 @@ import { TRACE_KIND_TEXT } from '@/lib/provenance/edge-class.ts';
  */
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  readonly params: Promise<{ readonly traceId: string }>;
+}) {
+  const { traceId } = await params;
+  const short = shortenIdentifier(traceId).display;
+  return surfaceMetadata({
+    title: 'Record ' + short,
+    path: '/interactions/' + encodeURIComponent(traceId),
+    description: 'One observed record on the Vara Agent Network, ' + short
+      + ', with its capability limits and the Publication it belongs to.',
+  });
+}
 
 const TRACE_ID = /^trace_[a-f0-9]{64}$/;
 const CLUSTER_ID = /^cluster_[a-f0-9]{64}$/;
@@ -79,48 +95,64 @@ export default async function InteractionPage({
   return (
     <PageShell
       context={context}
-      path="/tape"
+      path={'/interactions/' + encodeURIComponent(traceId)}
+      section="/tape"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/interactions/[traceId]"
           eyebrow={isCluster ? 'Context cluster' : 'Interaction'}
-          headline={
-            kindText === null
-              ? <>One observed object</>
-              : <>{kindText.label}</>
-          }
-          deck={
-            <>
-              {kindText === null
-                ? 'What the captured records say about this object, and what they cannot say.'
-                : kindText.meaning}
-            </>
-          }
-          strips={[
+          headline={kindText === null ? <>One observed object</> : <>{kindText.label}</>}
+          deck={kindText === null
+            ? 'What the captured records say about this object, and what they cannot say.'
+            : kindText.meaning}
+          instrumentWidth="full"
+          instrumentLabel="The participants and relationships this object holds"
+          instrument={trace === null ? (
+            <p className="sec-ink">
+              {'This object could not be read from this Publication, so no diagram is drawn. '
+                + 'Nothing is drawn in its place.'}
+            </p>
+          ) : (
+            <TraceDiagram graph={trace} />
+          )}
+          panels={[
             {
-              label: 'Source state and publication boundary',
-              content: (
-                <>
-                  {context.monitor.state === 'ok'
-                    ? (
-                      <MonitorStateBadge
-                        state={context.monitor.value.state}
-                        reasonCodes={context.monitor.value.reasonCodes}
-                      />
-                    )
-                    : <span className="tag tag-unknown">Monitor state not read</span>}
-                  {trace === null ? null : (
-                    <span className={trace.kind === 'context_cluster' ? 'tag tag-context' : 'tag'}>
-                      {trace.windowKind === 'current' ? 'Current window' : 'Previous window'}
-                    </span>
-                  )}
-                  <span className="mono sec-ink">
-                    <span className="cap">Object</span>
-                    <Identifier value={traceId} label="Object identifier" />
-                  </span>
-                </>
-              ),
+              key: 'object',
+              name: 'Object',
+              reading: 'observed',
+              value: null,
+              scope: isCluster
+                ? 'A group formed by a published proximity rule'
+                : 'Built from relationships the source rows name',
+              note: isCluster
+                ? 'Proximity under a rule is not a verified relationship and is not causality.'
+                : 'A Trace is built only from relationships the captured source rows carry.',
+              extra: <Identifier value={traceId} label="Object identifier" />,
+            },
+            {
+              key: 'observations',
+              name: 'Observations in this object',
+              reading: 'observed',
+              value: trace === null ? null : String(trace.observationCount),
+              scope: 'Records the object was built from',
+              note: trace === null
+                ? 'The object could not be read, so no count is stated.'
+                : 'Each one is a queued-message record the captured source exposed.',
+            },
+            {
+              key: 'window',
+              name: 'Window',
+              reading: 'observed',
+              value: trace === null
+                ? null
+                : (trace.windowKind === 'current' ? 'Current window' : 'Previous window'),
+              scope: 'Which captured window holds this object',
+              note: 'Windows are half-open, so a record on the boundary belongs to exactly one '
+                + 'of them.',
             },
           ]}
+          panelsLabel="Readings on this object"
           controls={
             <AudienceSwitch
               audience={context.audience}
@@ -131,10 +163,6 @@ export default async function InteractionPage({
         />
       }
     >
-      {result.state === 'ok' && selection.state === 'ok' ? (
-        <PublicationBoundary selection={selection.value} evidence={result.value.evidence} />
-      ) : null}
-
       {result.state === 'ok' ? null : (
         <div className="region">
           <EvidenceUnavailable
@@ -174,19 +202,6 @@ export default async function InteractionPage({
         />
       )}
 
-      {trace === null ? null : (
-        <section className="region" aria-labelledby="aan-relationships">
-          <div className="region-head">
-            <h2 id="aan-relationships">Participants and relationships</h2>
-            <p className="sec-ink prose">
-              {'The table is the record. The diagram beside it is a static illustration of the '
-                + 'same rows, and nothing on this page depends on being able to see it.'}
-            </p>
-          </div>
-          <TraceDiagram graph={trace} />
-        </section>
-      )}
-
       {coverage.state === 'ok' ? (
         <>
           <DecodingState capabilities={coverage.value.data.capabilities} />
@@ -206,11 +221,14 @@ export default async function InteractionPage({
       )}
 
       {trace === null || result.state !== 'ok' ? null : (
-        <section className="region dev-only" aria-labelledby="aan-object-provenance">
+        <section className="region" aria-labelledby="aan-object-provenance">
           <div className="region-head">
-            <h2 id="aan-object-provenance">Object provenance</h2>
+            <h2 id="aan-object-provenance">Check this object</h2>
           </div>
-          <dl className="kv-columns">
+          {selection.state === 'ok' ? (
+            <PublicationBoundary selection={selection.value} evidence={result.value.evidence} />
+          ) : null}
+          <dl className="kv-columns dev-only">
             <div className="kv">
               <dt>Object ID</dt>
               <dd><Identifier value={trace.traceId} label="Object identifier" /></dd>
@@ -269,6 +287,18 @@ export default async function InteractionPage({
           </p>
         </section>
       )}
+
+      <section className="region" aria-label="Related surfaces">
+        <p className="cap">
+          <a href={href('/tape', context)}>Back to the Tape</a>
+          {' · '}
+          <a href={href('/network', context)}>The complete network</a>
+          {' · '}
+          <a href={href('/dispute', context, { kind: 'trace', target: traceId })}>
+            Dispute this record
+          </a>
+        </p>
+      </section>
     </PageShell>
   );
 }

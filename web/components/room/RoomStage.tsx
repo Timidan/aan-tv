@@ -1,0 +1,408 @@
+'use client';
+
+import { useEffect, useRef, type ReactNode } from 'react';
+
+import { ROOM_MARK_STATE_SHORT, type RoomMark } from '@/lib/room/marks.ts';
+
+/**
+ * The arena.
+ *
+ * A carried-across port of the pinned, scroll-scrubbed canvas in
+ * `design/ui/roll-call-a2-control-room.html`: a photograph of a television
+ * control room, thresholded through an ordered 8×8 Bayer matrix into two
+ * colours, pushed in on as the page is scrolled, with one mark drawn over it
+ * for every registered application the Publication carries.
+ *
+ * Three things about it are worth stating plainly, because a picture this large
+ * can be read as a claim:
+ *
+ *   - **The photograph is decoration.** It is a stock control room, credited
+ *     below the fold, and it is hidden from assistive technology. Nothing in it
+ *     is evidence and nothing is derived from it.
+ *   - **The marks are read.** Position on the wall carries nothing, but which
+ *     of three states a mark is drawn in is the measurement `/network` draws as
+ *     a field: named this window, named only last window, named in neither.
+ *   - **Nothing is animated into existence.** The reveal and the push-in are
+ *     driven by scroll position alone. There is no clock in this file, so
+ *     nothing on screen can appear to be happening now.
+ *
+ * With no script, under `prefers-reduced-motion`, or when the photograph never
+ * arrives, the stage renders once in its resolved state: the layers read down
+ * the arena in order rather than stacked into one screen, the arena is as tall
+ * as what it carries rather than the 420vh the scrub travels through, and there
+ * is no listener. That state is the page, not a fallback for it.
+ */
+
+/** The prototype's ordered dither matrix, normalised to thresholds. */
+const BAYER: readonly (readonly number[])[] = [
+  [0, 32, 8, 40, 2, 34, 10, 42],
+  [48, 16, 56, 24, 50, 18, 58, 26],
+  [12, 44, 4, 36, 14, 46, 6, 38],
+  [60, 28, 52, 20, 62, 30, 54, 22],
+  [3, 35, 11, 43, 1, 33, 9, 41],
+  [51, 19, 59, 27, 49, 17, 57, 25],
+  [15, 47, 7, 39, 13, 45, 5, 37],
+  [63, 31, 55, 23, 61, 29, 53, 21],
+].map((row) => row.map((value) => (value + 0.5) / 64));
+
+const BONE: readonly [number, number, number] = [232, 224, 213];
+const GROUND: readonly [number, number, number] = [10, 10, 10];
+
+/** The crop of the photograph the prototype takes, in source fractions. */
+const CROP = { x: 0.02, y: 0, w: 0.98, h: 0.62 };
+
+/** Which layer is on screen at which scroll position, from the prototype. */
+function layerVisibility(p: number): Readonly<Record<string, boolean>> {
+  return {
+    headline: p < 0.42,
+    deck: p >= 0.42 && p < 0.68,
+    register: p > 0.2 && p < 0.68,
+    named: p >= 0.68,
+    tape: p > 0.8,
+    cue: p < 0.08,
+  };
+}
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+const ease = (from: number, to: number, at: number) => clamp01((at - from) / (to - from));
+const smooth = (x: number) => x * x * (3 - 2 * x);
+
+export function RoomStage({
+  marks,
+  photoSrc,
+  label,
+  children,
+}: {
+  readonly marks: readonly RoomMark[];
+  readonly photoSrc: string;
+  /** What the drawing is, for a reader who cannot see it. */
+  readonly label: string;
+  readonly children: ReactNode;
+}) {
+  const stageRef = useRef<HTMLElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const tipRef = useRef<HTMLDivElement | null>(null);
+  const progressRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    const canvas = canvasRef.current;
+    const tip = tipRef.current;
+    if (stage === null || canvas === null) return;
+    // A canvas with no 2d context is an environment without one, not an error to
+    // report: the page's readings are all in the document already, and the
+    // arena simply stays unpainted.
+    let context: CanvasRenderingContext2D | null = null;
+    try {
+      context = canvas.getContext('2d');
+    } catch {
+      context = null;
+    }
+    if (context === null) return;
+
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const image = new Image();
+    let disposed = false;
+
+    let width = 0;
+    let height = 0;
+    let fine = 2;
+    let fineWidth = 0;
+    let fineHeight = 0;
+    let luminance = new Float32Array(0);
+    let cropX = 0;
+    let cropY = 0;
+    let cropWidth = 0;
+    let cropHeight = 0;
+    let out: HTMLCanvasElement | null = null;
+    let outContext: CanvasRenderingContext2D | null = null;
+    let progress = reduce ? 1 : 0;
+    let hover = -1;
+    let positions: { x: number; y: number }[] = [];
+    // The scene is redrawn only when something moved it. `frameHandle` is the
+    // one frame that is allowed to be outstanding: a scroll burst that fires
+    // many times between two paints coalesces into that single frame, and a
+    // page that nobody is touching schedules nothing at all.
+    let frameHandle = 0;
+
+    function layout() {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      width = canvas!.clientWidth;
+      height = canvas!.clientHeight;
+      if (width === 0 || height === 0) return;
+      canvas!.width = width * ratio;
+      canvas!.height = height * ratio;
+      context!.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      fine = width < 700 ? 3 : 2;
+      fineWidth = Math.ceil(width / fine);
+      fineHeight = Math.ceil(height / fine);
+
+      const sourceX = CROP.x * image.naturalWidth;
+      const sourceY = CROP.y * image.naturalHeight;
+      const sourceWidth = CROP.w * image.naturalWidth;
+      const sourceHeight = CROP.h * image.naturalHeight;
+      const scale = Math.max(fineWidth / sourceWidth, fineHeight / sourceHeight) * 1.06;
+      cropWidth = sourceWidth * scale;
+      cropHeight = sourceHeight * scale;
+      cropX = (fineWidth - cropWidth) / 2;
+      cropY = (fineHeight - cropHeight) * 0.25;
+
+      const sample = document.createElement('canvas');
+      sample.width = fineWidth;
+      sample.height = fineHeight;
+      const sampleContext = sample.getContext('2d');
+      if (sampleContext === null) return;
+      sampleContext.fillStyle = '#000';
+      sampleContext.fillRect(0, 0, fineWidth, fineHeight);
+      sampleContext.drawImage(
+        image,
+        sourceX,
+        sourceY,
+        sourceWidth,
+        sourceHeight,
+        cropX,
+        cropY,
+        cropWidth,
+        cropHeight,
+      );
+      const data = sampleContext.getImageData(0, 0, fineWidth, fineHeight).data;
+      luminance = new Float32Array(fineWidth * fineHeight);
+      for (let index = 0; index < fineWidth * fineHeight; index += 1) {
+        luminance[index] = Math.pow(data[index * 4]! / 255, 1.15);
+      }
+
+      out = document.createElement('canvas');
+      outContext = out.getContext('2d');
+    }
+
+    function readProgress() {
+      if (reduce) return;
+      const box = stage!.getBoundingClientRect();
+      const total = box.height - window.innerHeight;
+      progress = total <= 0 ? 0 : clamp01(-box.top / total);
+    }
+
+    function applyLayers() {
+      if (reduce) return;
+      const visible = layerVisibility(progress);
+      for (const node of stage!.querySelectorAll<HTMLElement>('[data-layer]')) {
+        const key = node.dataset.layer ?? '';
+        node.classList.toggle('rc-hid', visible[key] === false);
+      }
+      if (progressRef.current !== null) {
+        progressRef.current.style.height = String(progress * 100) + '%';
+      }
+    }
+
+    function frame() {
+      if (out === null || outContext === null || fineWidth === 0) return;
+      const p = progress;
+      const resolution = smooth(ease(0.05, 0.55, p));
+      const cell = Math.max(fine, Math.round((1 - resolution) * 10 + fine));
+      const zoom = 1 + 0.18 * smooth(ease(0.1, 0.95, p));
+      const pan = 0.04 * smooth(ease(0.1, 0.95, p));
+      const exposure = 0.22 + 0.58 * smooth(ease(0, 0.45, p));
+
+      const columns = Math.ceil(width / cell);
+      const rows = Math.ceil(height / cell);
+      if (out.width !== columns || out.height !== rows) {
+        out.width = columns;
+        out.height = rows;
+      }
+
+      const frameData = outContext.createImageData(columns, rows);
+      const pixels = frameData.data;
+      const centreX = fineWidth / 2;
+      const centreY = fineHeight / 2;
+      const step = cell / fine;
+      for (let y = 0; y < rows; y += 1) {
+        for (let x = 0; x < columns; x += 1) {
+          const sourceX = centreX + ((x + 0.5) * step - centreX) / zoom + pan * fineWidth;
+          const sourceY = centreY + ((y + 0.5) * step - centreY) / zoom;
+          const ix = sourceX | 0;
+          const iy = sourceY | 0;
+          const inside = ix >= 0 && iy >= 0 && ix < fineWidth && iy < fineHeight;
+          const vx = (x / columns - 0.5) * 2;
+          const vy = (y / rows - 0.5) * 2;
+          const vignette = 1 - 0.5 * Math.min(1, vx * vx * 0.6 + vy * vy * 1.1);
+          const value = (inside ? luminance[iy * fineWidth + ix]! : 0) * exposure * vignette;
+          const lit = value > BAYER[y & 7]![x & 7]!;
+          const offset = (y * columns + x) * 4;
+          const colour = lit ? BONE : GROUND;
+          pixels[offset] = colour[0];
+          pixels[offset + 1] = colour[1];
+          pixels[offset + 2] = colour[2];
+          pixels[offset + 3] = 255;
+        }
+      }
+      outContext.putImageData(frameData, 0, 0);
+      context!.imageSmoothingEnabled = false;
+      context!.fillStyle = '#0A0A0A';
+      context!.fillRect(0, 0, width, height);
+      context!.drawImage(out, 0, 0, columns, rows, 0, 0, columns * cell, rows * cell);
+
+      positions = marks.map((mark) => {
+        const fx = cropX + mark.u * cropWidth;
+        const fy = cropY + mark.v * cropHeight;
+        return {
+          x: (centreX + (fx - centreX - pan * fineWidth) * zoom) * fine,
+          y: (centreY + (fy - centreY) * zoom) * fine,
+        };
+      });
+
+      const revealed = smooth(ease(0.22, 0.62, p));
+      const ignition = ease(0.66, 0.86, p);
+      const named = marks
+        .map((mark, index) => (mark.observed === 'current' ? index : -1))
+        .filter((index) => index >= 0);
+
+      marks.forEach((mark, index) => {
+        if (index / marks.length > revealed) return;
+        const at = positions[index]!;
+        if (at.x < -10 || at.x > width + 10) return;
+        if (mark.observed === 'current') {
+          const place = named.indexOf(index);
+          const lit = ease(place / named.length, (place + 1) / named.length, ignition);
+          context!.fillStyle = '#0A0A0A';
+          if (lit <= 0) {
+            context!.fillRect(at.x - 4, at.y - 4, 8, 8);
+            context!.fillStyle = 'rgba(232,224,213,.9)';
+            context!.fillRect(at.x - 3, at.y - 3, 6, 6);
+          } else {
+            context!.fillRect(at.x - 6, at.y - 6, 12, 12);
+            context!.shadowColor = 'rgba(255,61,0,.95)';
+            context!.shadowBlur = 30 * lit;
+            context!.fillStyle = 'rgba(255,61,0,' + String(lit) + ')';
+            const size = 3 + 4 * lit;
+            context!.fillRect(at.x - size, at.y - size, size * 2, size * 2);
+            context!.shadowBlur = 0;
+          }
+        } else {
+          const size = mark.observed === 'none' ? 2 : 3;
+          context!.fillStyle = '#0A0A0A';
+          context!.fillRect(at.x - size - 1, at.y - size - 1, size * 2 + 2, size * 2 + 2);
+          context!.fillStyle = mark.observed === 'none'
+            ? 'rgba(232,224,213,.45)'
+            : 'rgba(232,224,213,.9)';
+          context!.fillRect(at.x - size, at.y - size, size * 2, size * 2);
+        }
+        if (index === hover) {
+          context!.strokeStyle = '#E8E0D5';
+          context!.lineWidth = 1;
+          context!.strokeRect(at.x - 9, at.y - 9, 18, 18);
+        }
+      });
+
+      applyLayers();
+    }
+
+    function schedule() {
+      if (frameHandle !== 0) return;
+      frameHandle = window.requestAnimationFrame(() => {
+        frameHandle = 0;
+        frame();
+      });
+    }
+
+    function onScroll() {
+      readProgress();
+      schedule();
+    }
+
+    function onResize() {
+      layout();
+      schedule();
+    }
+
+    function onPointerMove(event: PointerEvent) {
+      const box = canvas!.getBoundingClientRect();
+      const mx = event.clientX - box.left;
+      const my = event.clientY - box.top;
+      let nearest = -1;
+      let nearestDistance = 16;
+      positions.forEach((at, index) => {
+        const distance = Math.hypot(at.x - mx, at.y - my);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = index;
+        }
+      });
+      hover = nearest;
+      schedule();
+      if (tip === null) return;
+      const mark = marks[nearest];
+      const at = positions[nearest];
+      if (mark === undefined || at === undefined) {
+        tip.classList.remove('rc-on');
+        return;
+      }
+      tip.textContent = mark.declaredHandle + ' · ' + ROOM_MARK_STATE_SHORT[mark.observed];
+      tip.style.left = String(at.x) + 'px';
+      tip.style.top = String(at.y - 14) + 'px';
+      tip.classList.add('rc-on');
+    }
+
+    function onPointerLeave() {
+      hover = -1;
+      schedule();
+      tip?.classList.remove('rc-on');
+    }
+
+    image.onload = () => {
+      if (disposed) return;
+      layout();
+      readProgress();
+      window.addEventListener('resize', onResize);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerleave', onPointerLeave);
+      if (reduce) {
+        schedule();
+        return;
+      }
+      stage.dataset.scrub = 'on';
+      applyLayers();
+      window.addEventListener('scroll', onScroll, { passive: true });
+      schedule();
+    };
+    // The photograph is decoration, so a photograph that does not arrive is not
+    // a read that did not complete and there is nothing to report in its place.
+    // With no picture there is nothing to dither and nothing to scrub, so the
+    // stage is left in its resolved state — every layer drawn, read down the
+    // arena — and the canvas that would have carried the picture is taken out of
+    // it rather than left as an empty plate under the veil.
+    image.onerror = () => {
+      if (disposed) return;
+      stage.dataset.photo = 'none';
+    };
+    image.src = photoSrc;
+
+    return () => {
+      disposed = true;
+      if (frameHandle !== 0) {
+        window.cancelAnimationFrame(frameHandle);
+        frameHandle = 0;
+      }
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('scroll', onScroll);
+      canvas.removeEventListener('pointermove', onPointerMove);
+      canvas.removeEventListener('pointerleave', onPointerLeave);
+      stage.removeAttribute('data-scrub');
+      stage.removeAttribute('data-photo');
+    };
+  }, [marks, photoSrc]);
+
+  return (
+    <section className="rc-stage" ref={stageRef} aria-label={label}>
+      <div className="rc-pin">
+        <canvas className="rc-photo" ref={canvasRef} aria-hidden="true" />
+        <div className="rc-veil" aria-hidden="true" />
+        <div className="rc-tip" ref={tipRef} aria-hidden="true" />
+        <div className="rc-layer">{children}</div>
+        <div className="rc-prog" aria-hidden="true">
+          <i ref={progressRef} />
+        </div>
+      </div>
+    </section>
+  );
+}

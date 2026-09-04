@@ -69,11 +69,18 @@ export function href(
   path: string,
   context: Pick<PageContext, 'pin' | 'audience'>,
   extra: Readonly<Record<string, string>> = {},
+  /**
+   * A place inside the target surface, without the `#`. It is appended after
+   * the query, which is where a fragment belongs: written by hand before the
+   * query it silently becomes part of the last parameter's value.
+   */
+  fragment?: string,
 ): string {
   const query = new URLSearchParams();
   if (context.pin !== undefined) query.set('publication', context.pin);
   if (context.audience === 'developer') query.set('view', 'developer');
   for (const [name, value] of Object.entries(extra)) query.set(name, value);
   const search = query.toString();
-  return search === '' ? path : path + '?' + search;
+  const address = search === '' ? path : path + '?' + search;
+  return fragment === undefined ? address : address + '#' + fragment;
 }

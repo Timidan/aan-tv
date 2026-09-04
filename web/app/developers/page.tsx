@@ -1,8 +1,9 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
+import { InterfaceMap } from '@/components/developers/InterfaceMap.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { INTAKE_ROUTES } from '@/lib/api/contracts/intake-routes.ts';
@@ -16,6 +17,7 @@ import {
   OFFLINE_VERIFICATION_COMMANDS,
   RECOMPUTE_MEANING,
 } from '@/lib/provenance/integrity.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * Developers.
@@ -32,6 +34,13 @@ import {
  */
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = surfaceMetadata({
+  title: 'Developers',
+  path: '/developers',
+  description:
+    'OpenAPI documents, schemas, feeds, the input pack, and how to verify and recompute a Publication without taking this site’s word for anything.',
+});
 
 export default async function DevelopersPage({
   searchParams,
@@ -59,16 +68,45 @@ export default async function DevelopersPage({
       context={context}
       path="/developers"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/developers"
           eyebrow="Developers"
           headline={<>Verify it<br />without us</>}
-          deck={
-            <>
-              One versioned read interface, one isolated intake interface, published schemas, and a
-              content-addressed input pack for every Publication. Nothing below asks you to take
-              this page&rsquo;s word for anything.
-            </>
-          }
+          deck="Nothing below asks you to take this page’s word for anything."
+          instrumentLabel="How to recompute a Publication, and the two interfaces"
+          instrument={<InterfaceMap />}
+          panels={[
+            {
+              key: 'routes',
+              name: 'Read routes',
+              reading: 'operational',
+              value: formatCount(readRoutes.length),
+              scope: 'The generated table this client calls through',
+              note: 'each pinned to one Publication',
+            },
+            {
+              key: 'intake',
+              name: 'Intake routes',
+              reading: 'operational',
+              value: formatCount(intakeRoutes.length),
+              scope: 'A separate document on a separate base URL',
+              note: 'separate base URL, private submissions',
+            },
+            {
+              key: 'pack',
+              name: 'Input pack files',
+              reading: 'declared',
+              value: inputPack.state === 'ok'
+                ? formatCount(inputPack.value.data.entryCount)
+                : null,
+              scope: 'What this Publication was built from',
+              note: inputPack.state === 'ok'
+                ? formatBytes(inputPack.value.data.totalBytes) + ', addressed by digest'
+                : 'inventory not read',
+            },
+          ]}
+          panelsLabel="Readings on the published interfaces"
           controls={
             <AudienceSwitch
               audience={context.audience}
@@ -79,17 +117,11 @@ export default async function DevelopersPage({
         />
       }
     >
-      {selection.state === 'ok' && schemas.state === 'ok' ? (
-        <PublicationBoundary selection={selection.value} evidence={schemas.value.evidence} />
-      ) : null}
-
       <section className="region" aria-labelledby="aan-openapi">
         <div className="region-head">
           <h2 id="aan-openapi">Contracts</h2>
           <p className="sec-ink prose">
-            {'Two OpenAPI 3.1 documents, because there are two interfaces. Reads are public and '
-              + 'immutable. Intake accepts private submissions, runs on its own base URL, and is '
-              + 'never reachable from a read route.'}
+            Two OpenAPI 3.1 documents: public immutable reads, and private intake on its own base URL.
           </p>
         </div>
         <KeyValueList
@@ -115,67 +147,72 @@ export default async function DevelopersPage({
         <div className="region-head">
           <h2 id="aan-routes">Read routes</h2>
           <p className="sec-ink prose">
-            {'Every evidence read is pinned to one immutable Publication, either by a publication '
-              + 'query parameter or by carrying the Publication identifier in the path. The live '
-              + 'monitor clock has neither: it is a separate operational document, it is never '
-              + 'part of a Publication, and it is the one route here that answers about now.'}
+            Every evidence read is pinned to one Publication. Only the live monitor clock answers about now.
           </p>
         </div>
-        <table className="graph-table">
-          <caption>The generated read route table this client calls through.</caption>
-          <thead>
-            <tr>
-              <th scope="col">Operation</th>
-              <th scope="col">Method</th>
-              <th scope="col">Path</th>
-              <th scope="col">Query parameters</th>
-            </tr>
-          </thead>
-          <tbody>
-            {readRoutes.map(([operationId, route]) => (
-              <tr key={operationId}>
-                <th scope="row">{operationId}</th>
-                <td>{route.method}</td>
-                <td><code className="mono">{route.path}</code></td>
-                <td>
-                  {route.queryParams.length === 0
-                    ? 'none'
-                    : [...route.queryParams].join(', ')}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <details className="disclosure">
+              <summary>The generated read route table this client calls through</summary>
+              <div className="disclosure-body">
+            <table className="aan-table">
+              <caption>The generated read route table this client calls through.</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Operation</th>
+                  <th scope="col">Method</th>
+                  <th scope="col">Path</th>
+                  <th scope="col">Query parameters</th>
+                </tr>
+              </thead>
+              <tbody>
+                {readRoutes.map(([operationId, route]) => (
+                  <tr key={operationId}>
+                    <th scope="row">{operationId}</th>
+                    <td>{route.method}</td>
+                    <td><code className="mono">{route.path}</code></td>
+                    <td>
+                      {route.queryParams.length === 0
+                        ? 'none'
+                        : [...route.queryParams].join(', ')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+              </div>
+            </details>
       </section>
 
       <section className="region" aria-labelledby="aan-intake-routes">
         <div className="region-head">
           <h2 id="aan-intake-routes">Intake routes</h2>
           <p className="sec-ink prose">
-            {'A separate document on a separate base URL. Submitted text, links, contact details, '
-              + 'address hashes and operator notes are not in any response here. A receipt token '
-              + 'is a capability: it is sent in a request body, never in a path a log would keep.'}
+            Separate base URL. No submitted text is in any read response; a receipt token travels in a body, never a path.
           </p>
         </div>
-        <table className="graph-table">
-          <caption>The generated intake route table, which no read route can reach.</caption>
-          <thead>
-            <tr>
-              <th scope="col">Operation</th>
-              <th scope="col">Method</th>
-              <th scope="col">Path</th>
-            </tr>
-          </thead>
-          <tbody>
-            {intakeRoutes.map(([operationId, route]) => (
-              <tr key={operationId}>
-                <th scope="row">{operationId}</th>
-                <td>{route.method}</td>
-                <td><code className="mono">{route.path}</code></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <details className="disclosure">
+              <summary>The generated intake route table, which no read route can reach</summary>
+              <div className="disclosure-body">
+            <table className="aan-table">
+              <caption>The generated intake route table, which no read route can reach.</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Operation</th>
+                  <th scope="col">Method</th>
+                  <th scope="col">Path</th>
+                </tr>
+              </thead>
+              <tbody>
+                {intakeRoutes.map(([operationId, route]) => (
+                  <tr key={operationId}>
+                    <th scope="row">{operationId}</th>
+                    <td>{route.method}</td>
+                    <td><code className="mono">{route.path}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+              </div>
+            </details>
       </section>
 
       {schemas.state === 'ok' ? (
@@ -183,45 +220,53 @@ export default async function DevelopersPage({
           <div className="region-head">
             <h2 id="aan-schemas">Schemas</h2>
             <p className="sec-ink prose">
-              {'Every schema bundled with this Publication, with its digest. A schema marked '
-                + 'publication travels inside the Publication; one marked runtime describes the '
-                + 'interface serving it.'}
+              Bundled with this Publication, with digests. Source publication travels inside it; runtime describes the interface.
             </p>
           </div>
-          <table className="graph-table">
-            <caption>Schemas in the selected Publication, with digests and download paths.</caption>
-            <thead>
-              <tr>
-                <th scope="col">Schema</th>
-                <th scope="col">Version</th>
-                <th scope="col">Source</th>
-                <th scope="col">Bytes</th>
-                <th scope="col">SHA-256</th>
-                <th scope="col">Path</th>
-              </tr>
-            </thead>
-            <tbody>
-              {schemas.value.data.map((schema) => (
-                <tr key={schema.name + ':' + String(schema.version)}>
-                  <th scope="row">{schema.name}</th>
-                  <td>{String(schema.version)}</td>
-                  <td>{schema.source}</td>
-                  <td>{formatCount(schema.bytes)}</td>
-                  <td>
-                    <Identifier value={schema.sha256} label={schema.name + ' hash'} kind="proof" />
-                  </td>
-                  <td><code className="mono">{schema.url}</code></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <details className="disclosure">
+              <summary>Every schema bundled with this Publication, with its digest</summary>
+              <div className="disclosure-body">
+            <table className="aan-table">
+                <caption>Schemas in the selected Publication, with digests and download paths.</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Schema</th>
+                    <th scope="col">Version</th>
+                    <th scope="col">Source</th>
+                    <th scope="col">Bytes</th>
+                    <th scope="col">SHA-256</th>
+                    <th scope="col">Path</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {schemas.value.data.map((schema) => (
+                    <tr key={schema.name + ':' + String(schema.version)}>
+                      <th scope="row">{schema.name}</th>
+                      <td>{String(schema.version)}</td>
+                      <td>{schema.source}</td>
+                      <td>{formatCount(schema.bytes)}</td>
+                      <td>
+                        <Identifier value={schema.sha256} label={schema.name + ' hash'} kind="proof" />
+                      </td>
+                      <td>
+                        <a className="mono" data-interface="true" href={schema.url}>
+                          <span aria-hidden="true">{schema.url}</span>
+                          <span className="sr-only">{'Open the schema ' + schema.name}</span>
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              </div>
+            </details>
         </section>
       ) : (
         <div className="region">
           <EvidenceUnavailable
             result={schemas}
             heading="Schema inventory not read"
-            what="No schema is listed, because the inventory could not be read from this Publication."
+            what="No schema is listed."
           />
         </div>
       )}
@@ -231,8 +276,7 @@ export default async function DevelopersPage({
           <div className="region-head">
             <h2 id="aan-input-pack">The public input pack</h2>
             <p className="sec-ink prose">
-              {'Every input byte this Publication was built from, addressed by digest. Download '
-                + 'it, hash it yourself, and you have exactly what the Method ran on.'}
+              Every input byte this Publication was built from, addressed by digest.
             </p>
           </div>
 
@@ -264,7 +308,7 @@ export default async function DevelopersPage({
           <details className="disclosure">
             <summary>Every file in the pack</summary>
             <div className="disclosure-body">
-              <table className="graph-table">
+              <table className="aan-table">
                 <caption>Each input file, its digest, its size and where to download it.</caption>
                 <thead>
                   <tr>
@@ -282,7 +326,12 @@ export default async function DevelopersPage({
                       <td>
                         <Identifier value={file.sha256} label={file.path + ' hash'} kind="proof" />
                       </td>
-                      <td><code className="mono">{file.url}</code></td>
+                      <td>
+                        <a className="mono" data-interface="true" href={file.url}>
+                          <span aria-hidden="true">{file.url}</span>
+                          <span className="sr-only">{'Open ' + file.path}</span>
+                        </a>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -295,7 +344,7 @@ export default async function DevelopersPage({
           <EvidenceUnavailable
             result={inputPack}
             heading="Input pack not read"
-            what="No input file is listed, because the input-pack inventory could not be read from this Publication."
+            what="No input file is listed."
           />
         </div>
       )}
@@ -303,8 +352,13 @@ export default async function DevelopersPage({
       <section className="region" aria-labelledby="aan-verify">
         <div className="region-head">
           <h2 id="aan-verify">Verify the signature under a key you already hold</h2>
-          <p className="sec-ink prose">{INTEGRITY_LANGUAGE.trustAnchor}</p>
         </div>
+
+        {selection.state === 'ok' && schemas.state === 'ok' ? (
+          <PublicationBoundary selection={selection.value} evidence={schemas.value.evidence} />
+        ) : null}
+
+        <p className="sec-ink prose">{INTEGRITY_LANGUAGE.trustAnchor}</p>
 
         <div className="proof-block">
           <p className="prose">{INTEGRITY_LANGUAGE.proves}</p>
@@ -330,32 +384,19 @@ export default async function DevelopersPage({
         <ol className="limits">
           <li>
             <span className="cap">1 · Take the inputs, not the outputs</span>
-            <span>
-              {'Download the input pack above and check every file against its digest. The '
-                + 'recompute must start from those bytes, not from the derived artifacts.'}
-            </span>
+            <span>Download the input pack and check every file against its digest.</span>
           </li>
           <li>
             <span className="cap">2 · Pin the Method release</span>
-            <span>
-              {'Check out the source commit and lockfile digests named on the Method surface, on '
-                + 'the runtime it records. A different Method is expected to produce a different '
-                + 'Publication.'}
-            </span>
+            <span>Check out the source commit, lockfiles and runtime named on the Method surface.</span>
           </li>
           <li>
             <span className="cap">3 · Run it with no network</span>
-            <span>
-              {'The recompute reads the input pack and nothing else. If it reaches the network, '
-                + 'it is not reproducing this Publication, it is producing a new one.'}
-            </span>
+            <span>The recompute reads the input pack and nothing else.</span>
           </li>
           <li>
             <span className="cap">4 · Compare identifiers, not screenshots</span>
-            <span>
-              {'The Publication identifier is the digest of the canonical core manifest. If it '
-                + 'matches, the same inputs and the same Method produced the same bytes.'}
-            </span>
+            <span>The Publication identifier is the digest of the canonical core manifest.</span>
           </li>
         </ol>
 

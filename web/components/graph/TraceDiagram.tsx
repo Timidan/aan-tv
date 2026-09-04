@@ -28,7 +28,7 @@ export function TraceDiagram({
   return (
     <section className="graph-shell" aria-labelledby={headingId}>
       <div className="region-head">
-        <h3 id={headingId}>{kind.label}</h3>
+        <h2 id={headingId}>{kind.label}</h2>
         <p className="sec-ink prose">{kind.meaning}</p>
       </div>
 

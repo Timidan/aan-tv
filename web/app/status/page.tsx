@@ -2,16 +2,18 @@ import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { StaleMonitorState } from '@/components/states/StaleMonitorState.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { ClockPair } from '@/components/status/ClockPair.tsx';
-import { MonitorStateBadge, monitorStateMeaning } from '@/components/status/MonitorStateBadge.tsx';
+import { monitorStateMeaning } from '@/components/status/MonitorStateBadge.tsx';
+import { StatusInstrument } from '@/components/status/StatusInstrument.tsx';
 import { parseNetworkSnapshot } from '@/lib/api/network.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
 import { monitorFreshness } from '@/lib/format/time.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * Status.
@@ -30,6 +32,13 @@ import { monitorFreshness } from '@/lib/format/time.ts';
  */
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = surfaceMetadata({
+  title: 'Status',
+  path: '/status',
+  description:
+    'The live monitor, source health at capture, and the current Publication pointer, kept apart. A newer monitor time never means newer evidence.',
+});
 
 export default async function StatusPage({
   searchParams,
@@ -52,29 +61,59 @@ export default async function StatusPage({
       context={context}
       path="/status"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/status"
           eyebrow="Status"
           headline={<>Live monitor,<br />and published<br />evidence</>}
-          deck={
-            <>
-              The monitor reports on itself and on the source it can reach. Published evidence is
-              sealed in a Publication. A newer monitor time never means newer evidence, and the two
-              are never shown as one reading.
-            </>
+          deck="A newer monitor time never means newer evidence, and the two are never shown as one reading."
+          instrumentLabel="The two clocks, drawn as two separate dials"
+          instrument={
+            <StatusInstrument
+              evidence={network.state === 'ok' ? network.value.evidence : null}
+              monitor={monitor.state === 'ok' ? monitor.value : null}
+              monitorMaxAgeMs={context.monitorMaxAgeMs}
+              now={context.now}
+            />
           }
-          strips={[
+          panels={[
             {
-              label: 'Live monitor state',
-              content: monitor.state === 'ok'
-                ? (
-                  <MonitorStateBadge
-                    state={monitor.value.state}
-                    reasonCodes={monitor.value.reasonCodes}
-                  />
-                )
-                : <span className="tag tag-unknown">Monitor state not read</span>,
+              key: 'monitor-state',
+              name: 'Monitor state',
+              reading: 'operational',
+              kind: 'term',
+              value: monitor.state === 'ok' ? monitor.value.state.split('_').join(' ') : null,
+              scope: 'What the monitor reports about itself',
+              note: monitor.state === 'ok'
+                ? monitorStateMeaning(monitor.value.state)
+                : 'monitor not read · published evidence unchanged',
+            },
+            {
+              key: 'reasons',
+              name: 'Reason codes',
+              reading: 'operational',
+              kind: 'term',
+              value: monitor.state === 'ok'
+                ? (monitor.value.reasonCodes.length === 0
+                  ? 'None recorded'
+                  : monitor.value.reasonCodes.join(', '))
+                : null,
+              scope: 'Recorded in the last check',
+              note: 'the monitor’s own note, not part of any Publication',
+            },
+            {
+              key: 'capture',
+              name: 'Capture state at publication',
+              reading: 'declared',
+              kind: 'term',
+              value: network.state === 'ok' ? network.value.source.captureState : null,
+              scope: 'Sealed inside this Publication',
+              note: network.state === 'ok'
+                ? 'cannot move without a different Publication'
+                : 'Publication not read',
             },
           ]}
+          panelsLabel="Operational readings and the sealed capture state"
           controls={
             <AudienceSwitch audience={context.audience} basePath="/status" pin={context.pin} />
           }
@@ -92,13 +131,7 @@ export default async function StatusPage({
         <section className="region" aria-labelledby="aan-monitor">
           <div className="region-head">
             <h2 id="aan-monitor">The live monitor</h2>
-            <p className="sec-ink prose">
-              {'This is an operational document. It is written by the monitor, it is not part of '
-                + 'any Publication, and it carries no observation count of its own.'}
-            </p>
           </div>
-
-          <p className="prose">{monitorStateMeaning(monitor.value.state)}</p>
 
           <KeyValueList
             columns
@@ -151,7 +184,7 @@ export default async function StatusPage({
           <EvidenceUnavailable
             result={monitor}
             heading="Live monitor not read"
-            what="The operational clock could not be read. This says nothing about published evidence, which is unchanged."
+            what="Operational clock not read. Published evidence is unchanged."
           />
         </div>
       )}
@@ -160,9 +193,7 @@ export default async function StatusPage({
         <div className="region-head">
           <h2 id="aan-pointer">What the monitor projects as current</h2>
           <p className="sec-ink prose">
-            {'The monitor records which Publication it last projected as current. That is the '
-              + 'monitor’s own note. The authority for the current Publication is the signed '
-              + 'current index, read separately below.'}
+            The monitor’s own note. The authority is the signed current index, read separately below.
           </p>
         </div>
         {monitor.state === 'ok' ? (
@@ -189,7 +220,7 @@ export default async function StatusPage({
             ]}
           />
         ) : (
-          <p className="sec-ink prose">The monitor document was not read, so it projects nothing here.</p>
+          <p className="sec-ink prose">Monitor not read.</p>
         )}
       </section>
 
@@ -201,9 +232,7 @@ export default async function StatusPage({
             <div className="region-head">
               <h2 id="aan-capture-health">Source health at capture</h2>
               <p className="sec-ink prose">
-                {'What the capture recorded about the source when this Publication’s evidence was '
-                  + 'taken. It is sealed inside the Publication, so it cannot move without '
-                  + 'producing a different Publication, and it is not the live state above.'}
+                Sealed inside this Publication at capture. Not the live state above.
               </p>
             </div>
             <KeyValueList
@@ -239,7 +268,7 @@ export default async function StatusPage({
           <EvidenceUnavailable
             result={network}
             heading="Published evidence not read"
-            what="No publication boundary or capture health is shown, because the Publication could not be read."
+            what="No capture health is shown."
           />
         </div>
       ) : null}

@@ -15,6 +15,19 @@ import type { Edition } from '@/lib/api/editorial.ts';
  * everywhere. Nothing in an Edition changes what a Publication says.
  */
 
+/**
+ * The same boundary at orientation length.
+ *
+ * The Editions index states it in the Control Room frame, where the deck is one
+ * short orientation rather than the full statement the Edition itself carries.
+ * It keeps every load-bearing part: human interpretation, one Publication, a
+ * named approver, per-claim references, and that it adds no evidence.
+ */
+export const EDITION_BOUNDARY_BRIEF =
+  'An Edition is human interpretation: bound to one evidence Publication, approved by a named '
+  + 'person, referenced claim by claim. It adds no evidence and changes nothing that Publication '
+  + 'says.';
+
 export const EDITION_BOUNDARY =
   'An Edition is human interpretation. It is bound to one evidence Publication, approved by a named person, and every factual statement in it carries a reference into that Publication. It does not add evidence, and it does not change what the Publication says.';
 

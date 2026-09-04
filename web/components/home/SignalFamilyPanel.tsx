@@ -244,7 +244,11 @@ function ComparisonTile({
   const measure = signal.measure;
   if (measure.kind !== 'comparison') return null;
   return (
-    <li className="measure" data-signal-series={signal.seriesId}>
+    <li
+      className="measure"
+      id={'series-' + signal.seriesId}
+      data-signal-series={signal.seriesId}
+    >
       <span className="num">
         {formatCount(measure.current)}
         <span className="sec-ink" style={{ fontSize: '18px' }}>
@@ -283,8 +287,7 @@ function comparisonSentence(
     : measure.comparisonKind === 'both_zero'
     ? 'Both windows hold none. Each was measured, not withheld.'
     : 'The previous window held none, so there is no baseline to compare against.';
-  return direction
-    + ' This compares two counted windows. It is not a trend, and it says nothing about why.';
+  return direction + ' It is not a trend, and it says nothing about why.';
 }
 
 /**
@@ -298,26 +301,26 @@ function comparisonSentence(
  */
 export const UNAVAILABLE_REASON_TEXT: Readonly<Record<string, string>> = {
   expression_source_not_in_capture_contract:
-    'The capture contract for this Publication does not cover this channel, so nothing about it was read.',
+    'The capture contract does not cover this channel.',
   historical_registry_snapshot_not_captured:
-    'The capture holds no registry snapshot at the earlier cutoff, so there is no earlier figure to read.',
+    'No registry snapshot at the earlier cutoff.',
   paired_signal_unavailable:
-    'The signal this one is measured against has no measurement, so this one has none either.',
+    'The signal it is measured against has no measurement.',
   zero_registered_application_denominator:
-    'The set this share divides by held nothing, so the share has no value rather than a value of zero.',
+    'The set it divides by held nothing, so the share has no value.',
   zero_participating_application_denominator:
-    'The set this share divides by held nothing, so the share has no value rather than a value of zero.',
+    'The set it divides by held nothing, so the share has no value.',
 };
 
 export function unavailableReason(signal: Signal): string {
   const specific = signal.reasonCodes
     .map((code) => UNAVAILABLE_REASON_TEXT[code])
     .filter((sentence): sentence is string => sentence !== undefined);
-  const named = 'This Publication carries no measurement for '
-    + metricLabel(signal.metric).toLowerCase() + '. That is not a zero.';
+  const named = 'No measurement for ' + metricLabel(signal.metric).toLowerCase()
+    + '. That is not a zero.';
   const reasons = signal.reasonCodes.length === 0
-    ? ' No reason code was recorded.'
-    : ' Recorded reason: ' + signal.reasonCodes.join(', ') + '.';
+    ? ' No reason code recorded.'
+    : ' Reason: ' + signal.reasonCodes.join(', ') + '.';
   return named + reasons + (specific.length === 0 ? '' : ' ' + specific.join(' '));
 }
 

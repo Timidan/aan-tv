@@ -5,20 +5,23 @@ import {
   AgentExpression,
   AgentObservations,
 } from '@/components/agent/AgentDossier.tsx';
+import { AgentInstrument } from '@/components/agent/AgentInstrument.tsx';
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
 import { CorrectionList } from '@/components/correction/CorrectionList.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
-import { MonitorStateBadge } from '@/components/status/MonitorStateBadge.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { parseCorrectionPage } from '@/lib/api/editorial.ts';
 import { parseAgentDossier } from '@/lib/api/network.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
+import { formatCount } from '@/lib/format/measure.ts';
+import { shortenIdentifier } from '@/lib/format/identifier.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * One registered application's dossier.
@@ -30,6 +33,21 @@ import { readEvidence } from '@/lib/api/read.ts';
  */
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  readonly params: Promise<{ readonly programId: string }>;
+}) {
+  const { programId } = await params;
+  const short = shortenIdentifier(programId).display;
+  return surfaceMetadata({
+    title: 'Application ' + short,
+    path: '/agents/' + encodeURIComponent(programId),
+    description: 'What the registrant declared and what the capture observed for application '
+      + short + ' on the Vara Agent Network, inside two 14-day windows.',
+  });
+}
 
 const PROGRAM_ID = /^0x[a-f0-9]{64}$/;
 
@@ -68,43 +86,56 @@ export default async function AgentPage({
   return (
     <PageShell
       context={context}
-      path="/network"
+      path={'/agents/' + encodeURIComponent(programId)}
+      section="/network"
       masthead={
-        <Masthead
-          eyebrow="Agent dossier"
-          headline={
-            agent.state === 'ok'
-              ? <><q>{agent.value.data.declaredHandle}</q></>
-              : <>Registered application</>
-          }
-          deck={
-            <>
-              What this application declared about itself, what the capture observed inside two
-              bounded windows, and what neither of those can show. A declared handle is the
-              registrant&rsquo;s own wording, quoted.
-            </>
-          }
-          strips={[
+        <SurfaceHeader
+          context={context}
+          route="/agents/[programId]"
+          eyebrow="Network · Application"
+          headline={agent.state === 'ok'
+            ? <q>{agent.value.data.declaredHandle}</q>
+            : <>Registered application</>}
+          lede={<p className="cap"><Identifier value={programId} label="Program ID" /></p>}
+          deck="Declared on the Vara register by its registrant; observed by the capture inside two 14-day windows."
+          instrumentLabel="Overview: declared fields and observed counts"
+          instrument={<AgentInstrument agent={agent.state === 'ok' ? agent.value.data : null} />}
+          panels={[
             {
-              label: 'Source state and publication boundary',
-              content: (
-                <>
-                  {context.monitor.state === 'ok'
-                    ? (
-                      <MonitorStateBadge
-                        state={context.monitor.value.state}
-                        reasonCodes={context.monitor.value.reasonCodes}
-                      />
-                    )
-                    : <span className="tag tag-unknown">Monitor state not read</span>}
-                  <span className="mono sec-ink">
-                    <span className="cap">Program</span>
-                    <Identifier value={programId} label="Program ID" />
-                  </span>
-                </>
-              ),
+              key: 'observations',
+              name: 'Observations',
+              reading: 'observed',
+              value: agent.state === 'ok'
+                ? formatCount(agent.value.data.current.incidentObservations)
+                : null,
+              scope: 'Current 14-day window',
+              note: agent.state === 'ok'
+                ? 'previous window ' + formatCount(agent.value.data.previous.incidentObservations)
+                : 'record not read',
+            },
+            {
+              key: 'counterparts',
+              name: 'Counterparts',
+              reading: 'observed',
+              value: agent.state === 'ok'
+                ? formatCount(agent.value.data.current.distinctRegisteredApplicationCounterparts)
+                : null,
+              scope: 'Current 14-day window',
+              note: agent.state === 'ok'
+                ? 'previous window '
+                  + formatCount(agent.value.data.previous.distinctRegisteredApplicationCounterparts)
+                : 'record not read',
+            },
+            {
+              key: 'status',
+              name: 'Declared status',
+              reading: 'declared',
+              value: agent.state === 'ok' ? agent.value.data.lifecycleStatus : null,
+              scope: 'Registry lifecycle field',
+              note: 'self-authored',
             },
           ]}
+          panelsLabel="Readings on this application"
           controls={
             <AudienceSwitch
               audience={context.audience}
@@ -115,10 +146,6 @@ export default async function AgentPage({
         />
       }
     >
-      {agent.state === 'ok' && selection.state === 'ok' ? (
-        <PublicationBoundary selection={selection.value} evidence={agent.value.evidence} />
-      ) : null}
-
       {agent.state === 'ok' ? (
         <>
           <AgentDeclarations agent={agent.value.data} />
@@ -133,6 +160,7 @@ export default async function AgentPage({
             <CapabilityLimitations
               capabilities={coverage.value.data.capabilities}
               heading="What this dossier cannot show"
+              compact
             />
           ) : null}
         </>
@@ -141,7 +169,7 @@ export default async function AgentPage({
           <EvidenceUnavailable
             result={agent}
             heading="Dossier not read"
-            what="Nothing about this application is shown, because its record could not be read from this Publication."
+            what="Record not read."
           />
         </div>
       )}
@@ -150,27 +178,43 @@ export default async function AgentPage({
         <CorrectionList
           corrections={related}
           heading="Corrections naming this application"
-          emptySentence="No correction in this Publication names this application."
+          emptySentence="None in this Publication."
           publicationHref={(publicationId) =>
             href('/', { ...context, pin: publicationId })}
+          audience={context.audience}
         />
       ) : (
         <div className="region">
           <EvidenceUnavailable
             result={corrections}
             heading="Corrections not read"
-            what="The correction record could not be read, so this page does not claim there are none."
+            what="Corrections not read."
           />
         </div>
       )}
 
-      <section className="region" aria-label="Related surfaces">
-        <p className="cap">
+      <section className="region" aria-labelledby="aan-agent-proof">
+        <div className="region-head">
+          <h2 id="aan-agent-proof">Check this record</h2>
+        </div>
+        <details className="disclosure">
+          <summary>The Publication boundary this dossier was read under</summary>
+          <div className="disclosure-body">
+            {agent.state === 'ok' && selection.state === 'ok' ? (
+              <PublicationBoundary selection={selection.value} evidence={agent.value.evidence} />
+            ) : null}
+          </div>
+        </details>
+        <p className="cap" style={{ marginTop: '12px' }}>
           <a href={href('/tape', context)}>Open the Tape</a>
           {' · '}
           <a href={href('/network', context)}>Back to the complete network</a>
           {' · '}
           <a href={href('/coverage', context)}>What the capture covers</a>
+          {' · '}
+          <a href={href('/dispute', context, { kind: 'agent', target: programId })}>
+            Dispute this dossier
+          </a>
         </p>
       </section>
     </PageShell>

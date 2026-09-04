@@ -1,15 +1,17 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
-import { MonitorStateBadge } from '@/components/status/MonitorStateBadge.tsx';
 import { TapeList } from '@/components/tape/TapeList.tsx';
+import { TapeTimeline } from '@/components/tape/TapeTimeline.tsx';
 import { ROUTES } from '@/lib/api/contracts/routes.ts';
 import { parseTapePage } from '@/lib/api/observation.ts';
 import { href, param, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
+import { formatCount } from '@/lib/format/measure.ts';
+import { buildTimeline } from '@/lib/tape/timeline.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * The Tape.
@@ -24,6 +26,13 @@ import { readEvidence } from '@/lib/api/read.ts';
  */
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = surfaceMetadata({
+  title: 'Tape',
+  path: '/tape',
+  description:
+    'Queued-message observations in Publication order: one row per record the captured source exposed.',
+});
 
 const PAGE_SIZE = 25;
 
@@ -42,61 +51,82 @@ export default async function TapePage({
     })
     : context.selection;
 
+  // The rail restates, as figures, exactly what the timeline draws as a shape,
+  // so the picture and the numbers on this screen cannot disagree. All of it is
+  // about this page of the Tape and says so; none of it is a total.
+  const timeline = tape.state === 'ok'
+    ? buildTimeline(
+      tape.value.data.items,
+      tape.value.evidence.windows.current.start,
+      tape.value.evidence.windows.current.end,
+    )
+    : null;
+
+  const panels = [
+    {
+      key: 'on-page',
+      name: 'Observations on this page',
+      reading: 'observed' as const,
+      value: tape.state === 'ok' ? formatCount(tape.value.data.items.length) : null,
+      scope: 'One page of the Tape',
+      note: tape.state === 'ok' ? 'in Publication order' : 'Tape not read',
+    },
+    {
+      key: 'in-window',
+      name: 'Inside the current window',
+      reading: 'observed' as const,
+      value: timeline === null ? null : formatCount(timeline.counted),
+      scope: 'Of the records on this page',
+      note: timeline === null
+        ? 'window not read'
+        : formatCount(timeline.outsideWindow) + ' on this page outside the window',
+    },
+    {
+      key: 'more',
+      name: 'More of this Publication',
+      reading: 'operational' as const,
+      value: tape.state === 'ok'
+        ? (tape.value.data.nextCursor === null ? 'Last page' : 'More pages')
+        : null,
+      scope: 'The interface cursor',
+      note: 'cursor pinned to this Publication',
+    },
+  ];
+
   return (
     <PageShell
       context={context}
       path="/tape"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/tape"
           eyebrow="Tape"
           headline={<>Every observation,<br />in order</>}
-          deck={
-            <>
-              One row is one queued-message record the captured source exposed. The wording is the
-              record, not a summary of it, and every row links to the exact captured bytes it came
-              from.
-            </>
-          }
-          strips={[
-            {
-              label: 'Source state and publication boundary',
-              content: (
-                <>
-                  {context.monitor.state === 'ok'
-                    ? (
-                      <MonitorStateBadge
-                        state={context.monitor.value.state}
-                        reasonCodes={context.monitor.value.reasonCodes}
-                      />
-                    )
-                    : <span className="tag tag-unknown">Monitor state not read</span>}
-                  {context.selection.state === 'ok' ? (
-                    <span className="mono sec-ink">
-                      <span className="cap">Publication</span>
-                      <Identifier
-                        value={context.selection.value.publicationId}
-                        label="Publication ID"
-                        kind="proof"
-                      />
-                    </span>
-                  ) : null}
-                </>
-              ),
-            },
-          ]}
+          deck="One row is one queued-message record the captured source exposed."
+          instrumentLabel="This page of observations, laid out across the current window"
+          instrument={tape.state === 'ok' ? (
+            <TapeTimeline
+              entries={tape.value.data.items}
+              windowStart={tape.value.evidence.windows.current.start}
+              windowEnd={tape.value.evidence.windows.current.end}
+            />
+          ) : (
+            <p className="sec-ink">Tape not read. Nothing is drawn in its place.</p>
+          )}
+          panels={panels}
+          panelsLabel="Readings on this page of the Tape"
           controls={
-            <AudienceSwitch audience={context.audience} basePath="/tape" pin={context.pin} />
+            <AudienceSwitch
+              audience={context.audience}
+              basePath="/tape"
+              pin={context.pin}
+              keep={{ cursor }}
+            />
           }
         />
       }
     >
-      {tape.state === 'ok' && context.selection.state === 'ok' ? (
-        <PublicationBoundary
-          selection={context.selection.value}
-          evidence={tape.value.evidence}
-        />
-      ) : null}
-
       {tape.state === 'ok' ? (
         <>
           <TapeList
@@ -108,16 +138,25 @@ export default async function TapePage({
             agentHref={(programId) => href('/agents/' + encodeURIComponent(programId), context)}
           />
 
-          <section className="region" aria-labelledby="aan-tape-feed">
+          <section className="region" aria-labelledby="aan-tape-proof">
             <div className="region-head">
-              <h2 id="aan-tape-feed">Feed</h2>
-              <p className="sec-ink prose">
-                {'The feed carries the same Observations and the same Publication boundary as '
-                  + 'this page. Each item names the Publication it was read from, so a feed '
-                  + 'reader sees the boundary too and cannot merge two of them.'}
-              </p>
+              <h2 id="aan-tape-proof">Check this page</h2>
             </div>
-            <pre className="cmd">{ROUTES.getTapeFeed.path}</pre>
+            <details className="disclosure">
+              <summary>The Publication boundary this page was read under, and the feed</summary>
+              <div className="disclosure-body">
+                {context.selection.state === 'ok' ? (
+                  <PublicationBoundary
+                    selection={context.selection.value}
+                    evidence={tape.value.evidence}
+                  />
+                ) : null}
+                <p className="sec-ink prose">
+                  The feed carries the same Observations and names the same Publication.
+                </p>
+                <pre className="cmd">{ROUTES.getTapeFeed.path}</pre>
+              </div>
+            </details>
           </section>
 
           <nav className="region" aria-label="Tape pages">
@@ -145,7 +184,7 @@ export default async function TapePage({
           <EvidenceUnavailable
             result={tape}
             heading="Tape not read"
-            what="No observation is listed, because the Tape could not be read from this Publication."
+            what="No observation is listed."
           />
         </div>
       )}

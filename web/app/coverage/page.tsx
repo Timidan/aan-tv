@@ -1,8 +1,9 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
+import { CapabilityMatrix } from '@/components/coverage/CapabilityMatrix.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
@@ -15,6 +16,7 @@ import {
   type Signal,
 } from '@/lib/api/signals.ts';
 import { formatCount } from '@/lib/format/measure.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * Coverage.
@@ -29,6 +31,13 @@ import { formatCount } from '@/lib/format/measure.ts';
  */
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = surfaceMetadata({
+  title: 'Coverage',
+  path: '/coverage',
+  description:
+    'What this product measures, what it does not, and the derivation and exclusions behind every signal the Publication carries.',
+});
 
 /** How a capability state reads, and what it licenses a surface to say. */
 const CAPABILITY_STATE_TEXT: Readonly<Record<string, string>> = {
@@ -55,95 +64,126 @@ export default async function CoveragePage({
       context={context}
       path="/coverage"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/coverage"
           eyebrow="Coverage"
           headline={<>What the capture<br />can and cannot<br />answer</>}
-          deck={
-            <>
-              The capability contract is captured evidence: it records what the source was probed
-              for and what it reported. Everything this product does not publish traces back to a
-              line on this page.
-            </>
+          deck="Everything this product does not publish traces back to a line on this page."
+          instrumentLabel="Every capability probed for this Publication"
+          instrument={
+            <CapabilityMatrix
+              capabilities={coverage.state === 'ok' ? coverage.value.data.capabilities : null}
+            />
           }
+          panels={[
+            {
+              key: 'probed',
+              name: 'Capabilities probed',
+              reading: 'observed',
+              value: coverage.state === 'ok'
+                ? formatCount(coverage.value.data.capabilities.length)
+                : null,
+              scope: 'Recorded by the capability contract',
+              note: coverage.state === 'ok' ? 'probe set and schema hashed' : 'not read',
+            },
+            {
+              key: 'records',
+              name: 'Signal records carried',
+              reading: 'observed',
+              value: coverage.state === 'ok' ? formatCount(signals.length) : null,
+              scope: 'In this Publication, in every lens',
+              note: 'a record with no measurement is never a zero',
+            },
+            {
+              key: 'source',
+              name: 'Probed source',
+              reading: 'operational',
+              value: coverage.state === 'ok' ? coverage.value.data.sourceId : null,
+              scope: 'At the time the contract was taken',
+              note: 'what the probe reported, never a judgment',
+            },
+          ]}
+          panelsLabel="Readings on the capability contract"
           controls={
             <AudienceSwitch audience={context.audience} basePath="/coverage" pin={context.pin} />
           }
         />
       }
     >
-      {coverage.state === 'ok' && context.selection.state === 'ok' ? (
-        <PublicationBoundary
-          selection={context.selection.value}
-          evidence={coverage.value.evidence}
-        />
-      ) : null}
-
       {coverage.state === 'ok' ? (
         <>
           <section className="region" aria-labelledby="aan-capability-contract">
             <div className="region-head">
-              <h2 id="aan-capability-contract">The capability contract</h2>
-              <p className="sec-ink prose">
-                {'Probed against ' + coverage.value.data.sourceId + ' at '}
-                <time dateTime={coverage.value.data.observedAt}>
-                  {coverage.value.data.observedAt}
-                </time>
-                {'. The probe set and the source schema are hashed, so this contract can be '
-                  + 'compared with the one a later capture recorded.'}
-              </p>
+              <h2 id="aan-capability-contract">The capability contract, line by line</h2>
             </div>
+            <details className="disclosure">
+              <summary>Every capability, with the state and reason the contract recorded</summary>
+              <div className="disclosure-body">
+                <p className="cap">
+                  {'Probed against ' + coverage.value.data.sourceId + ' at '}
+                  <time dateTime={coverage.value.data.observedAt}>
+                    {coverage.value.data.observedAt}
+                  </time>
+                </p>
+                <table className="aan-table">
+                  <caption>
+                    Every capability probed for this Publication, with the state and reason the
+                    contract recorded.
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Capability</th>
+                      <th scope="col">State</th>
+                      <th scope="col">What that means</th>
+                      <th scope="col" className="dev-only">Reason code</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {coverage.value.data.capabilities.map((capability) => (
+                      <tr key={capability.key}>
+                        <th scope="row">{capability.key}</th>
+                        <td>
+                          <span
+                            className={capability.state === 'available'
+                              ? 'tag tag-proof'
+                              : 'tag tag-unknown'}
+                          >
+                            {capability.state.split('_').join(' ')}
+                          </span>
+                        </td>
+                        <td>
+                          {CAPABILITY_STATE_TEXT[capability.state]
+                            ?? 'State recorded by the probe.'}
+                        </td>
+                        <td className="dev-only">{capability.reasonCode}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
 
-            <table className="graph-table">
-              <caption>
-                Every capability probed for this Publication, with the state and reason the
-                contract recorded.
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Capability</th>
-                  <th scope="col">State</th>
-                  <th scope="col">What that means</th>
-                  <th scope="col" className="dev-only">Reason code</th>
-                </tr>
-              </thead>
-              <tbody>
-                {coverage.value.data.capabilities.map((capability) => (
-                  <tr key={capability.key}>
-                    <th scope="row">{capability.key}</th>
-                    <td>
-                      <span
-                        className={capability.state === 'available' ? 'tag tag-proof' : 'tag tag-unknown'}
-                      >
-                        {capability.state.split('_').join(' ')}
-                      </span>
-                    </td>
-                    <td>{CAPABILITY_STATE_TEXT[capability.state] ?? 'State recorded by the probe.'}</td>
-                    <td className="dev-only">{capability.reasonCode}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <div className="proof-block dev-only" style={{ marginTop: '14px' }}>
-              <span className="cap">Source schema · SHA-256</span>
-              <Identifier
-                value={coverage.value.data.schemaSha256}
-                label="Source schema hash"
-                kind="proof"
-              />
-              <span className="cap">Probe query set · SHA-256</span>
-              <Identifier
-                value={coverage.value.data.querySetSha256}
-                label="Query set hash"
-                kind="proof"
-              />
-              <span className="cap">Coverage contract · SHA-256</span>
-              <Identifier
-                value={coverage.value.data.coverageContractSha256}
-                label="Coverage contract hash"
-                kind="proof"
-              />
-            </div>
+                <div className="proof-block dev-only" style={{ marginTop: '14px' }}>
+                  <span className="cap">Source schema · SHA-256</span>
+                  <Identifier
+                    value={coverage.value.data.schemaSha256}
+                    label="Source schema hash"
+                    kind="proof"
+                  />
+                  <span className="cap">Probe query set · SHA-256</span>
+                  <Identifier
+                    value={coverage.value.data.querySetSha256}
+                    label="Query set hash"
+                    kind="proof"
+                  />
+                  <span className="cap">Coverage contract · SHA-256</span>
+                  <Identifier
+                    value={coverage.value.data.coverageContractSha256}
+                    label="Coverage contract hash"
+                    kind="proof"
+                  />
+                </div>
+              </div>
+            </details>
           </section>
 
           {SIGNAL_FAMILY_ORDER.map((family) => (
@@ -158,18 +198,38 @@ export default async function CoveragePage({
           <section className="region" aria-labelledby="aan-exclusions">
             <div className="region-head">
               <h2 id="aan-exclusions">Exclusions, by signal</h2>
-              <p className="sec-ink prose">
-                {'A measured signal states how many candidates it started from and how many it '
-                  + 'counted. The difference is listed here with the reason for each exclusion, '
-                  + 'so a count can be checked against the set it came from. A signal with no '
-                  + 'measurement carries no accounting at all, and none is invented for it.'}
-              </p>
             </div>
-            <ExclusionTable signals={signals} />
+            <details className="disclosure">
+              <summary>
+                Candidates each signal left out, and the reason recorded for leaving them out
+              </summary>
+              <div className="disclosure-body">
+                <p className="cap">
+                  {'A measured signal states how many candidates it started from and how many it '
+                    + 'counted. A signal with no measurement carries no accounting at all, and '
+                    + 'none is invented for it.'}
+                </p>
+                <ExclusionTable signals={signals} />
+              </div>
+            </details>
           </section>
 
-          <section className="region" aria-label="Related surfaces">
-            <p className="cap">
+          <section className="region" aria-labelledby="aan-coverage-proof">
+            <div className="region-head">
+              <h2 id="aan-coverage-proof">Check this contract</h2>
+            </div>
+            <details className="disclosure">
+              <summary>The Publication boundary this contract was read under</summary>
+              <div className="disclosure-body">
+                {context.selection.state === 'ok' ? (
+                  <PublicationBoundary
+                    selection={context.selection.value}
+                    evidence={coverage.value.evidence}
+                  />
+                ) : null}
+              </div>
+            </details>
+            <p className="cap" style={{ marginTop: '12px' }}>
               <a href={href('/method', context)}>The rules these signals follow</a>
               {' · '}
               <a href={href('/developers', context)}>The schemas and the input pack</a>
@@ -181,7 +241,7 @@ export default async function CoveragePage({
           <EvidenceUnavailable
             result={coverage}
             heading="Coverage not read"
-            what="No capability or derivation is shown, because the coverage document could not be read from this Publication."
+            what="No capability or derivation is shown."
           />
         </div>
       )}
@@ -216,7 +276,7 @@ function ExclusionTable({ signals }: { readonly signals: readonly Signal[] }) {
   }
 
   return (
-    <table className="graph-table">
+    <table className="aan-table">
       <caption>Candidates each signal left out, and the reason recorded for leaving them out.</caption>
       <thead>
         <tr>

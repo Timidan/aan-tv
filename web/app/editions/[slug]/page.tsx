@@ -6,12 +6,14 @@ import { EditionHeader } from '@/components/edition/EditionHeader.tsx';
 import { EvidenceRefList } from '@/components/edition/EvidenceRefList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { parseCorrectionPage, parseEdition } from '@/lib/api/editorial.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
+import { formatCount } from '@/lib/format/measure.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * One Edition.
@@ -27,6 +29,19 @@ import { readEvidence } from '@/lib/api/read.ts';
  */
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+}: {
+  readonly params: Promise<{ readonly slug: string }>;
+}) {
+  const { slug } = await params;
+  return surfaceMetadata({
+    title: 'Edition ' + slug,
+    path: '/editions/' + encodeURIComponent(slug),
+    description: 'An Edition bound to one evidence Publication, approved by a named person and referenced claim by claim.',
+  });
+}
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -60,18 +75,63 @@ export default async function EditionPage({
   return (
     <PageShell
       context={context}
-      path="/editions"
+      path={'/editions/' + encodeURIComponent(slug)}
+      section="/editions"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/editions/[slug]"
           eyebrow="Edition"
-          headline={<>{edition.state === 'ok' ? edition.value.data.title : 'Edition'}</>}
-          deck={
-            <>
-              {edition.state === 'ok'
-                ? edition.value.data.summary
-                : 'This Edition could not be read from the selected Publication.'}
-            </>
-          }
+          headline={edition.state === 'ok' ? edition.value.data.title : 'Edition'}
+          instrumentWidth="full"
+          instrumentLabel="The approval and the evidence this account was written against"
+          instrument={edition.state === 'ok' ? (
+            <div className="edition-plate">
+              <p className="edition-plate-summary">{edition.value.data.summary}</p>
+              <EditionHeader
+                edition={edition.value.data}
+                publicationHref={(publicationId) =>
+                  href('/', { ...context, pin: publicationId })}
+              />
+            </div>
+          ) : (
+            <p className="sec-ink">
+              {'This Edition could not be read from the selected Publication, so nothing about '
+                + 'it is shown.'}
+            </p>
+          )}
+          panels={[
+            {
+              key: 'approved-by',
+              name: 'Approved by',
+              reading: 'declared',
+              value: edition.state === 'ok' ? edition.value.data.approval.approvedBy : null,
+              scope: 'A named person, against this evidence',
+              note: 'An Edition exists only once a named person has approved it. It is a human '
+                + 'account, not a derived result.',
+            },
+            {
+              key: 'refs',
+              name: 'Evidence references',
+              reading: 'declared',
+              value: edition.state === 'ok'
+                ? formatCount(edition.value.data.evidenceRefs.length)
+                : null,
+              scope: 'Named by this account',
+              note: 'Every reference carries the Publication it points into, so following one '
+                + 'keeps a reader inside the evidence this Edition was approved against.',
+            },
+            {
+              key: 'bound',
+              name: 'Bound to',
+              reading: 'declared',
+              value: 'One Publication',
+              scope: 'The evidence this account was written from',
+              note: 'An Edition is bound to one Publication and can never be read as a statement '
+                + 'about current evidence.',
+            },
+          ]}
+          panelsLabel="Readings on this Edition"
           controls={
             <AudienceSwitch
               audience={context.audience}
@@ -84,41 +144,29 @@ export default async function EditionPage({
     >
       {edition.state === 'ok' ? (
         <>
-          <EditionHeader
-            edition={edition.value.data}
-            publicationHref={(publicationId) => href('/', { ...context, pin: publicationId })}
-          />
-
-          {selection.state === 'ok' ? (
-            <PublicationBoundary
-              selection={selection.value}
-              evidence={edition.value.evidence}
-            />
-          ) : null}
-
-          <section className="region" aria-labelledby="aan-edition-body">
+          <article className="region edition-article" aria-labelledby="aan-edition-body">
             <div className="region-head">
               <h2 id="aan-edition-body">The account</h2>
-              <p className="sec-ink prose">
-                {'Written by a person and approved as written. It is rendered as plain blocks: '
-                  + 'no markup from the approved text reaches this page, and no link inside it '
-                  + 'is followed.'}
-              </p>
             </div>
-            <div className="prose">
+            <div className="edition-column">
               <EditionBody markdown={edition.value.data.bodyMarkdown} />
             </div>
-          </section>
+            <p className="cap edition-article-note">
+              {'Written by a person and approved as written. It is rendered as plain blocks: no '
+                + 'markup from the approved text reaches this page, and no link inside it is '
+                + 'followed.'}
+            </p>
+          </article>
 
           <section className="region" aria-labelledby="aan-edition-evidence">
             <div className="region-head">
               <h2 id="aan-edition-evidence">Evidence this Edition names</h2>
-              <p className="sec-ink prose">
-                {'Every reference carries the Publication it points into, so following one keeps '
-                  + 'a reader inside the evidence this Edition was approved against.'}
-              </p>
             </div>
-            <EvidenceRefList refs={edition.value.data.evidenceRefs} heading="References" />
+            <EvidenceRefList
+              refs={edition.value.data.evidenceRefs}
+              heading="References"
+              audience={context.audience}
+            />
           </section>
         </>
       ) : (
@@ -137,16 +185,40 @@ export default async function EditionPage({
           heading="Corrections to this Edition's evidence"
           emptySentence="No correction names the Publication this Edition was approved against."
           publicationHref={(publicationId) => href('/', { ...context, pin: publicationId })}
+          audience={context.audience}
         />
       ) : null}
 
-      <section className="region" aria-label="Related surfaces">
-        <p className="cap">
+      <section className="region" aria-labelledby="aan-edition-proof">
+        <div className="region-head">
+          <h2 id="aan-edition-proof">Check this Edition</h2>
+        </div>
+        <details className="disclosure">
+          <summary>The Publication boundary this account was read under</summary>
+          <div className="disclosure-body">
+            {edition.state === 'ok' && selection.state === 'ok' ? (
+              <PublicationBoundary
+                selection={selection.value}
+                evidence={edition.value.evidence}
+              />
+            ) : null}
+          </div>
+        </details>
+        <p className="cap" style={{ marginTop: '12px' }}>
           <a href={href('/editions', context)}>All Editions</a>
           {' · '}
           <a href={href('/corrections', context)}>All corrections</a>
           {' · '}
-          <a href={href('/dispute', context)}>Dispute something in this account</a>
+          <a
+            href={edition.state === 'ok'
+              ? href('/dispute', context, {
+                kind: 'publication',
+                target: edition.value.data.evidencePublicationId,
+              })
+              : href('/dispute', context)}
+          >
+            Dispute something in this account
+          </a>
         </p>
       </section>
     </PageShell>

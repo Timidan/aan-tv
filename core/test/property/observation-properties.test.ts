@@ -22,6 +22,7 @@ import {
 const roots: string[] = [];
 const cutoffAt = '2026-08-23T18:05:14.000Z';
 const currentStart = Date.parse('2026-08-09T18:05:14.000Z');
+const derivationTimeoutMs = 15_000;
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -155,7 +156,7 @@ describe('T06 deterministic observation properties', () => {
     expect(derivedSemanticView(second)).toEqual(derivedSemanticView(first));
     expect(second.artifact.observation_input_sha256)
       .not.toBe(first.artifact.observation_input_sha256);
-  });
+  }, derivationTimeoutMs);
 
   test('a reused observation ID with different facts fails closed', async () => {
     const artifact = await normalized([

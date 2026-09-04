@@ -1,13 +1,15 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
-import { EDITION_BOUNDARY } from '@/components/edition/EditionHeader.tsx';
+import { EDITION_BOUNDARY_BRIEF } from '@/components/edition/EditionHeader.tsx';
+import { EditionIndex, EditionLead } from '@/components/edition/EditionIndex.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { parseEditionPage } from '@/lib/api/editorial.ts';
 import { href, param, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
 import { ROUTES } from '@/lib/api/contracts/routes.ts';
+import { formatCount } from '@/lib/format/measure.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * Editions.
@@ -19,6 +21,13 @@ import { ROUTES } from '@/lib/api/contracts/routes.ts';
  */
 
 export const dynamic = 'force-dynamic';
+
+export const metadata = surfaceMetadata({
+  title: 'Editions',
+  path: '/editions',
+  description:
+    'Human interpretation bound to one evidence Publication, approved by a named person and referenced claim by claim.',
+});
 
 const PAGE_SIZE = 20;
 
@@ -42,12 +51,51 @@ export default async function EditionsPage({
       context={context}
       path="/editions"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/editions"
           eyebrow="Editions"
           headline={<>What a person<br />concluded, and<br />from what</>}
-          deck={<>{EDITION_BOUNDARY}</>}
+          deck={EDITION_BOUNDARY_BRIEF}
+          instrumentLabel="The Edition this Publication lists first"
+          instrument={
+            <EditionLead
+              edition={editions.state === 'ok' ? editions.value.data.items[0] ?? null : null}
+              editionHref={(slug) => href('/editions/' + encodeURIComponent(slug), context)}
+            />
+          }
+          panels={[
+            {
+              key: 'approved',
+              name: 'Approved Editions',
+              reading: 'declared',
+              value: editions.state === 'ok'
+                ? formatCount(editions.value.data.items.length)
+                : null,
+              scope: 'On this page of this Publication',
+              note: editions.state === 'ok'
+                ? 'each approved by a named person against this evidence'
+                : 'not read',
+            },
+            {
+              key: 'more',
+              name: 'More of this Publication',
+              reading: 'operational',
+              value: editions.state === 'ok'
+                ? (editions.value.data.nextCursor === null ? 'Last page' : 'More pages')
+                : null,
+              scope: 'The interface cursor',
+              note: 'cursor pinned to this Publication',
+            },
+          ]}
+          panelsLabel="Readings on this page of Editions"
           controls={
-            <AudienceSwitch audience={context.audience} basePath="/editions" pin={context.pin} />
+            <AudienceSwitch
+              audience={context.audience}
+              basePath="/editions"
+              pin={context.pin}
+              keep={{ cursor }}
+            />
           }
         />
       }
@@ -58,45 +106,11 @@ export default async function EditionsPage({
             <div className="region-head">
               <h2 id="aan-editions-list">Approved Editions in this Publication</h2>
             </div>
-
-            {editions.value.data.items.length === 0 ? (
-              <p className="sec-ink prose">
-                {'This Publication carries no approved Edition. That is a complete answer: an '
-                  + 'Edition exists only once a named person has approved it against this '
-                  + 'evidence.'}
-              </p>
-            ) : (
-              <ul className="claims">
-                {editions.value.data.items.map((edition) => (
-                  <li className="claim" key={edition.editionId}>
-                    <div className="claim-head">
-                      <span className="tag">Approved</span>
-                      <span className="cap">
-                        <time dateTime={edition.approval.approvedAt}>
-                          {edition.approval.approvedAt}
-                        </time>
-                      </span>
-                      <span className="cap">{edition.approval.approvedBy}</span>
-                    </div>
-                    <h3 style={{ fontSize: '19px', marginBottom: '6px' }}>
-                      <a href={href('/editions/' + encodeURIComponent(edition.slug), context)}>
-                        {edition.title}
-                      </a>
-                    </h3>
-                    <p>{edition.summary}</p>
-                    <p className="cap dev-only">
-                      {'Bound to '}
-                      <Identifier
-                        value={edition.evidencePublicationId}
-                        label="Evidence Publication"
-                        kind="proof"
-                      />
-                      {' · ' + String(edition.evidenceRefs.length) + ' evidence references'}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <EditionIndex
+              headingId="aan-editions-list"
+              editions={editions.value.data.items}
+              editionHref={(slug) => href('/editions/' + encodeURIComponent(slug), context)}
+            />
           </section>
 
           <nav className="region" aria-label="Edition pages">
@@ -119,14 +133,17 @@ export default async function EditionsPage({
 
           <section className="region" aria-labelledby="aan-editions-feed">
             <div className="region-head">
-              <h2 id="aan-editions-feed">Feed</h2>
-              <p className="sec-ink prose">
-                {'The feed carries the same approved Editions and the same Publication boundary '
-                  + 'as this page. A feed reader sees the boundary too: each item names the '
-                  + 'Publication it was approved against.'}
-              </p>
+              <h2 id="aan-editions-feed">Read this elsewhere</h2>
             </div>
-            <pre className="cmd">{ROUTES.getEditionFeed.path}</pre>
+            <details className="disclosure">
+              <summary>The Edition feed, and the boundary it carries</summary>
+              <div className="disclosure-body">
+                <p className="sec-ink prose">
+                  The feed carries the same approved Editions; each item names its Publication.
+                </p>
+                <pre className="cmd">{ROUTES.getEditionFeed.path}</pre>
+              </div>
+            </details>
           </section>
         </>
       ) : (
@@ -134,7 +151,7 @@ export default async function EditionsPage({
           <EvidenceUnavailable
             result={editions}
             heading="Editions not read"
-            what="No Edition is listed, because the Edition record could not be read from this Publication."
+            what="No Edition is listed."
           />
         </div>
       )}

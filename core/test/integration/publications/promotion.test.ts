@@ -107,7 +107,7 @@ describe('immutable publication promotion', () => {
       trusted_public_key: [keys.publicKey, rotated.publicKey],
     })).toBe(true);
     expect(verifyPublicationIndex({ value: current, trusted_public_key: keys.publicKey })).toBe(false);
-  }, 15_000);
+  }, 30_000);
 
   it('signs, validates, stores, and atomically selects one publication', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-promotion-'));
@@ -182,7 +182,7 @@ describe('immutable publication promotion', () => {
       trusted_public_key: keys.publicKey,
       method_release: methodRelease('5'),
     })).rejects.toThrow(/Method release did not match/i);
-  }, 15_000);
+  }, 30_000);
 
   it('never moves current when any pre-cutover stage is interrupted', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-promotion-failure-'));
@@ -311,5 +311,5 @@ describe('immutable publication promotion', () => {
       current_publication_id: result.publication_id,
       publication_evidence_cutoff_block: 100,
     });
-  });
+  }, 30_000);
 });

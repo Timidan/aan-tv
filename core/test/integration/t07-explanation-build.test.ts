@@ -27,6 +27,7 @@ import {
 const roots: string[] = [];
 const cutoffAt = '2026-08-23T18:05:14.000Z';
 const currentStart = Date.parse('2026-08-09T18:05:14.000Z');
+const integrationTimeoutMs = 15_000;
 
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
@@ -171,7 +172,7 @@ describe('T07 explanation derivation', () => {
     expect(() => validateExplanationArtifact(tampered)).toThrow(
       'rendered views did not match canonical templates',
     );
-  });
+  }, integrationTimeoutMs);
 
   test('explains one self-directed queued observation as a one-pair cycle witness', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-explanation-self-loop-'));

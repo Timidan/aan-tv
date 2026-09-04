@@ -1,8 +1,9 @@
 import { lookUpReceiptAction, submitDisputeAction } from '@/app/dispute/actions.ts';
 import { DisputeForm } from '@/components/dispute/DisputeForm.tsx';
 import { ReceiptLookup } from '@/components/dispute/ReceiptLookup.tsx';
+import { IntakeFlow } from '@/components/dispute/IntakeFlow.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
-import { Masthead } from '@/components/shell/Masthead.tsx';
+import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { StateBlock } from '@/components/states/StateBlock.tsx';
 import { resolveIntakeInterfaceConfig } from '@/lib/api/config.ts';
@@ -14,6 +15,7 @@ import {
 } from '@/lib/api/dispute.ts';
 import { readPublicCase } from '@/lib/api/intake.ts';
 import { href, param, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
+import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
  * Dispute intake.
@@ -34,6 +36,13 @@ import { href, param, resolvePageContext, type SearchParams } from '@/lib/api/pa
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = surfaceMetadata({
+  title: 'Dispute',
+  path: '/dispute',
+  description:
+    'Raise a dispute against an exact record. The submission stays private; only a case status is ever published.',
+});
+
 export default async function DisputePage({
   searchParams,
 }: {
@@ -53,18 +62,54 @@ export default async function DisputePage({
       context={context}
       path="/dispute"
       masthead={
-        <Masthead
+        <SurfaceHeader
+          context={context}
+          route="/dispute"
           eyebrow="Dispute"
           headline={<>Something here<br />is wrong</>}
-          deck={
-            <>
-              Tell us which record and why. Your submission stays private: it is never published,
-              never returned by any status lookup, and never reachable through the public read
-              interface.
-            </>
-          }
+          deck="Tell us which record and why. Your submission stays private."
+          instrumentLabel="Where a submission goes, and where the private lane ends"
+          instrument={<IntakeFlow />}
+          panels={[
+            {
+              key: 'intake',
+              name: 'Intake',
+              reading: 'operational',
+              value: intake.configured ? 'Open' : 'Closed',
+              scope: 'On this deployment',
+              note: intake.configured
+                ? 'its own address, separate from reads'
+                : 'no submission is accepted on this deployment',
+            },
+            {
+              key: 'text',
+              name: 'Supporting text',
+              reading: 'operational',
+              value: 'Up to ' + String(DISPUTE_LIMITS.supportingTextMax) + ' characters',
+              scope: 'Per submission',
+              note: 'over the bound, nothing is stored',
+            },
+            {
+              key: 'links',
+              name: 'Supporting links',
+              reading: 'operational',
+              value: 'Up to ' + String(DISPUTE_LIMITS.supportingUrlMax),
+              scope: 'Per submission',
+              note: 'stored as text, never fetched',
+            },
+          ]}
+          panelsLabel="What this deployment accepts"
           controls={
-            <AudienceSwitch audience={context.audience} basePath="/dispute" pin={context.pin} />
+            <AudienceSwitch
+              audience={context.audience}
+              basePath="/dispute"
+              pin={context.pin}
+              keep={{
+                case: caseId,
+                kind: param(params, 'kind'),
+                target: param(params, 'target'),
+              }}
+            />
           }
         />
       }
@@ -73,7 +118,10 @@ export default async function DisputePage({
         <div className="region-head">
           <h2 id="aan-dispute-boundary">What happens to what you send</h2>
         </div>
-        <ul className="limits">
+        <details className="disclosure">
+          <summary>Every bound this deployment holds a submission to</summary>
+          <div className="disclosure-body">
+            <ul className="limits">
           <li>
             <span className="cap">It goes to a separate service</span>
             <span>
@@ -112,6 +160,8 @@ export default async function DisputePage({
             </span>
           </li>
         </ul>
+          </div>
+        </details>
       </section>
 
       <section className="region" aria-labelledby="aan-dispute-form">
@@ -131,11 +181,8 @@ export default async function DisputePage({
             tone="unknown"
             marker={<p className="mono sec-ink">No submission is accepted</p>}
           >
-            <p>{intake.detail}</p>
-            <p>
-              {'No form is shown, because a form that cannot deliver a submission would be worse '
-                + 'than none. Published evidence and corrections are unaffected.'}
-            </p>
+            <p>{intake.readerDetail}</p>
+            <p>No form is shown. Published evidence and corrections are unaffected.</p>
           </StateBlock>
         )}
       </section>
@@ -144,17 +191,13 @@ export default async function DisputePage({
         <div className="region-head">
           <h2 id="aan-receipt">Check a submission you already made</h2>
           <p className="sec-ink prose">
-            {'Before triage, a status lookup returns the state and the timestamps and nothing '
-              + 'else. It does not return what you wrote, the links you gave, or any contact '
-              + 'detail, because the status contract does not carry them.'}
+            A lookup returns the state and timestamps only, never what you wrote.
           </p>
         </div>
         {intake.configured
           ? <ReceiptLookup action={lookUpReceiptAction} />
           : (
-            <p className="sec-ink prose">
-              {'Intake is not configured on this deployment, so there is nothing to look up.'}
-            </p>
+            <p className="sec-ink prose">Intake is not configured, so there is nothing to look up.</p>
           )}
       </section>
 
@@ -162,28 +205,29 @@ export default async function DisputePage({
         <div className="region-head">
           <h2 id="aan-public-cases">Public cases</h2>
           <p className="sec-ink prose">
-            {'If triage opens a case, it gets a public case identifier. A public case names what '
-              + 'it is about and what state it is in. It never carries the submission behind it.'}
+            A public case names what it is about and its state. It never carries the submission behind it.
           </p>
         </div>
 
-        <ul className="limits">
-          {PUBLIC_CASE_STATES.map((state) => (
-            <li key={state}>
-              <span className="cap">{state.split('_').join(' ')}</span>
-              <span>{PUBLIC_CASE_STATE_TEXT[state]}</span>
-            </li>
-          ))}
-        </ul>
+        <details className="disclosure">
+          <summary>What each public case state means</summary>
+          <div className="disclosure-body">
+            <ul className="limits">
+              {PUBLIC_CASE_STATES.map((state) => (
+                <li key={state}>
+                  <span className="cap">{state.split('_').join(' ')}</span>
+                  <span>{PUBLIC_CASE_STATE_TEXT[state]}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
 
         <form method="get" action="/dispute" className="intake-form">
           <div className="field">
             <label className="cap" htmlFor="aan-case-id">Public case identifier</label>
             <input id="aan-case-id" name="case" type="text" autoComplete="off" spellCheck={false} />
-            <p className="cap">
-              {'A public case identifier is public, so it travels in the address bar. A receipt '
-                + 'token does not, and never should.'}
-            </p>
+            <p className="cap">Public, so it travels in the address bar. A receipt token never does.</p>
           </div>
           <p>
             <button className="btn" type="submit">Open this case</button>

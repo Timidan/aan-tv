@@ -14,15 +14,22 @@ static assets and does not read outside the web package.
 | `numerals-97.svg` | `brand/` | AAN-TV, Apache-2.0 with the repository |
 | `LeagueGothic.woff2` | The League of Moveable Type, League Gothic | SIL Open Font Licence 1.1 |
 
-## Not copied
+## Photograph
 
-The photographs under `design/ui/assets/` (`control-room.jpg`, `theatre.jpg`) are
-CC BY 2.0 Wikimedia Commons images recorded in `design/ui/assets/CREDITS.md` as
-mockup use only until a final image is chosen. They are not part of the runtime
-package, so no attribution obligation is created by this deployment. Any future
-use must carry its attribution on the public page.
+`web/public/room/control-room.jpg` is served by the landing page as decoration
+behind the register, and the page prints its credit beside the tape line and in
+the foot. It is "Goddard TV Control Room", NASA Goddard, CC BY 2.0, recorded in
+`web/public/room/CREDITS.md`. Attribution travels with every public page that
+draws it. Nothing is read from the image.
 
-The Phosphor Light icon files under `design/ui/assets/ph/` are not copied.
-Icons that the runtime needs are drawn inline from the same 1.5px-stroke,
-24px-grid vocabulary recorded in `DESIGN.md`, so the package ships no icon
-dependency and no unattributed third-party file.
+## Icons
+
+Icons the runtime needs are drawn inline from the 1.5px-stroke, 24px-grid
+vocabulary recorded in `DESIGN.md`, so the package ships no icon dependency and
+no unattributed third-party file.
+
+## Share card
+
+`share.png` is rendered from `wordmark.svg` and the brand tokens; it carries no
+reading from any Publication. Regenerate it from the wordmark if the wordmark
+changes.

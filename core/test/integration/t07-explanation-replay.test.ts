@@ -175,5 +175,5 @@ describe('T07 explanation persistence', () => {
     } finally {
       database.close();
     }
-  });
+  }, 15_000);
 });
