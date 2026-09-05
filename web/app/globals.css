@@ -90,7 +90,7 @@ a {
 }
 
 a:hover {
-  border-bottom-color: var(--aan-vermilion);
+  border-bottom-color: var(--aan-bone);
 }
 
 /* One focus treatment everywhere, always visible, never removed. */
@@ -99,6 +99,14 @@ a:hover {
   outline-offset: 2px;
   border-radius: 2px;
 }
+
+/*
+ * Vermilion means one thing on these surfaces: an observation inside the
+ * current window. It is the field cell, the legend swatch that names that
+ * cell, and the register row that state marks -- plus the focus ring, which is
+ * the browser's and not a reading. Every other rule that carried it stated a
+ * different fact, and a colour that states nine facts states none.
+ */
 
 /* ---------- primitives ---------- */
 
@@ -234,7 +242,7 @@ code {
 }
 
 .tag-live {
-  color: var(--aan-vermilion);
+  color: var(--aan-bone);
   border-color: rgb(255 61 0 / 50%);
 }
 
@@ -312,7 +320,7 @@ code {
 .control-link[aria-current='page'] {
   background: var(--aan-ground-2);
   color: var(--aan-bone);
-  box-shadow: inset 0 -2px 0 var(--aan-vermilion);
+  box-shadow: inset 0 -2px 0 var(--aan-bone);
 }
 
 /* ---------- shell ---------- */
@@ -442,7 +450,7 @@ main + .site-nav {
 
 .site-nav a[data-current='page'] {
   color: var(--aan-bone);
-  border-bottom-color: var(--aan-vermilion);
+  border-bottom-color: var(--aan-bone);
 }
 
 /*
@@ -493,12 +501,12 @@ main + .site-nav {
 /* Vermilion is the live channel: one accent, on the monitor state only. */
 .source-state[data-state='healthy'],
 .source-state[data-state='quiet'] {
-  color: var(--aan-vermilion);
+  color: var(--aan-bone);
 }
 
 .source-state[data-state='healthy'] .dot,
 .source-state[data-state='quiet'] .dot {
-  background: var(--aan-vermilion);
+  background: var(--aan-bone);
 }
 
 .source-state[data-state='degraded'],
@@ -1084,7 +1092,7 @@ svg.graph .edge[data-edge-class='context'] {
 .intake-form input:focus-visible,
 .intake-form select:focus-visible,
 .intake-form textarea:focus-visible {
-  border-color: var(--aan-vermilion);
+  border-color: var(--aan-bone-2);
 }
 
 .intake-form [aria-invalid='true'] {
@@ -1332,33 +1340,39 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 /*
- * Which reading a panel is, marked twice.
+ * Which reading a block is, marked twice and ordered never.
  *
- * The word is printed on every panel, and the rule down its left edge repeats
- * it as a shape: solid for observed, dotted for declared, dashed for
- * operational. Colour is never the only carrier, and the three kinds stay
- * distinguishable where the eyebrow is small and the figures are large.
+ * The word is printed on every block, and the rule along its edge repeats it
+ * as a shape at one weight and one ink: solid for observed, dotted for
+ * declared, dashed for operational. An ink or weight ladder would present
+ * three kinds of fact as three sizes of fact, and the vermilion eyebrow the
+ * observed reading used to carry made it the loudest of the three, which is
+ * the same claim by colour.
  */
-.panel[data-reading='observed'] .panel-reading {
-  color: var(--aan-vermilion);
-}
-
 .panel[data-reading] {
-  border-left: 2px solid var(--aan-rule);
+  border-left: 2px solid var(--aan-bone-3);
   padding-left: 14px;
 }
 
-.panel[data-reading='observed'] {
-  border-left-style: solid;
-  border-left-color: var(--aan-vermilion);
+.panel[data-reading='observed'],
+.numeral[data-reading='observed'],
+.dossier-half[data-reading='observed'],
+.overview-col[data-reading='observed'] {
+  border-style: solid;
 }
 
-.panel[data-reading='declared'] {
-  border-left-style: dotted;
+.panel[data-reading='declared'],
+.numeral[data-reading='declared'],
+.dossier-half[data-reading='declared'],
+.overview-col[data-reading='declared'] {
+  border-style: dotted;
 }
 
-.panel[data-reading='operational'] {
-  border-left-style: dashed;
+.panel[data-reading='operational'],
+.numeral[data-reading='operational'],
+.dossier-half[data-reading='operational'],
+.overview-col[data-reading='operational'] {
+  border-style: dashed;
 }
 
 .panel-name {
@@ -1435,7 +1449,7 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 .bar-row[data-tone='observed'] .bar {
-  background: var(--aan-vermilion);
+  background: var(--aan-bone-2);
 }
 
 .bar-row[data-tone='unavailable'] .bar {
@@ -1856,8 +1870,8 @@ svg.graph .edge[data-edge-class='context'] {
  * than borrowing another state's colour.
  */
 .cell[data-state='available'] {
-  background: var(--aan-vermilion);
-  border-color: var(--aan-vermilion);
+  background: var(--aan-bone);
+  border-color: var(--aan-bone);
 }
 
 .cell[data-state='unavailable'] {
@@ -1909,8 +1923,8 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 .field-key li[data-state='available'] .key-cell {
-  background: var(--aan-vermilion);
-  border-color: var(--aan-vermilion);
+  background: var(--aan-bone);
+  border-color: var(--aan-bone);
 }
 
 .field-key li[data-state='unavailable'] .key-cell {
@@ -1973,8 +1987,9 @@ svg.graph .edge[data-edge-class='context'] {
   border-top: 1px solid var(--aan-rule);
 }
 
-.numeral[data-reading='observed'] {
-  border-top-color: var(--aan-vermilion);
+.numeral[data-reading] {
+  border-top-width: 2px;
+  border-top-color: var(--aan-bone-3);
 }
 
 .numeral-value {
@@ -2044,7 +2059,7 @@ svg.graph .edge[data-edge-class='context'] {
   min-height: 1px;
   height: var(--fill, 0%);
   align-self: end;
-  background: var(--aan-vermilion);
+  background: var(--aan-bone-2);
 }
 
 /*
@@ -2098,7 +2113,7 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 .flow-stage[data-lane='evidence'] {
-  border-top-color: var(--aan-vermilion);
+  border-top-color: var(--aan-bone);
 }
 
 .flow-stage[data-lane='private'] {
@@ -2251,8 +2266,9 @@ svg.graph .edge[data-edge-class='context'] {
   border-top: 1px solid var(--aan-rule);
 }
 
-.dossier-half[data-reading='observed'] {
-  border-top-color: var(--aan-vermilion);
+.dossier-half[data-reading] {
+  border-top-width: 2px;
+  border-top-color: var(--aan-bone-3);
 }
 
 .dossier-quote {
@@ -2305,7 +2321,7 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 .window-span[data-window='current'] .window-bar {
-  background: var(--aan-vermilion);
+  background: var(--aan-bone);
 }
 
 .window-bounds {
@@ -2333,7 +2349,7 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
   max-width: 100%;
   padding-top: 12px;
-  border-top: 2px solid var(--aan-vermilion);
+  border-top: 2px solid var(--aan-bone);
 }
 
 /*
@@ -2382,7 +2398,7 @@ svg.graph .edge[data-edge-class='context'] {
 
 .edition-lead-link:hover .edition-lead-title,
 .edition-cover-link:hover .edition-cover-title {
-  color: var(--aan-vermilion);
+  color: var(--aan-bone);
 }
 
 .edition-lead-summary,
@@ -2705,8 +2721,9 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
 }
 
-.overview-col[data-reading='observed'] .kv dt {
-  color: var(--aan-vermilion);
+.overview-col[data-reading] {
+  border-top: 2px solid var(--aan-bone-3);
+  padding-top: 10px;
 }
 
 @media (width <= 719px) {
@@ -2739,7 +2756,7 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 .app-link:hover q {
-  color: var(--aan-vermilion);
+  color: var(--aan-bone);
 }
 
 .app-link small,

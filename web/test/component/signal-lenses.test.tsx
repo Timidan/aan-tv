@@ -45,6 +45,20 @@ describe('signal family panel', () => {
     expect(container.textContent).toContain('narrower lens');
   });
 
+  it('orders the complete panel by metric, lens and window, never by value', () => {
+    const { container } = render(
+      <SignalFamilyPanel family="activity" signals={coverage.signals} scopeLabel="Current window" />,
+    );
+    const rendered = Array.from(container.querySelectorAll('.measure[data-signal-series]'))
+      .map((tile) => coverage.signals.find((signal) =>
+        signal.seriesId === tile.getAttribute('data-signal-series')))
+      .filter((signal) => signal !== undefined)
+      .map((signal) => signal.metric + '|' + signal.lens.kind + '|' + signal.windowKind);
+    // Two grids, totals then narrower lenses; each is sorted on its own.
+    const totals = rendered.slice(0, container.querySelectorAll('.measures')[0]?.children.length ?? 0);
+    expect(totals).toEqual([...totals].sort());
+  });
+
   it('lists every signal in the family with its lens at developer density', () => {
     const { container } = render(
       <SignalFamilyPanel family="activity" signals={coverage.signals} scopeLabel="Current window" />,

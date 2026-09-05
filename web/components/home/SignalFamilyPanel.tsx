@@ -60,6 +60,21 @@ type SignalFamilyPanelProps = {
   readonly headingId?: string;
 };
 
+const WINDOW_RANK: Readonly<Record<string, number>> = { current: 0, previous: 1 };
+
+function lensKey(lens: Signal['lens']): string {
+  return [lens.kind, lens.origin ?? '', lens.relation ?? '', lens.lifecycleStatus ?? ''].join('|');
+}
+
+/** Metric, then lens, then window with the current window first. Never by value. */
+function orderTiles(signals: readonly Signal[]): readonly Signal[] {
+  return [...signals].sort((left, right) =>
+    left.metric.localeCompare(right.metric)
+    || lensKey(left.lens).localeCompare(lensKey(right.lens))
+    || (WINDOW_RANK[left.windowKind] ?? 2) - (WINDOW_RANK[right.windowKind] ?? 2)
+    || left.windowKind.localeCompare(right.windowKind));
+}
+
 export function SignalFamilyPanel({
   family,
   signals,
@@ -75,8 +90,15 @@ export function SignalFamilyPanel({
   // The overview names complete-account lenses only, so it has no narrower set
   // to separate out. Splitting it would print an empty second grid and a
   // sentence about lenses this panel was never asked to show.
-  const totals = overview ? members : members.filter((signal) => isTotalLens(signal.lens));
-  const narrower = overview ? [] : members.filter((signal) => !isTotalLens(signal.lens));
+  // The complete panel lists tiles in one fixed order -- metric, then lens,
+  // then window with the current one first -- so two loads of the same
+  // Publication read the same, and neither the value nor the family's own
+  // listing order decides where a tile stands. The overview keeps the order it
+  // was declared in; that order is asserted elsewhere and is not touched here.
+  const totals = overview
+    ? members
+    : orderTiles(members.filter((signal) => isTotalLens(signal.lens)));
+  const narrower = overview ? [] : orderTiles(members.filter((signal) => !isTotalLens(signal.lens)));
 
   return (
     <section className="region" aria-labelledby={headingId}>

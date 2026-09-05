@@ -1603,10 +1603,6 @@ body:has(.roll-call) {
  * The word is printed, and the rule under the tile's label repeats it as a
  * shape, so the two kinds are distinguishable without reading the eyebrow.
  */
-.rc-kpi[data-reading='observed'] .rc-kpi-r {
-  color: var(--rc-accent);
-}
-
 .rc-kpi-r {
   font-family: var(--font-mono);
   font-size: 10px;
