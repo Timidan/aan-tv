@@ -5,6 +5,7 @@ import { Value } from '@sinclair/typebox/value';
 import type { TSchema, Static } from '@sinclair/typebox';
 
 import { sha256Bytes } from '../capture/files.js';
+import { ActivityArtifactSchema, type ActivityArtifact } from '../activity/index.js';
 import { SourceCapabilityContractSchema, type SourceCapabilityContract } from '../contracts/index.js';
 import { NormalizationArtifactSchema, type NormalizationArtifact } from '../evidence/normalize.js';
 import { ExplanationArtifactSchema, type ExplanationArtifact } from '../explanations/types.js';
@@ -52,6 +53,7 @@ export interface SelectedPublication {
   release: Release;
   core_signature: PublicationSignature;
   release_signature: PublicationSignature;
+  activity: ActivityArtifact | null;
   normalization: NormalizationArtifact;
   traces: TraceArtifact;
   observations: ObservationArtifact;
@@ -171,6 +173,7 @@ export class PublicationReader {
       release,
       coreSignature,
       releaseSignature,
+      activity,
       normalization,
       traces,
       observations,
@@ -186,6 +189,9 @@ export class PublicationReader {
       readTypedJson(join(publicationPath, 'release.json'), ReleaseSchema),
       readTypedJson(join(publicationPath, 'signature.json'), SignatureSchema),
       readTypedJson(join(publicationPath, 'release.signature.json'), SignatureSchema),
+      manifest.artifacts.activity
+        ? readTypedJson(join(publicationPath, 'activity.json'), ActivityArtifactSchema)
+        : Promise.resolve(null),
       readTypedJson(join(publicationPath, 'normalization.json'), NormalizationArtifactSchema),
       readTypedJson(join(publicationPath, 'traces.json'), TraceArtifactSchema),
       readTypedJson(join(publicationPath, 'observations.json'), ObservationArtifactSchema),
@@ -220,6 +226,7 @@ export class PublicationReader {
       release,
       core_signature: coreSignature,
       release_signature: releaseSignature,
+      activity,
       normalization,
       traces,
       observations,

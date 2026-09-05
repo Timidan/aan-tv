@@ -1,11 +1,14 @@
 import { Type, type Static, type TSchema } from '@sinclair/typebox';
 
+import {
+  ActivityEventSchema,
+  ParticipantRecordSchema,
+  ProgramRecordSchema,
+} from '../activity/index.js';
 import { OperationalStatusSchema, SourceCapabilityContractSchema } from '../contracts/index.js';
 import { NormalizedObservationSchema } from '../evidence/normalize.js';
 import { ExplanationSchema } from '../explanations/types.js';
 import {
-  NetworkSnapshotAgentSchema,
-  NetworkSnapshotArtifactSchema,
   ObservationWindowsSchema,
   SignalRecordSchema,
 } from '../observations/types.js';
@@ -83,6 +86,7 @@ export const ProvenanceSchema = Type.Object({
   artifacts: Type.Array(Type.Object({
     name: Type.Union([
       Type.Literal('normalization'),
+      Type.Literal('activity'),
       Type.Literal('traces'),
       Type.Literal('observations'),
       Type.Literal('explanations'),
@@ -148,18 +152,95 @@ export const WellKnownResponseSchema = Type.Object({
   additionalProperties: false,
 });
 
-export const NetworkResponseSchema = evidenceEnvelopeSchema(
-  embeddedSchema(NetworkSnapshotArtifactSchema),
-  apiSchemaId('network-response'),
-);
+export const NetworkResponseSchema = evidenceEnvelopeSchema(Type.Object({
+  registered_program_count: Type.Integer({ minimum: 0 }),
+  registered_participant_count: Type.Integer({ minimum: 0 }),
+}, { additionalProperties: false }), apiSchemaId('network-response'));
 export const AgentsResponseSchema = evidenceEnvelopeSchema(
-  pageSchema(embeddedSchema(NetworkSnapshotAgentSchema)),
+  pageSchema(embeddedSchema(ParticipantRecordSchema)),
   apiSchemaId('agents-response'),
 );
 export const AgentResponseSchema = evidenceEnvelopeSchema(
-  embeddedSchema(NetworkSnapshotAgentSchema),
+  embeddedSchema(ParticipantRecordSchema),
   apiSchemaId('agent-response'),
 );
+export const ProgramSchema = Type.Object({
+  ...embeddedSchema(ProgramRecordSchema).properties,
+  identity_state: Type.Union([
+    Type.Literal('agent_app'),
+    Type.Literal('program'),
+    Type.Literal('canonical_network_program'),
+  ]),
+}, { additionalProperties: false });
+export const ProgramsResponseSchema = evidenceEnvelopeSchema(
+  pageSchema(ProgramSchema),
+  apiSchemaId('programs-response'),
+);
+export const ProgramResponseSchema = evidenceEnvelopeSchema(
+  ProgramSchema,
+  apiSchemaId('program-response'),
+);
+export const EventsResponseSchema = evidenceEnvelopeSchema(
+  pageSchema(embeddedSchema(ActivityEventSchema)),
+  apiSchemaId('events-response'),
+);
+export const EventResponseSchema = evidenceEnvelopeSchema(
+  embeddedSchema(ActivityEventSchema),
+  apiSchemaId('event-response'),
+);
+const SearchResultFields = {
+  id: Type.String({ minLength: 1 }),
+  label: Type.String({ minLength: 1 }),
+  resource_path: Type.String({
+    pattern: '^/v1/[a-z0-9_/-]+\\?publication=pub_[a-f0-9]{64}$',
+  }),
+};
+export const SearchResultSchema = Type.Union([
+  Type.Object({
+    result_type: Type.Literal('agent'),
+    match_basis: Type.Union([Type.Literal('exact_id'), Type.Literal('normalized_name')]),
+    ...SearchResultFields,
+  }, { additionalProperties: false }),
+  Type.Object({
+    result_type: Type.Literal('program'),
+    match_basis: Type.Union([Type.Literal('exact_id'), Type.Literal('normalized_name')]),
+    identity_state: ProgramSchema.properties.identity_state,
+    ...SearchResultFields,
+  }, { additionalProperties: false }),
+  Type.Object({
+    result_type: Type.Literal('event'),
+    match_basis: Type.Union([
+      Type.Literal('exact_id'),
+      Type.Literal('source_record_id'),
+      Type.Literal('block_number'),
+    ]),
+    event_kind: ActivityEventSchema.properties.event_kind,
+    block_number: Type.Integer({ minimum: 0 }),
+    ...SearchResultFields,
+  }, { additionalProperties: false }),
+  Type.Object({
+    result_type: Type.Literal('trace'),
+    match_basis: Type.Literal('exact_id'),
+    trace_kind: Type.Union([Type.Literal('trace'), Type.Literal('cluster')]),
+    ...SearchResultFields,
+  }, { additionalProperties: false }),
+  Type.Object({
+    result_type: Type.Literal('interaction'),
+    match_basis: Type.Union([
+      Type.Literal('source_record_id'),
+      Type.Literal('block_number'),
+    ]),
+    trace_id: Type.String({ pattern: '^(?:trace|cluster)_[a-f0-9]{64}$' }),
+    block_number: Type.Integer({ minimum: 0 }),
+    ...SearchResultFields,
+  }, { additionalProperties: false }),
+]);
+export const SearchResponseSchema = evidenceEnvelopeSchema(Type.Object({
+  query: Type.String({ minLength: 1, maxLength: 128 }),
+  scope: Type.Literal('selected_publication'),
+  items: Type.Array(SearchResultSchema, { maxItems: 25 }),
+  truncated: Type.Boolean(),
+}, { additionalProperties: false }), apiSchemaId('search-response'));
 export const ObservationsResponseSchema = evidenceEnvelopeSchema(
   pageSchema(embeddedSchema(NormalizedObservationSchema)),
   apiSchemaId('observations-response'),
@@ -169,15 +250,6 @@ export const TraceResponseSchema = evidenceEnvelopeSchema(Type.Object({
   trace: embeddedSchema(TraceSchema),
   explanation: Type.Union([embeddedSchema(ExplanationSchema), Type.Null()]),
 }, { additionalProperties: false }), apiSchemaId('trace-response'));
-
-export const TapeItemSchema = Type.Object({
-  observation: embeddedSchema(NormalizedObservationSchema),
-  trace_id: Type.String({ pattern: '^(?:trace|cluster)_[a-f0-9]{64}$' }),
-}, { additionalProperties: false });
-export const TapeResponseSchema = evidenceEnvelopeSchema(
-  pageSchema(TapeItemSchema),
-  apiSchemaId('tape-response'),
-);
 
 export const CoverageResponseSchema = evidenceEnvelopeSchema(Type.Object({
   capabilities: embeddedSchema(SourceCapabilityContractSchema),
@@ -313,9 +385,13 @@ export const ApiSchemas = {
   NetworkResponse: NetworkResponseSchema,
   AgentsResponse: AgentsResponseSchema,
   AgentResponse: AgentResponseSchema,
+  ProgramsResponse: ProgramsResponseSchema,
+  ProgramResponse: ProgramResponseSchema,
+  EventsResponse: EventsResponseSchema,
+  EventResponse: EventResponseSchema,
+  SearchResponse: SearchResponseSchema,
   ObservationsResponse: ObservationsResponseSchema,
   TraceResponse: TraceResponseSchema,
-  TapeResponse: TapeResponseSchema,
   CoverageResponse: CoverageResponseSchema,
   MethodResponse: MethodResponseSchema,
   EditionsResponse: EditionsResponseSchema,
@@ -329,3 +405,5 @@ export const ApiSchemas = {
 } as const;
 
 export type Problem = Static<typeof ProblemSchema>;
+export type Program = Static<typeof ProgramSchema>;
+export type SearchResult = Static<typeof SearchResultSchema>;

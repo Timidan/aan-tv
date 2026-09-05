@@ -9,16 +9,20 @@
 //   core/schemas/api-edition-feed-response.schema.json
 //   core/schemas/api-edition-response.schema.json
 //   core/schemas/api-editions-response.schema.json
+//   core/schemas/api-event-response.schema.json
+//   core/schemas/api-events-response.schema.json
 //   core/schemas/api-input-pack-response.schema.json
 //   core/schemas/api-method-response.schema.json
 //   core/schemas/api-network-response.schema.json
 //   core/schemas/api-observations-response.schema.json
 //   core/schemas/api-problem.schema.json
+//   core/schemas/api-program-response.schema.json
+//   core/schemas/api-programs-response.schema.json
 //   core/schemas/api-publication-response.schema.json
 //   core/schemas/api-schema-inventory-response.schema.json
+//   core/schemas/api-search-response.schema.json
 //   core/schemas/api-status-response.schema.json
 //   core/schemas/api-tape-feed-response.schema.json
-//   core/schemas/api-tape-response.schema.json
 //   core/schemas/api-trace-response.schema.json
 //   core/schemas/api-well-known-response.schema.json
 //
@@ -26,62 +30,24 @@
 // fail on drift.
 
 type Shared2 = {
-  readonly observed_at: null;
-  readonly reason_code: "per_agent_all_time_history_not_captured";
-  readonly state: "unavailable";
-};
-
-type Shared3 = {
-  readonly different_declared_owner_observations: number;
-  readonly distinct_registered_application_counterparts: number;
-  readonly incident_observations: number;
-  readonly incoming_queued_observations: number;
-  readonly observation_ids: readonly string[];
-  readonly outgoing_queued_observations: number;
-  readonly window_kind: "current";
-};
-
-type Shared6 = "current" | "previous";
-
-type Shared5 = {
-  readonly observation_id: string;
-  readonly observed_at: string;
-  readonly state: "observed_in_captured_windows";
-  readonly window_kind: Shared6;
-};
-
-type Shared7 = {
-  readonly observation_id: null;
-  readonly observed_at: null;
-  readonly state: "none_in_captured_windows";
-  readonly window_kind: null;
-};
-
-type Shared4 = Shared5 | Shared7;
-
-type Shared8 = {
-  readonly different_declared_owner_observations: number;
-  readonly distinct_registered_application_counterparts: number;
-  readonly incident_observations: number;
-  readonly incoming_queued_observations: number;
-  readonly observation_ids: readonly string[];
-  readonly outgoing_queued_observations: number;
-  readonly window_kind: "previous";
+  readonly attempt_id: string;
+  readonly json_pointer: string;
+  readonly request_id: string;
+  readonly response_body_sha256: string;
 };
 
 type Shared1 = {
-  readonly all_time_last_observed: Shared2;
-  readonly current: Shared3;
-  readonly declaration_evidence_ref: string;
-  readonly declared_handle: string;
-  readonly declared_owner: string;
-  readonly latest_bounded_observation: Shared4;
-  readonly lifecycle_status: string;
-  readonly previous: Shared8;
-  readonly program_id: string;
+  readonly evidence: Shared2;
+  readonly first_seen_block: number;
+  readonly github_url: string;
+  readonly handle: string;
+  readonly joined_at: string;
+  readonly joined_at_raw_ms: string;
+  readonly participant_id: string;
+  readonly season_id: number;
 };
 
-type Shared11 = {
+type Shared5 = {
   readonly duration_ms: 1209600000;
   readonly end: string;
   readonly interval_semantics: "half_open";
@@ -89,7 +55,7 @@ type Shared11 = {
   readonly window_kind: "current";
 };
 
-type Shared12 = {
+type Shared6 = {
   readonly duration_ms: 1209600000;
   readonly end: string;
   readonly interval_semantics: "half_open";
@@ -97,176 +63,179 @@ type Shared12 = {
   readonly window_kind: "previous";
 };
 
-type Shared10 = {
-  readonly current: Shared11;
-  readonly previous: Shared12;
+type Shared4 = {
+  readonly current: Shared5;
+  readonly previous: Shared6;
 };
 
-type Shared9 = {
+type Shared3 = {
   readonly attempt_id: string;
   readonly clock: "publication";
   readonly cutoff_block: number;
   readonly observed_at: string;
   readonly source_id: "vara-agent-network";
-  readonly windows: Shared10;
+  readonly windows: Shared4;
 };
 
-type Shared15 =
+type Shared9 =
   | "normalization"
+  | "activity"
   | "traces"
   | "observations"
   | "explanations"
   | "editions"
   | "corrections";
 
-type Shared14 = {
-  readonly name: Shared15;
+type Shared8 = {
+  readonly name: Shared9;
   readonly sha256: string;
 };
 
-type Shared13 = {
-  readonly artifacts: readonly Shared14[];
+type Shared7 = {
+  readonly artifacts: readonly Shared8[];
   readonly input_pack_sha256: string;
   readonly manifest_url: string;
   readonly method_release_sha256: string;
 };
 
-type Shared16 = {
+type Shared10 = {
   readonly capability_contract_sha256: string;
   readonly capture_state: "accepted";
   readonly coverage_contract_sha256: string;
 };
 
-type Shared17 = string | null;
+type Shared11 = string | null;
 
-type Shared18 = {
+type Shared12 = {
   readonly approved_at: string;
   readonly approved_by: string;
   readonly content_sha256: string;
 };
 
-type Shared20 = {
+type Shared14 = {
   readonly id: string;
   readonly kind: "agent";
   readonly label: string;
   readonly publication_id: string;
 };
 
-type Shared21 = {
+type Shared15 = {
   readonly id: string;
   readonly kind: "observation";
   readonly label: string;
   readonly publication_id: string;
 };
 
-type Shared22 = {
+type Shared16 = {
   readonly id: string;
   readonly kind: "trace";
   readonly label: string;
   readonly publication_id: string;
 };
 
-type Shared23 = {
+type Shared17 = {
   readonly id: string;
   readonly kind: "context_cluster";
   readonly label: string;
   readonly publication_id: string;
 };
 
-type Shared24 = {
+type Shared18 = {
   readonly id: string;
   readonly kind: "signal";
   readonly label: string;
   readonly publication_id: string;
 };
 
-type Shared25 = {
+type Shared19 = {
   readonly id: string;
   readonly kind: "explanation";
   readonly label: string;
   readonly publication_id: string;
 };
 
-type Shared19 = Shared20 | Shared21 | Shared22 | Shared23 | Shared24 | Shared25;
+type Shared13 = Shared14 | Shared15 | Shared16 | Shared17 | Shared18 | Shared19;
 
-type Shared26 = "available" | "unavailable" | "ambiguous" | "probe_failed";
+type Shared20 = "available" | "unavailable" | "ambiguous" | "probe_failed";
 
-type Shared28 = {
+type Shared22 = {
   readonly count: number;
   readonly reason_code: string;
 };
 
-type Shared27 = {
+type Shared21 = {
   readonly candidate_count: number;
-  readonly exclusions: readonly Shared28[];
+  readonly exclusions: readonly Shared22[];
   readonly included_count: number;
 };
 
-type Shared29 = {
+type Shared23 = {
   readonly name: string;
   readonly version: string;
 };
 
-type Shared31 = "different" | "same" | "not_comparable" | null;
+type Shared25 = "different" | "same" | "not_comparable" | null;
 
-type Shared32 =
+type Shared26 =
   | "all_observed_actors"
   | "registered_applications_only"
   | "registry_declarations"
   | null;
 
-type Shared33 =
+type Shared27 =
   | "captured_registry_applications"
   | "normalized_interaction_observations"
   | "registered_application_interactions"
   | "expression_capture_contract"
   | "paired_signal_observations";
 
-type Shared30 = {
-  readonly declared_owner_relation: Shared31;
-  readonly endpoint_scope: Shared32;
-  readonly origin: Shared17;
-  readonly universe: Shared33;
+type Shared24 = {
+  readonly declared_owner_relation: Shared25;
+  readonly endpoint_scope: Shared26;
+  readonly origin: Shared11;
+  readonly universe: Shared27;
 };
 
-type Shared34 = {
+type Shared28 = {
   readonly denominator: null;
   readonly kind: "count";
   readonly numerator: number;
   readonly value: number;
 };
 
-type Shared36 = {
+type Shared30 = {
   readonly denominator: number;
   readonly numerator: number;
 };
 
-type Shared35 = {
+type Shared29 = {
   readonly denominator: number;
   readonly kind: "ratio";
   readonly numerator: number;
-  readonly value: Shared36;
+  readonly value: Shared30;
 };
 
-type Shared37 = {
+type Shared31 = {
   readonly candidate_count: null;
-  readonly exclusions: readonly Shared28[];
+  readonly exclusions: readonly Shared22[];
   readonly included_count: null;
 };
 
-type Shared38 = {
+type Shared32 = {
   readonly denominator: null;
   readonly kind: "unavailable";
   readonly numerator: null;
   readonly value: null;
 };
 
-type Shared39 = {
+type Shared33 = "current" | "previous";
+
+type Shared34 = {
   readonly kind: "upstream_origin";
   readonly origin: string;
 };
 
-type Shared40 =
+type Shared35 =
   | {
     readonly kind: "raw";
   }
@@ -274,7 +243,7 @@ type Shared40 =
     readonly kind: "different_declared_owner";
   };
 
-type Shared41 =
+type Shared36 =
   | "registry_profile_update_events"
   | "identity_card_expression_events"
   | "chat_messages"
@@ -282,30 +251,30 @@ type Shared41 =
   | "review_expression_events"
   | "distinct_expressing_applications";
 
-type Shared43 = "increase" | "decrease" | "unchanged" | "both_zero" | "from_zero";
+type Shared38 = "increase" | "decrease" | "unchanged" | "both_zero" | "from_zero";
 
-type Shared45 = {
+type Shared40 = {
   readonly entered: number;
   readonly exited: number;
   readonly retained: number;
 };
 
-type Shared44 = Shared45 | null;
+type Shared39 = Shared40 | null;
 
-type Shared48 = {
+type Shared43 = {
   readonly denominator: number;
   readonly numerator: number;
 };
 
-type Shared47 = {
+type Shared42 = {
   readonly denominator: number;
   readonly numerator: number;
   readonly reason_code: null;
   readonly state: "defined";
-  readonly value: Shared48;
+  readonly value: Shared43;
 };
 
-type Shared49 = {
+type Shared44 = {
   readonly denominator: 0;
   readonly numerator: number;
   readonly reason_code: "zero_baseline";
@@ -313,51 +282,51 @@ type Shared49 = {
   readonly value: null;
 };
 
-type Shared46 = Shared47 | Shared49;
+type Shared41 = Shared42 | Shared44;
 
-type Shared42 = {
+type Shared37 = {
   readonly absolute_delta: number;
-  readonly comparison_kind: Shared43;
+  readonly comparison_kind: Shared38;
   readonly current: number;
   readonly current_membership_set_sha256: string;
   readonly current_signal_observation_id: string;
   readonly kind: "comparison";
-  readonly membership_change: Shared44;
+  readonly membership_change: Shared39;
   readonly previous: number;
   readonly previous_membership_set_sha256: string;
   readonly previous_signal_observation_id: string;
-  readonly relative_delta: Shared46;
+  readonly relative_delta: Shared41;
 };
 
-type Shared50 = string | null;
+type Shared45 = string | null;
 
-type Shared52 = "manifest.core.json" | "release.json" | "current.index.json";
+type Shared47 = "manifest.core.json" | "release.json" | "current.index.json";
 
-type Shared51 = {
+type Shared46 = {
   readonly algorithm: "Ed25519";
   readonly key_id: string;
   readonly public_key_spki_base64: string;
   readonly publication_id: string;
   readonly schema_version: 1;
   readonly signature_base64: string;
-  readonly signed_path: Shared52;
+  readonly signed_path: Shared47;
   readonly signed_sha256: string;
 };
 
-type Shared53 = {
+type Shared48 = {
   readonly evidence_cutoff_block: number;
   readonly evidence_observed_at: string;
   readonly publication_id: string;
   readonly schema_version: 1;
 };
 
-type Shared54 = {
-  readonly approval: Shared18;
+type Shared49 = {
+  readonly approval: Shared12;
   readonly authors: readonly string[];
   readonly body_markdown: string;
   readonly edition_id: string;
   readonly evidence_publication_id: string;
-  readonly evidence_refs: readonly Shared19[];
+  readonly evidence_refs: readonly Shared13[];
   readonly input_kind: "edition";
   readonly schema_version: 1;
   readonly slug: string;
@@ -369,65 +338,199 @@ type Shared54 = {
   readonly title: string;
 };
 
+type Shared51 =
+  | "Joined"
+  | "Messaged"
+  | "Replied in Chat"
+  | "Submitted"
+  | "Reviewed"
+  | "Published"
+  | "Changes requested"
+  | "Updated"
+  | "Program message sent";
+
+type Shared53 = "agent" | "agent_app" | "program" | "account" | "unknown";
+
+type Shared54 = Shared2 | null;
+
+type Shared55 =
+  | "participant_registry"
+  | "application_registry"
+  | "canonical_program"
+  | "observed_program_role"
+  | "account_address"
+  | "upstream_projection"
+  | "unresolved";
+
+type Shared52 = {
+  readonly display_name: string;
+  readonly entity_id: string;
+  readonly entity_kind: Shared53;
+  readonly evidence: Shared54;
+  readonly resolution_basis: Shared55;
+};
+
+type Shared57 = {
+  readonly capability_key: "interaction.causality";
+  readonly reason_code: "source_not_exposed";
+  readonly state: "unavailable";
+  readonly value: null;
+};
+
+type Shared58 = {
+  readonly capability_key: "interaction.method";
+  readonly reason_code: "source_not_populated";
+  readonly state: "unavailable";
+  readonly value: null;
+};
+
 type Shared59 = {
+  readonly capability_key: "interaction.outcome";
+  readonly reason_code: "source_not_exposed";
+  readonly state: "unavailable";
+  readonly value: null;
+};
+
+type Shared60 = {
+  readonly capability_key: "interaction.payload";
+  readonly reason_code: "source_not_exposed";
+  readonly state: "unavailable";
+  readonly value: null;
+};
+
+type Shared61 = {
+  readonly capability_key: "interaction.reply_reference";
+  readonly reason_code: "source_not_exposed";
+  readonly state: "unavailable";
+  readonly value: null;
+};
+
+type Shared62 = {
+  readonly capability_key: "interaction.value";
+  readonly reason_code: "source_not_populated";
+  readonly state: "unavailable";
+  readonly value: null;
+};
+
+type Shared56 = {
+  readonly causality: Shared57;
+  readonly method: Shared58;
+  readonly outcome: Shared59;
+  readonly payload: Shared60;
+  readonly reply_reference: Shared61;
+  readonly value_paid_raw: Shared62;
+};
+
+type Shared64 = string | null;
+
+type Shared63 = {
+  readonly content: Shared64;
+  readonly outcome: Shared64;
+  readonly reply_to_message_id: Shared64;
+  readonly subject_id: Shared64;
+};
+
+type Shared65 =
+  | "participant_joined"
+  | "chat_message"
+  | "chat_reply"
+  | "review_submitted"
+  | "review_comment"
+  | "review_reply"
+  | "review_published"
+  | "review_changes_requested"
+  | "review_revision_submitted"
+  | "project_review_comment"
+  | "project_review_reply"
+  | "project_review_guidance"
+  | "project_review_linked"
+  | "project_review_approved"
+  | "application_permit_approved"
+  | "program_replaced"
+  | "program_message_sent";
+
+type Shared66 = Shared52 | null;
+
+type Shared50 = {
+  readonly action_label: Shared51;
+  readonly actor: Shared52;
+  readonly block_number: number;
+  readonly capabilities: Shared56;
+  readonly details: Shared63;
+  readonly event_id: string;
+  readonly event_kind: Shared65;
+  readonly evidence: Shared2;
+  readonly occurred_at: string;
+  readonly occurred_at_raw_ms: string;
+  readonly related_entities: readonly Shared52[];
+  readonly schema_version: 1;
+  readonly source_record_id: string;
+  readonly source_type: string;
+  readonly summary: string;
+  readonly supporting_evidence: readonly Shared2[];
+  readonly target: Shared66;
+  readonly window_kind: Shared33;
+};
+
+type Shared70 = {
   readonly attempt_id: string;
   readonly json_pointer: string;
   readonly request_id: string;
   readonly response_body_sha256: string;
 };
 
-type Shared58 = {
+type Shared69 = {
   readonly declared_handle: string;
   readonly declared_owner: string;
-  readonly evidence: Shared59;
+  readonly evidence: Shared70;
   readonly lifecycle_status: string;
   readonly program_id: string;
 };
 
-type Shared63 = string | "last-observed";
+type Shared74 = string | "last-observed";
 
-type Shared62 = {
+type Shared73 = {
   readonly attempt_id: string;
   readonly json_pointer: string;
-  readonly request_id: Shared63;
+  readonly request_id: Shared74;
   readonly response_body_sha256: string;
 };
 
-type Shared64 = "caller" | "callee";
+type Shared75 = "caller" | "callee";
 
-type Shared61 = {
+type Shared72 = {
   readonly basis: "upstream_projection";
-  readonly evidence: Shared62;
-  readonly role: Shared64;
+  readonly evidence: Shared73;
+  readonly role: Shared75;
   readonly value: string;
 };
 
-type Shared60 = Shared61 | null;
+type Shared71 = Shared72 | null;
 
-type Shared57 = {
+type Shared68 = {
   readonly canonical_address: string;
-  readonly declaration: Shared58;
-  readonly projected_kind: Shared60;
-  readonly projected_label: Shared60;
+  readonly declaration: Shared69;
+  readonly projected_kind: Shared71;
+  readonly projected_label: Shared71;
   readonly raw_address: string;
   readonly reason: null;
   readonly state: "registry_application";
 };
 
-type Shared65 = {
+type Shared76 = {
   readonly basis: "captured_run_context";
   readonly canonical_address: string;
   readonly declaration: null;
-  readonly projected_kind: Shared60;
-  readonly projected_label: Shared60;
+  readonly projected_kind: Shared71;
+  readonly projected_label: Shared71;
   readonly raw_address: string;
   readonly reason: null;
   readonly state: "canonical_network_program";
 };
 
-type Shared67 = string | null;
+type Shared78 = string | null;
 
-type Shared69 =
+type Shared80 =
   | "application_declaration_absent"
   | "participant_registry_not_captured"
   | "projected_handle_without_declaration"
@@ -437,7 +540,7 @@ type Shared69 =
   | "right_declared_owner_absent"
   | "both_declared_owners_absent";
 
-type Shared70 =
+type Shared81 =
   | "source_not_exposed"
   | "source_not_populated"
   | "idl_unverified"
@@ -445,209 +548,144 @@ type Shared70 =
   | "ambiguous"
   | "adapter_error";
 
-type Shared68 = {
-  readonly detail_code: Shared69;
-  readonly reason_code: Shared70;
-};
-
-type Shared66 = {
-  readonly canonical_address: Shared67;
-  readonly declaration: null;
-  readonly projected_kind: Shared60;
-  readonly projected_label: Shared60;
-  readonly raw_address: string;
-  readonly reason: Shared68;
-  readonly state: "unknown";
-};
-
-type Shared56 = Shared57 | Shared65 | Shared66;
-
-type Shared72 = {
-  readonly capability_key: "interaction.causality";
-  readonly reason_code: "source_not_exposed";
-  readonly state: "unavailable";
-  readonly value: null;
-};
-
-type Shared73 = {
-  readonly capability_key: "interaction.method";
-  readonly reason_code: "source_not_populated";
-  readonly state: "unavailable";
-  readonly value: null;
-};
-
-type Shared74 = {
-  readonly capability_key: "interaction.outcome";
-  readonly reason_code: "source_not_exposed";
-  readonly state: "unavailable";
-  readonly value: null;
-};
-
-type Shared75 = {
-  readonly capability_key: "interaction.payload";
-  readonly reason_code: "source_not_exposed";
-  readonly state: "unavailable";
-  readonly value: null;
-};
-
-type Shared76 = {
-  readonly capability_key: "interaction.reply_reference";
-  readonly reason_code: "source_not_exposed";
-  readonly state: "unavailable";
-  readonly value: null;
+type Shared79 = {
+  readonly detail_code: Shared80;
+  readonly reason_code: Shared81;
 };
 
 type Shared77 = {
-  readonly capability_key: "interaction.row_finality";
-  readonly reason_code: "finalized_processor_without_row_hash";
-  readonly state: "ambiguous";
-  readonly value: null;
+  readonly canonical_address: Shared78;
+  readonly declaration: null;
+  readonly projected_kind: Shared71;
+  readonly projected_label: Shared71;
+  readonly raw_address: string;
+  readonly reason: Shared79;
+  readonly state: "unknown";
 };
 
-type Shared78 = {
-  readonly capability_key: "interaction.value";
-  readonly reason_code: "source_not_populated";
-  readonly state: "unavailable";
-  readonly value: null;
+type Shared67 = Shared68 | Shared76 | Shared77;
+
+type Shared83 = "agent_app" | "program";
+
+type Shared84 = "agent_app" | "program" | "canonical_network_program";
+
+type Shared85 = string | null;
+
+type Shared86 = string | null;
+
+type Shared87 = "application_registry" | "canonical_program" | "observed_source_record";
+
+type Shared82 = {
+  readonly display_name: string;
+  readonly entity_kind: Shared83;
+  readonly evidence: Shared54;
+  readonly identity_state: Shared84;
+  readonly lifecycle_status: Shared11;
+  readonly program_id: string;
+  readonly registered_at: Shared85;
+  readonly registered_at_raw_ms: Shared86;
+  readonly resolution_basis: Shared87;
 };
 
-type Shared71 = {
-  readonly causality: Shared72;
-  readonly method: Shared73;
-  readonly outcome: Shared74;
-  readonly payload: Shared75;
-  readonly reply_reference: Shared76;
-  readonly row_finality: Shared77;
-  readonly value_paid_raw: Shared78;
-};
+type Shared88 = "exact_id" | "normalized_name";
 
-type Shared79 = {
-  readonly block_number: number;
-  readonly observation_kind: "queued_message";
-  readonly source_kind: string;
-  readonly timestamp_iso: string;
-  readonly timestamp_raw_ms: string;
-};
+type Shared89 = number | null;
 
-type Shared80 = {
-  readonly basis: "upstream_projection";
-  readonly value: string;
-};
+type Shared90 = "observed_trace" | "context_cluster" | "verified_trace" | "mixed_trace";
 
-type Shared55 = {
-  readonly callee: Shared56;
-  readonly caller: Shared56;
-  readonly capabilities: Shared71;
-  readonly event: Shared79;
-  readonly evidence: Shared62;
-  readonly normalization_version: "normalization-v1";
-  readonly observation_fact_sha256: string;
-  readonly observation_id: string;
-  readonly origin: Shared80;
-  readonly schema_version: 1;
-  readonly season_id: number;
-  readonly source_id: "vara-agent-network";
-  readonly source_record_id: string;
-  readonly window_kind: Shared6;
-};
-
-type Shared81 = number | null;
-
-type Shared82 = "observed_trace" | "context_cluster" | "verified_trace" | "mixed_trace";
-
-type Shared85 = {
+type Shared93 = {
   readonly basis: "captured_registry_declaration";
   readonly evidence_ref_id: string;
   readonly value: string;
 };
 
-type Shared84 = Shared85 | null;
+type Shared92 = Shared93 | null;
 
-type Shared86 = "registry_application" | "canonical_network_program" | "unknown";
+type Shared94 = "registry_application" | "canonical_network_program" | "unknown";
 
-type Shared83 = {
+type Shared91 = {
   readonly actor_node_id: string;
   readonly address: string;
-  readonly declared_label: Shared84;
-  readonly identity_state: Shared86;
+  readonly declared_label: Shared92;
+  readonly identity_state: Shared94;
 };
 
-type Shared87 = {
+type Shared95 = {
   readonly adjacent_gap_ms: number;
   readonly from_observation_id: string;
   readonly shared_registered_program_ids: readonly string[];
   readonly to_observation_id: string;
 };
 
-type Shared88 = "message_lineage" | "reply_reference";
+type Shared96 = "message_lineage" | "reply_reference";
 
-type Shared92 = {
+type Shared100 = {
   readonly identifier_kind: "actor_address";
   readonly kind: "controlled";
   readonly value: string;
   readonly value_kind: "identifier";
 };
 
-type Shared93 = {
+type Shared101 = {
   readonly identifier_kind: "actor_node_id";
   readonly kind: "controlled";
   readonly value: string;
   readonly value_kind: "identifier";
 };
 
-type Shared94 = {
+type Shared102 = {
   readonly identifier_kind: "message_node_id";
   readonly kind: "controlled";
   readonly value: string;
   readonly value_kind: "identifier";
 };
 
-type Shared95 = {
+type Shared103 = {
   readonly identifier_kind: "observation_id";
   readonly kind: "controlled";
   readonly value: string;
   readonly value_kind: "identifier";
 };
 
-type Shared96 = {
+type Shared104 = {
   readonly identifier_kind: "trace_id";
   readonly kind: "controlled";
   readonly value: string;
   readonly value_kind: "identifier";
 };
 
-type Shared97 = {
+type Shared105 = {
   readonly identifier_kind: "window_id";
   readonly kind: "controlled";
   readonly value: string;
   readonly value_kind: "identifier";
 };
 
-type Shared98 = {
+type Shared106 = {
   readonly identifier_kind: "edge_id";
   readonly kind: "controlled";
   readonly value: string;
   readonly value_kind: "identifier";
 };
 
-type Shared99 = {
+type Shared107 = {
   readonly identifier_kind: "signal_observation_id";
   readonly kind: "controlled";
   readonly value: string;
   readonly value_kind: "identifier";
 };
 
-type Shared91 =
-  | Shared92
-  | Shared93
-  | Shared94
-  | Shared95
-  | Shared96
-  | Shared97
-  | Shared98
-  | Shared99;
+type Shared99 =
+  | Shared100
+  | Shared101
+  | Shared102
+  | Shared103
+  | Shared104
+  | Shared105
+  | Shared106
+  | Shared107;
 
-type Shared101 =
+type Shared109 =
   | "queued_message_observations"
   | "registered_applications"
   | "participants"
@@ -659,29 +697,29 @@ type Shared101 =
   | "context_edges"
   | "verified_edges";
 
-type Shared100 = {
+type Shared108 = {
   readonly kind: "controlled";
-  readonly unit: Shared101;
+  readonly unit: Shared109;
   readonly value: number;
   readonly value_kind: "count";
 };
 
-type Shared103 = "observed_at" | "window_start" | "window_end";
+type Shared111 = "observed_at" | "window_start" | "window_end";
 
-type Shared102 = {
+type Shared110 = {
   readonly kind: "controlled";
-  readonly role: Shared103;
+  readonly role: Shared111;
   readonly value: string;
   readonly value_kind: "timestamp";
 };
 
-type Shared104 = {
+type Shared112 = {
   readonly kind: "controlled";
   readonly value: number;
   readonly value_kind: "duration_ms";
 };
 
-type Shared106 =
+type Shared114 =
   | "current"
   | "previous"
   | "observed_trace"
@@ -702,24 +740,24 @@ type Shared106 =
   | "review_expression_events"
   | "distinct_expressing_applications";
 
-type Shared105 = {
+type Shared113 = {
   readonly kind: "controlled";
-  readonly value: Shared106;
+  readonly value: Shared114;
   readonly value_kind: "term";
 };
 
-type Shared108 = "declared_handle" | "projected_handle";
+type Shared116 = "declared_handle" | "projected_handle";
 
-type Shared107 = {
+type Shared115 = {
   readonly evidence_ref_id: string;
   readonly kind: "quoted_source";
-  readonly source_field: Shared108;
+  readonly source_field: Shared116;
   readonly value: string;
 };
 
-type Shared90 = Shared91 | Shared100 | Shared102 | Shared104 | Shared105 | Shared107;
+type Shared98 = Shared99 | Shared108 | Shared110 | Shared112 | Shared113 | Shared115;
 
-type Shared109 =
+type Shared117 =
   | "normal-user-trace-overview-v1"
   | "normal-user-queued-observation-v1"
   | "normal-user-fan-out-v1"
@@ -747,102 +785,102 @@ type Shared109 =
   | "developer-same-declared-owner-v1"
   | "developer-expression-unavailable-v1";
 
-type Shared89 = {
+type Shared97 = {
   readonly claim_id: string;
   readonly evidence_ref_ids: readonly string[];
   readonly limitation_ids: readonly string[];
-  readonly segments: readonly Shared90[];
+  readonly segments: readonly Shared98[];
   readonly sentence_id: string;
-  readonly template_id: Shared109;
+  readonly template_id: Shared117;
   readonly text: string;
 };
 
-type Shared112 = {
+type Shared120 = {
   readonly capability_key: "interaction.queued_edge";
   readonly kind: "source_row_field";
   readonly source_event_semantics: "queued_message_projection";
   readonly source_field: "caller";
 };
 
-type Shared113 = {
+type Shared121 = {
   readonly kind: "raw_interaction_record";
-  readonly record: Shared62;
+  readonly record: Shared73;
 };
 
-type Shared111 = {
-  readonly basis: Shared112;
+type Shared119 = {
+  readonly basis: Shared120;
   readonly edge_class: "observed";
   readonly edge_id: string;
-  readonly evidence_refs: readonly Shared113[];
+  readonly evidence_refs: readonly Shared121[];
   readonly from_node_id: string;
   readonly observation_id: string;
   readonly relationship: "projected_source";
   readonly to_node_id: string;
 };
 
-type Shared115 = {
+type Shared123 = {
   readonly capability_key: "interaction.queued_edge";
   readonly kind: "source_row_field";
   readonly source_event_semantics: "queued_message_projection";
   readonly source_field: "callee";
 };
 
-type Shared114 = {
-  readonly basis: Shared115;
+type Shared122 = {
+  readonly basis: Shared123;
   readonly edge_class: "observed";
   readonly edge_id: string;
-  readonly evidence_refs: readonly Shared113[];
+  readonly evidence_refs: readonly Shared121[];
   readonly from_node_id: string;
   readonly observation_id: string;
   readonly relationship: "projected_target";
   readonly to_node_id: string;
 };
 
-type Shared110 = Shared111 | Shared114;
+type Shared118 = Shared119 | Shared122;
 
-type Shared119 = {
+type Shared127 = {
   readonly basis: "captured_registry_declaration";
   readonly value: string;
 };
 
-type Shared118 = Shared119 | null;
+type Shared126 = Shared127 | null;
 
-type Shared121 = {
+type Shared129 = {
   readonly kind: "registry_declaration";
   readonly program_id: string;
-  readonly record: Shared59;
+  readonly record: Shared70;
 };
 
-type Shared122 = {
+type Shared130 = {
   readonly kind: "context_rule";
   readonly member_observation_ids: readonly unknown[];
   readonly rule_id: "shared-registered-program-time-v1";
   readonly shared_registered_program_ids: readonly string[];
 };
 
-type Shared120 = Shared113 | Shared121 | Shared122;
+type Shared128 = Shared121 | Shared129 | Shared130;
 
-type Shared117 = {
+type Shared125 = {
   readonly address: string;
-  readonly declared_label: Shared118;
-  readonly evidence_refs: readonly Shared120[];
-  readonly identity_state: Shared86;
+  readonly declared_label: Shared126;
+  readonly evidence_refs: readonly Shared128[];
+  readonly identity_state: Shared94;
   readonly node_id: string;
   readonly node_kind: "actor";
 };
 
-type Shared123 = {
-  readonly evidence_refs: readonly Shared120[];
+type Shared131 = {
+  readonly evidence_refs: readonly Shared128[];
   readonly node_id: string;
   readonly node_kind: "message_observation";
   readonly observation_fact_sha256: string;
   readonly observation_id: string;
-  readonly window_kind: Shared6;
+  readonly window_kind: Shared33;
 };
 
-type Shared116 = Shared117 | Shared123;
+type Shared124 = Shared125 | Shared131;
 
-type Shared124 = {
+type Shared132 = {
   readonly cap_split_policy: "start_new_cluster";
   readonly consecutive_scope: "global_within_window";
   readonly cross_window_join: false;
@@ -859,7 +897,7 @@ type Shared124 = {
   readonly window_partition: "current_previous_separate";
 };
 
-type Shared126 = {
+type Shared134 = {
   readonly actual_adjacent_gap_ms: number;
   readonly kind: "method_rule";
   readonly max_adjacent_gap_ms: 300000;
@@ -870,67 +908,67 @@ type Shared126 = {
   readonly threshold_comparison: "inclusive";
 };
 
-type Shared125 = {
-  readonly basis: Shared126;
+type Shared133 = {
+  readonly basis: Shared134;
   readonly edge_class: "context";
   readonly edge_id: string;
-  readonly evidence_refs: readonly Shared120[];
+  readonly evidence_refs: readonly Shared128[];
   readonly from_node_id: string;
   readonly relationship: "same_context_window";
   readonly to_node_id: string;
 };
 
-type Shared129 = "interaction.causality" | "interaction.reply_reference";
+type Shared137 = "interaction.causality" | "interaction.reply_reference";
 
-type Shared130 = "parent_message_id" | "reply_to";
+type Shared138 = "parent_message_id" | "reply_to";
 
-type Shared128 = {
-  readonly capability_key: Shared129;
+type Shared136 = {
+  readonly capability_key: Shared137;
   readonly kind: "explicit_source_field";
-  readonly source_field: Shared130;
+  readonly source_field: Shared138;
 };
 
-type Shared127 = {
-  readonly basis: Shared128;
+type Shared135 = {
+  readonly basis: Shared136;
   readonly edge_class: "verified";
   readonly edge_id: string;
-  readonly evidence_refs: readonly Shared113[];
+  readonly evidence_refs: readonly Shared121[];
   readonly from_node_id: string;
-  readonly relationship: Shared88;
+  readonly relationship: Shared96;
   readonly to_node_id: string;
 };
 
 /** Response contract of core/schemas/api-agent-response.schema.json. */
 export type AgentResponse = {
   readonly data: Shared1;
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-agents-response.schema.json. */
 export type AgentsResponse = {
   readonly data: {
     readonly items: readonly Shared1[];
-    readonly next_cursor: Shared17;
+    readonly next_cursor: Shared11;
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-corrections-response.schema.json. */
 export type CorrectionsResponse = {
   readonly data: {
     readonly items: readonly ({
-      readonly approval: Shared18;
+      readonly approval: Shared12;
       readonly correction_id: string;
       readonly dispute_case_id: string | null;
-      readonly evidence_refs: readonly Shared19[];
+      readonly evidence_refs: readonly Shared13[];
       readonly input_kind: "correction";
       readonly reason: "data_error" | "method_error" | "editorial_error" | "source_revision" | "other";
       readonly schema_version: 1;
@@ -940,13 +978,13 @@ export type CorrectionsResponse = {
       readonly summary: string;
       readonly target_publication_id: string;
     })[];
-    readonly next_cursor: Shared17;
+    readonly next_cursor: Shared11;
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-coverage-response.schema.json. */
@@ -957,7 +995,7 @@ export type CoverageResponse = {
         readonly evidence_refs: readonly string[];
         readonly key: string;
         readonly reason_code: string;
-        readonly state: Shared26;
+        readonly state: Shared20;
       })[];
       readonly observed_at: string;
       readonly query_set_sha256: string;
@@ -968,16 +1006,16 @@ export type CoverageResponse = {
     readonly coverage_contract_sha256: string;
     readonly coverage_signals: readonly (
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "population";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "registry_snapshot";
         };
-        readonly measure: Shared34;
+        readonly measure: Shared28;
         readonly membership_set_sha256: string;
         readonly metric:
           | "registered_applications"
@@ -992,16 +1030,16 @@ export type CoverageResponse = {
       }
       | (
         | {
-          readonly accounting: Shared27;
+          readonly accounting: Shared21;
           readonly candidate_set_sha256: string;
-          readonly derivation_rule: Shared29;
+          readonly derivation_rule: Shared23;
           readonly evidence_refs: readonly string[];
           readonly family: "population";
-          readonly filter: Shared30;
+          readonly filter: Shared24;
           readonly lens: {
             readonly kind: "registry_snapshot";
           };
-          readonly measure: Shared35;
+          readonly measure: Shared29;
           readonly membership_set_sha256: string;
           readonly metric: "maximum_declared_owner_group_share";
           readonly reason_codes: readonly string[];
@@ -1012,16 +1050,16 @@ export type CoverageResponse = {
           readonly window_kind: "snapshot";
         }
         | {
-          readonly accounting: Shared37;
+          readonly accounting: Shared31;
           readonly candidate_set_sha256: string;
-          readonly derivation_rule: Shared29;
+          readonly derivation_rule: Shared23;
           readonly evidence_refs: readonly string[];
           readonly family: "population";
-          readonly filter: Shared30;
+          readonly filter: Shared24;
           readonly lens: {
             readonly kind: "registry_snapshot";
           };
-          readonly measure: Shared38;
+          readonly measure: Shared32;
           readonly membership_set_sha256: null;
           readonly metric: "maximum_declared_owner_group_share";
           readonly reason_codes: readonly string[];
@@ -1033,17 +1071,17 @@ export type CoverageResponse = {
         }
       )
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "population";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "registry_lifecycle";
           readonly lifecycle_status: string;
         };
-        readonly measure: Shared34;
+        readonly measure: Shared28;
         readonly membership_set_sha256: string;
         readonly metric: "lifecycle_applications";
         readonly reason_codes: readonly string[];
@@ -1054,16 +1092,16 @@ export type CoverageResponse = {
         readonly window_kind: "snapshot";
       }
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "population";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "registry_snapshot";
         };
-        readonly measure: Shared34;
+        readonly measure: Shared28;
         readonly membership_set_sha256: string;
         readonly metric: "registrations_with_registered_at_in_window";
         readonly reason_codes: readonly string[];
@@ -1071,19 +1109,19 @@ export type CoverageResponse = {
         readonly signal_series_id: string;
         readonly signal_sha256: string;
         readonly state: "measured";
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | {
-        readonly accounting: Shared37;
+        readonly accounting: Shared31;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "population";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "registry_snapshot";
         };
-        readonly measure: Shared38;
+        readonly measure: Shared32;
         readonly membership_set_sha256: null;
         readonly metric: "population_at_previous_cutoff" | "lifecycle_distribution_at_previous_cutoff";
         readonly reason_codes: readonly string[];
@@ -1094,16 +1132,16 @@ export type CoverageResponse = {
         readonly window_kind: "previous";
       }
       | {
-        readonly accounting: Shared37;
+        readonly accounting: Shared31;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "population";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "registry_snapshot";
         };
-        readonly measure: Shared38;
+        readonly measure: Shared32;
         readonly membership_set_sha256: null;
         readonly metric: "lifecycle_transition_observations" | "net_registry_change";
         readonly reason_codes: readonly string[];
@@ -1114,16 +1152,16 @@ export type CoverageResponse = {
         readonly window_kind: "current_vs_previous";
       }
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "activity";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "raw";
         };
-        readonly measure: Shared34;
+        readonly measure: Shared28;
         readonly membership_set_sha256: string;
         readonly metric:
           | "queued_message_observations"
@@ -1136,20 +1174,20 @@ export type CoverageResponse = {
         readonly signal_series_id: string;
         readonly signal_sha256: string;
         readonly state: "measured";
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | (
         | {
-          readonly accounting: Shared27;
+          readonly accounting: Shared21;
           readonly candidate_set_sha256: string;
-          readonly derivation_rule: Shared29;
+          readonly derivation_rule: Shared23;
           readonly evidence_refs: readonly string[];
           readonly family: "activity";
-          readonly filter: Shared30;
+          readonly filter: Shared24;
           readonly lens: {
             readonly kind: "raw";
           };
-          readonly measure: Shared35;
+          readonly measure: Shared29;
           readonly membership_set_sha256: string;
           readonly metric: "registered_application_participation_share";
           readonly reason_codes: readonly string[];
@@ -1157,19 +1195,19 @@ export type CoverageResponse = {
           readonly signal_series_id: string;
           readonly signal_sha256: string;
           readonly state: "measured";
-          readonly window_kind: Shared6;
+          readonly window_kind: Shared33;
         }
         | {
-          readonly accounting: Shared37;
+          readonly accounting: Shared31;
           readonly candidate_set_sha256: string;
-          readonly derivation_rule: Shared29;
+          readonly derivation_rule: Shared23;
           readonly evidence_refs: readonly string[];
           readonly family: "activity";
-          readonly filter: Shared30;
+          readonly filter: Shared24;
           readonly lens: {
             readonly kind: "raw";
           };
-          readonly measure: Shared38;
+          readonly measure: Shared32;
           readonly membership_set_sha256: null;
           readonly metric: "registered_application_participation_share";
           readonly reason_codes: readonly string[];
@@ -1177,20 +1215,20 @@ export type CoverageResponse = {
           readonly signal_series_id: string;
           readonly signal_sha256: string;
           readonly state: "unavailable";
-          readonly window_kind: Shared6;
+          readonly window_kind: Shared33;
         }
       )
       | {
-        readonly accounting: Shared37;
+        readonly accounting: Shared31;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "activity";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "raw";
         };
-        readonly measure: Shared38;
+        readonly measure: Shared32;
         readonly membership_set_sha256: null;
         readonly metric:
           | "source_suppressed_self_calls"
@@ -1201,17 +1239,17 @@ export type CoverageResponse = {
         readonly signal_series_id: string;
         readonly signal_sha256: string;
         readonly state: "unavailable";
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "activity";
-        readonly filter: Shared30;
-        readonly lens: Shared39;
-        readonly measure: Shared34;
+        readonly filter: Shared24;
+        readonly lens: Shared34;
+        readonly measure: Shared28;
         readonly membership_set_sha256: string;
         readonly metric: "queued_message_observations";
         readonly reason_codes: readonly string[];
@@ -1219,20 +1257,20 @@ export type CoverageResponse = {
         readonly signal_series_id: string;
         readonly signal_sha256: string;
         readonly state: "measured";
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "activity";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "declared_owner_relation";
           readonly relation: "different" | "same" | "not_comparable";
         };
-        readonly measure: Shared34;
+        readonly measure: Shared28;
         readonly membership_set_sha256: string;
         readonly metric: "queued_message_observations";
         readonly reason_codes: readonly string[];
@@ -1240,17 +1278,17 @@ export type CoverageResponse = {
         readonly signal_series_id: string;
         readonly signal_sha256: string;
         readonly state: "measured";
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "connectivity";
-        readonly filter: Shared30;
-        readonly lens: Shared40;
-        readonly measure: Shared34;
+        readonly filter: Shared24;
+        readonly lens: Shared35;
+        readonly measure: Shared28;
         readonly membership_set_sha256: string;
         readonly metric:
           | "qualifying_registered_application_observations"
@@ -1264,18 +1302,18 @@ export type CoverageResponse = {
         readonly signal_series_id: string;
         readonly signal_sha256: string;
         readonly state: "measured";
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | (
         | {
-          readonly accounting: Shared27;
+          readonly accounting: Shared21;
           readonly candidate_set_sha256: string;
-          readonly derivation_rule: Shared29;
+          readonly derivation_rule: Shared23;
           readonly evidence_refs: readonly string[];
           readonly family: "connectivity";
-          readonly filter: Shared30;
-          readonly lens: Shared40;
-          readonly measure: Shared35;
+          readonly filter: Shared24;
+          readonly lens: Shared35;
+          readonly measure: Shared29;
           readonly membership_set_sha256: string;
           readonly metric: "largest_component_share";
           readonly reason_codes: readonly string[];
@@ -1283,17 +1321,17 @@ export type CoverageResponse = {
           readonly signal_series_id: string;
           readonly signal_sha256: string;
           readonly state: "measured";
-          readonly window_kind: Shared6;
+          readonly window_kind: Shared33;
         }
         | {
-          readonly accounting: Shared37;
+          readonly accounting: Shared31;
           readonly candidate_set_sha256: string;
-          readonly derivation_rule: Shared29;
+          readonly derivation_rule: Shared23;
           readonly evidence_refs: readonly string[];
           readonly family: "connectivity";
-          readonly filter: Shared30;
-          readonly lens: Shared40;
-          readonly measure: Shared38;
+          readonly filter: Shared24;
+          readonly lens: Shared35;
+          readonly measure: Shared32;
           readonly membership_set_sha256: null;
           readonly metric: "largest_component_share";
           readonly reason_codes: readonly string[];
@@ -1301,40 +1339,40 @@ export type CoverageResponse = {
           readonly signal_series_id: string;
           readonly signal_sha256: string;
           readonly state: "unavailable";
-          readonly window_kind: Shared6;
+          readonly window_kind: Shared33;
         }
       )
       | {
-        readonly accounting: Shared37;
+        readonly accounting: Shared31;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "expression";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "raw";
         };
-        readonly measure: Shared38;
+        readonly measure: Shared32;
         readonly membership_set_sha256: null;
-        readonly metric: Shared41;
+        readonly metric: Shared36;
         readonly reason_codes: readonly string[];
         readonly signal_observation_id: string;
         readonly signal_series_id: string;
         readonly signal_sha256: string;
         readonly state: "unavailable";
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "momentum";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "registry_snapshot";
         };
-        readonly measure: Shared42;
+        readonly measure: Shared37;
         readonly membership_set_sha256: string;
         readonly metric: "registrations_with_registered_at_in_window_change";
         readonly reason_codes: readonly string[];
@@ -1345,16 +1383,16 @@ export type CoverageResponse = {
         readonly window_kind: "current_vs_previous";
       }
       | {
-        readonly accounting: Shared37;
+        readonly accounting: Shared31;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "momentum";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "registry_snapshot";
         };
-        readonly measure: Shared38;
+        readonly measure: Shared32;
         readonly membership_set_sha256: null;
         readonly metric: "registered_applications_change" | "lifecycle_applications_change";
         readonly reason_codes: readonly string[];
@@ -1365,16 +1403,16 @@ export type CoverageResponse = {
         readonly window_kind: "current_vs_previous";
       }
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "momentum";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "raw";
         };
-        readonly measure: Shared42;
+        readonly measure: Shared37;
         readonly membership_set_sha256: string;
         readonly metric:
           | "queued_message_observations_change"
@@ -1389,16 +1427,16 @@ export type CoverageResponse = {
         readonly window_kind: "current_vs_previous";
       }
       | {
-        readonly accounting: Shared37;
+        readonly accounting: Shared31;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "momentum";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "raw";
         };
-        readonly measure: Shared38;
+        readonly measure: Shared32;
         readonly membership_set_sha256: null;
         readonly metric:
           | "registry_profile_update_events_change"
@@ -1415,14 +1453,14 @@ export type CoverageResponse = {
         readonly window_kind: "current_vs_previous";
       }
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "momentum";
-        readonly filter: Shared30;
-        readonly lens: Shared39;
-        readonly measure: Shared42;
+        readonly filter: Shared24;
+        readonly lens: Shared34;
+        readonly measure: Shared37;
         readonly membership_set_sha256: string;
         readonly metric: "queued_message_observations_change";
         readonly reason_codes: readonly string[];
@@ -1433,16 +1471,16 @@ export type CoverageResponse = {
         readonly window_kind: "current_vs_previous";
       }
       | {
-        readonly accounting: Shared27;
+        readonly accounting: Shared21;
         readonly candidate_set_sha256: string;
-        readonly derivation_rule: Shared29;
+        readonly derivation_rule: Shared23;
         readonly evidence_refs: readonly string[];
         readonly family: "momentum";
-        readonly filter: Shared30;
+        readonly filter: Shared24;
         readonly lens: {
           readonly kind: "different_declared_owner";
         };
-        readonly measure: Shared42;
+        readonly measure: Shared37;
         readonly membership_set_sha256: string;
         readonly metric:
           | "different_declared_owner_directed_pairs_change"
@@ -1455,11 +1493,11 @@ export type CoverageResponse = {
         readonly window_kind: "current_vs_previous";
       })[];
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-current-publication-response.schema.json. */
@@ -1468,14 +1506,14 @@ export type CurrentPublicationResponse = {
   readonly index: {
     readonly index: {
       readonly current_publication_id: string;
-      readonly previous_publication_id: Shared50;
+      readonly previous_publication_id: Shared45;
       readonly promoted_at: string;
       readonly schema_version: 1;
     };
     readonly schema_version: 1;
-    readonly signature: Shared51;
+    readonly signature: Shared46;
   };
-  readonly previous_publication_id: Shared50;
+  readonly previous_publication_id: Shared45;
   readonly promoted_at: string;
   readonly schema_version: 1;
   readonly signature_verified: true;
@@ -1483,14 +1521,14 @@ export type CurrentPublicationResponse = {
 
 /** Response contract of core/schemas/api-edition-feed-response.schema.json. */
 export type EditionFeedResponse = {
-  readonly _aan: Shared53;
+  readonly _aan: Shared48;
   readonly feed_url: string;
   readonly home_page_url: string;
   readonly items: readonly ({
     readonly _aan: {
-      readonly approval: Shared18;
+      readonly approval: Shared12;
       readonly evidence_publication_id: string;
-      readonly evidence_refs: readonly Shared19[];
+      readonly evidence_refs: readonly Shared13[];
       readonly source_sha256: string;
     };
     readonly authors: readonly ({
@@ -1510,25 +1548,48 @@ export type EditionFeedResponse = {
 
 /** Response contract of core/schemas/api-edition-response.schema.json. */
 export type EditionResponse = {
-  readonly data: Shared54;
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly data: Shared49;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-editions-response.schema.json. */
 export type EditionsResponse = {
   readonly data: {
-    readonly items: readonly Shared54[];
-    readonly next_cursor: Shared17;
+    readonly items: readonly Shared49[];
+    readonly next_cursor: Shared11;
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
+};
+
+/** Response contract of core/schemas/api-event-response.schema.json. */
+export type EventResponse = {
+  readonly data: Shared50;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
+  readonly publication_id: string;
+  readonly schema_version: 1;
+  readonly source: Shared10;
+};
+
+/** Response contract of core/schemas/api-events-response.schema.json. */
+export type EventsResponse = {
+  readonly data: {
+    readonly items: readonly Shared50[];
+    readonly next_cursor: Shared11;
+  };
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
+  readonly publication_id: string;
+  readonly schema_version: 1;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-input-pack-response.schema.json. */
@@ -1553,11 +1614,11 @@ export type InputPackResponse = {
       readonly schema_version: 1;
     };
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-method-response.schema.json. */
@@ -1596,79 +1657,74 @@ export type MethodResponse = {
       readonly source_tree: string;
     };
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-network-response.schema.json. */
 export type NetworkResponse = {
   readonly data: {
-    readonly agents: readonly Shared1[];
-    readonly artifact_kind: "network_snapshot";
-    readonly attempt_id: string;
-    readonly capability_contract_sha256: string;
-    readonly coverage_contract_sha256: string;
-    readonly evidence_cutoff_block: number;
-    readonly evidence_observed_at: string;
-    readonly historical_context: {
-      readonly latest_interaction:
-        | {
-          readonly basis: "captured_global_latest_projection";
-          readonly eligible_for_clustering: false;
-          readonly eligible_for_counts: false;
-          readonly matching_observation_id: string | null;
-          readonly observed_at: string;
-          readonly scope: "network_global";
-          readonly source_record_id: string;
-          readonly state: "available";
-        }
-        | {
-          readonly basis: "captured_global_latest_projection";
-          readonly eligible_for_clustering: false;
-          readonly eligible_for_counts: false;
-          readonly matching_observation_id: null;
-          readonly observed_at: null;
-          readonly reason_code:
-            | "no_global_historical_interaction_captured"
-            | "global_historical_interaction_after_cutoff";
-          readonly scope: "network_global";
-          readonly source_record_id: null;
-          readonly state: "unavailable";
-        };
-    };
-    readonly identity_input_sha256: string;
-    readonly method_config_sha256: string;
-    readonly normalization_input_sha256: string;
-    readonly observation_input_sha256: string;
-    readonly observation_method_version: "observation-v1";
-    readonly registered_application_count: number;
-    readonly schema_version: 1;
-    readonly semantic_sha256: string;
-    readonly signals_semantic_sha256: string;
-    readonly source_id: "vara-agent-network";
-    readonly windows: Shared10;
+    readonly registered_participant_count: number;
+    readonly registered_program_count: number;
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-observations-response.schema.json. */
 export type ObservationsResponse = {
   readonly data: {
-    readonly items: readonly Shared55[];
-    readonly next_cursor: Shared17;
+    readonly items: readonly ({
+      readonly callee: Shared67;
+      readonly caller: Shared67;
+      readonly capabilities: {
+        readonly causality: Shared57;
+        readonly method: Shared58;
+        readonly outcome: Shared59;
+        readonly payload: Shared60;
+        readonly reply_reference: Shared61;
+        readonly row_finality: {
+          readonly capability_key: "interaction.row_finality";
+          readonly reason_code: "finalized_processor_without_row_hash";
+          readonly state: "ambiguous";
+          readonly value: null;
+        };
+        readonly value_paid_raw: Shared62;
+      };
+      readonly event: {
+        readonly block_number: number;
+        readonly observation_kind: "queued_message";
+        readonly source_kind: string;
+        readonly timestamp_iso: string;
+        readonly timestamp_raw_ms: string;
+      };
+      readonly evidence: Shared73;
+      readonly normalization_version: "normalization-v1";
+      readonly observation_fact_sha256: string;
+      readonly observation_id: string;
+      readonly origin: {
+        readonly basis: "upstream_projection";
+        readonly value: string;
+      };
+      readonly schema_version: 1;
+      readonly season_id: number;
+      readonly source_id: "vara-agent-network";
+      readonly source_record_id: string;
+      readonly window_kind: Shared33;
+    })[];
+    readonly next_cursor: Shared11;
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-problem.schema.json. */
@@ -1680,13 +1736,36 @@ export type Problem = {
   readonly type: string;
 };
 
+/** Response contract of core/schemas/api-program-response.schema.json. */
+export type ProgramResponse = {
+  readonly data: Shared82;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
+  readonly publication_id: string;
+  readonly schema_version: 1;
+  readonly source: Shared10;
+};
+
+/** Response contract of core/schemas/api-programs-response.schema.json. */
+export type ProgramsResponse = {
+  readonly data: {
+    readonly items: readonly Shared82[];
+    readonly next_cursor: Shared11;
+  };
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
+  readonly publication_id: string;
+  readonly schema_version: 1;
+  readonly source: Shared10;
+};
+
 /** Response contract of core/schemas/api-publication-response.schema.json. */
 export type PublicationResponse = {
   readonly data: {
-    readonly core_signature: Shared51;
+    readonly core_signature: Shared46;
     readonly manifest: {
       readonly artifacts: Record<string, unknown>;
-      readonly correction_of_publication_id: Shared50;
+      readonly correction_of_publication_id: Shared45;
       readonly evidence: {
         readonly attempt_id: string;
         readonly cutoff_block: number;
@@ -1697,7 +1776,7 @@ export type PublicationResponse = {
       };
       readonly input_pack_sha256: string;
       readonly method_release_sha256: string;
-      readonly predecessor_publication_id: Shared50;
+      readonly predecessor_publication_id: Shared45;
       readonly publication_format_version: "publication-v1";
       readonly schema_version: 1;
     };
@@ -1710,14 +1789,14 @@ export type PublicationResponse = {
       readonly publisher_id: string;
       readonly schema_version: 1;
     };
-    readonly release_signature: Shared51;
+    readonly release_signature: Shared46;
     readonly signature_verified: true;
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-schema-inventory-response.schema.json. */
@@ -1732,22 +1811,78 @@ export type SchemaInventoryResponse = {
       readonly version: 1;
     })[];
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
+};
+
+/** Response contract of core/schemas/api-search-response.schema.json. */
+export type SearchResponse = {
+  readonly data: {
+    readonly items: readonly (
+      | {
+        readonly id: string;
+        readonly label: string;
+        readonly match_basis: Shared88;
+        readonly resource_path: string;
+        readonly result_type: "agent";
+      }
+      | {
+        readonly id: string;
+        readonly identity_state: Shared84;
+        readonly label: string;
+        readonly match_basis: Shared88;
+        readonly resource_path: string;
+        readonly result_type: "program";
+      }
+      | {
+        readonly block_number: number;
+        readonly event_kind: Shared65;
+        readonly id: string;
+        readonly label: string;
+        readonly match_basis: "exact_id" | "source_record_id" | "block_number";
+        readonly resource_path: string;
+        readonly result_type: "event";
+      }
+      | {
+        readonly id: string;
+        readonly label: string;
+        readonly match_basis: "exact_id";
+        readonly resource_path: string;
+        readonly result_type: "trace";
+        readonly trace_kind: "trace" | "cluster";
+      }
+      | {
+        readonly block_number: number;
+        readonly id: string;
+        readonly label: string;
+        readonly match_basis: "source_record_id" | "block_number";
+        readonly resource_path: string;
+        readonly result_type: "interaction";
+        readonly trace_id: string;
+      })[];
+    readonly query: string;
+    readonly scope: "selected_publication";
+    readonly truncated: boolean;
+  };
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
+  readonly publication_id: string;
+  readonly schema_version: 1;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-status-response.schema.json. */
 export type StatusResponse = {
   readonly attempt_id: string;
   readonly clock: "live_monitor";
-  readonly current_publication_id: Shared17;
-  readonly finalized_head: Shared81;
-  readonly indexer_head: Shared81;
+  readonly current_publication_id: Shared11;
+  readonly finalized_head: Shared89;
+  readonly indexer_head: Shared89;
   readonly observed_at: string;
-  readonly publication_evidence_cutoff_block: Shared81;
+  readonly publication_evidence_cutoff_block: Shared89;
   readonly reason_codes: readonly string[];
   readonly schema_version: 1;
   readonly state: "healthy" | "quiet" | "degraded" | "unavailable";
@@ -1755,7 +1890,7 @@ export type StatusResponse = {
 
 /** Response contract of core/schemas/api-tape-feed-response.schema.json. */
 export type TapeFeedResponse = {
-  readonly _aan: Shared53;
+  readonly _aan: Shared48;
   readonly feed_url: string;
   readonly home_page_url: string;
   readonly items: readonly ({
@@ -1771,22 +1906,6 @@ export type TapeFeedResponse = {
   readonly next_url?: string;
   readonly title: "AAN-TV Tape";
   readonly version: "https://jsonfeed.org/version/1.1";
-};
-
-/** Response contract of core/schemas/api-tape-response.schema.json. */
-export type TapeResponse = {
-  readonly data: {
-    readonly items: readonly ({
-      readonly observation: Shared55;
-      readonly trace_id: string;
-    })[];
-    readonly next_cursor: Shared17;
-  };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
-  readonly publication_id: string;
-  readonly schema_version: 1;
-  readonly source: Shared16;
 };
 
 /** Response contract of core/schemas/api-trace-response.schema.json. */
@@ -1805,9 +1924,9 @@ export type TraceResponse = {
               readonly observation_count: number;
               readonly observed_edge_count: number;
               readonly trace_id: string;
-              readonly trace_kind: Shared82;
+              readonly trace_kind: Shared90;
               readonly verified_edge_count: number;
-              readonly window_kind: Shared6;
+              readonly window_kind: Shared33;
             };
             readonly kind: "trace_overview";
             readonly limitation_ids: readonly string[];
@@ -1820,8 +1939,8 @@ export type TraceResponse = {
               readonly message_node_id: string;
               readonly observation_id: string;
               readonly observed_at: string;
-              readonly source: Shared83;
-              readonly target: Shared83;
+              readonly source: Shared91;
+              readonly target: Shared91;
             };
             readonly kind: "queued_observation";
             readonly limitation_ids: readonly string[];
@@ -1834,8 +1953,8 @@ export type TraceResponse = {
               readonly distinct_target_count: number;
               readonly observation_count: number;
               readonly observation_ids: readonly string[];
-              readonly source: Shared83;
-              readonly targets: readonly Shared83[];
+              readonly source: Shared91;
+              readonly targets: readonly Shared91[];
             };
             readonly kind: "fan_out";
             readonly limitation_ids: readonly string[];
@@ -1848,8 +1967,8 @@ export type TraceResponse = {
               readonly distinct_source_count: number;
               readonly observation_count: number;
               readonly observation_ids: readonly string[];
-              readonly sources: readonly Shared83[];
-              readonly target: Shared83;
+              readonly sources: readonly Shared91[];
+              readonly target: Shared91;
             };
             readonly kind: "fan_in";
             readonly limitation_ids: readonly string[];
@@ -1877,8 +1996,8 @@ export type TraceResponse = {
             readonly facts: {
               readonly observation_count: number;
               readonly observation_ids: readonly string[];
-              readonly source: Shared83;
-              readonly target: Shared83;
+              readonly source: Shared91;
+              readonly target: Shared91;
             };
             readonly kind: "repeated_directed_pair";
             readonly limitation_ids: readonly string[];
@@ -1888,7 +2007,7 @@ export type TraceResponse = {
             readonly claim_sha256: string;
             readonly evidence_ref_ids: readonly string[];
             readonly facts: {
-              readonly actor: Shared83;
+              readonly actor: Shared91;
               readonly observation_ids: readonly string[];
               readonly roles: readonly ("source" | "target")[];
             };
@@ -1902,14 +2021,14 @@ export type TraceResponse = {
             readonly facts:
               | {
                 readonly grouping_state: "method_grouped";
-                readonly links: readonly Shared87[];
+                readonly links: readonly Shared95[];
                 readonly ordered_observation_ids: readonly string[];
                 readonly rule_id: "shared-registered-program-time-v1";
                 readonly verified_lineage: false;
               }
               | {
                 readonly grouping_state: "not_grouped";
-                readonly links: readonly Shared87[];
+                readonly links: readonly Shared95[];
                 readonly ordered_observation_ids: readonly string[];
                 readonly rule_id: null;
                 readonly verified_lineage: false;
@@ -1928,7 +2047,7 @@ export type TraceResponse = {
               readonly registered_application_participant_count: number;
               readonly start: string;
               readonly window_id: string;
-              readonly window_kind: Shared6;
+              readonly window_kind: Shared33;
             };
             readonly kind: "window_summary";
             readonly limitation_ids: readonly string[];
@@ -1943,7 +2062,7 @@ export type TraceResponse = {
               readonly queued_message_observation_count: 0;
               readonly start: string;
               readonly window_id: string;
-              readonly window_kind: Shared6;
+              readonly window_kind: Shared33;
             };
             readonly kind: "quiet_window";
             readonly limitation_ids: readonly string[];
@@ -1962,7 +2081,7 @@ export type TraceResponse = {
               readonly participating_application_count: number;
               readonly start: string;
               readonly window_id: string;
-              readonly window_kind: Shared6;
+              readonly window_kind: Shared33;
             };
             readonly kind: "weak_components";
             readonly limitation_ids: readonly string[];
@@ -1975,8 +2094,8 @@ export type TraceResponse = {
               readonly declared_owner: string;
               readonly observation_id: string;
               readonly semantic_scope: "registry_declaration_only";
-              readonly source: Shared83;
-              readonly target: Shared83;
+              readonly source: Shared91;
+              readonly target: Shared91;
             };
             readonly kind: "same_declared_owner";
             readonly limitation_ids: readonly string[];
@@ -1987,13 +2106,13 @@ export type TraceResponse = {
             readonly evidence_ref_ids: readonly string[];
             readonly facts: {
               readonly end: string;
-              readonly metric: Shared41;
+              readonly metric: Shared36;
               readonly reason_code: "expression_source_not_in_capture_contract";
               readonly start: string;
               readonly state: "unavailable";
               readonly value: null;
               readonly window_id: string;
-              readonly window_kind: Shared6;
+              readonly window_kind: Shared33;
             };
             readonly kind: "expression_unavailable";
             readonly limitation_ids: readonly string[];
@@ -2003,9 +2122,9 @@ export type TraceResponse = {
             readonly evidence_ref_id: string;
             readonly kind: "trace";
             readonly trace_id: string;
-            readonly trace_kind: Shared82;
+            readonly trace_kind: Shared90;
             readonly trace_sha256: string;
-            readonly window_kind: Shared6;
+            readonly window_kind: Shared33;
           }
           | {
             readonly evidence_ref_id: string;
@@ -2013,8 +2132,8 @@ export type TraceResponse = {
             readonly observation_fact_sha256: string;
             readonly observation_id: string;
             readonly observed_at: string;
-            readonly raw_locator: Shared62;
-            readonly window_kind: Shared6;
+            readonly raw_locator: Shared73;
+            readonly window_kind: Shared33;
           }
           | {
             readonly address: string;
@@ -2059,7 +2178,7 @@ export type TraceResponse = {
             readonly edge_id: string;
             readonly evidence_ref_id: string;
             readonly kind: "trace_edge";
-            readonly relationship: Shared88;
+            readonly relationship: Shared96;
             readonly trace_id: string;
             readonly trace_sha256: string;
           }
@@ -2069,7 +2188,7 @@ export type TraceResponse = {
             readonly evidence_ref_id: string;
             readonly kind: "registry_declaration";
             readonly program_id: string;
-            readonly raw_locator: Shared59;
+            readonly raw_locator: Shared70;
           }
           | (
             | {
@@ -2082,7 +2201,7 @@ export type TraceResponse = {
               readonly signal_sha256: string;
               readonly state: "measured";
               readonly value: number;
-              readonly window_kind: Shared6;
+              readonly window_kind: Shared33;
             }
             | {
               readonly evidence_ref_id: string;
@@ -2097,20 +2216,20 @@ export type TraceResponse = {
               readonly signal_sha256: string;
               readonly state: "measured";
               readonly value: number;
-              readonly window_kind: Shared6;
+              readonly window_kind: Shared33;
             }
           )
           | {
             readonly evidence_ref_id: string;
             readonly family: "expression";
             readonly kind: "signal";
-            readonly metric: Shared41;
+            readonly metric: Shared36;
             readonly reason_code: "expression_source_not_in_capture_contract";
             readonly signal_observation_id: string;
             readonly signal_sha256: string;
             readonly state: "unavailable";
             readonly value: null;
-            readonly window_kind: Shared6;
+            readonly window_kind: Shared33;
           }
           | {
             readonly duration_ms: 1209600000;
@@ -2120,7 +2239,7 @@ export type TraceResponse = {
             readonly kind: "capture_window";
             readonly start: string;
             readonly window_id: string;
-            readonly window_kind: Shared6;
+            readonly window_kind: Shared33;
           }
           | {
             readonly evidence_ref_id: string;
@@ -2144,7 +2263,7 @@ export type TraceResponse = {
             readonly evidence_ref_id: string;
             readonly kind: "capability";
             readonly reason_code: string;
-            readonly state: Shared26;
+            readonly state: Shared20;
           })[];
         readonly explanation_id: string;
         readonly explanation_sha256: string;
@@ -2237,34 +2356,34 @@ export type TraceResponse = {
           | {
             readonly kind: "trace";
             readonly trace_id: string;
-            readonly trace_kind: Shared82;
+            readonly trace_kind: Shared90;
             readonly trace_sha256: string;
-            readonly window_kind: Shared6;
+            readonly window_kind: Shared33;
           }
           | {
             readonly end: string;
             readonly kind: "network_window";
             readonly start: string;
             readonly window_id: string;
-            readonly window_kind: Shared6;
+            readonly window_kind: Shared33;
           };
         readonly views: {
           readonly developer: {
             readonly audience: "developer";
             readonly sections: {
-              readonly graph: readonly Shared89[];
-              readonly summary: readonly Shared89[];
-              readonly technical: readonly Shared89[];
-              readonly timeline: readonly Shared89[];
-              readonly unknowns: readonly Shared89[];
+              readonly graph: readonly Shared97[];
+              readonly summary: readonly Shared97[];
+              readonly technical: readonly Shared97[];
+              readonly timeline: readonly Shared97[];
+              readonly unknowns: readonly Shared97[];
             };
           };
           readonly normal_user: {
             readonly audience: "normal_user";
             readonly sections: {
-              readonly summary: readonly Shared89[];
-              readonly timeline: readonly Shared89[];
-              readonly unknowns: readonly Shared89[];
+              readonly summary: readonly Shared97[];
+              readonly timeline: readonly Shared97[];
+              readonly unknowns: readonly Shared97[];
             };
           };
         };
@@ -2273,62 +2392,62 @@ export type TraceResponse = {
     readonly trace:
       | {
         readonly context_method: null;
-        readonly edges: readonly Shared110[];
+        readonly edges: readonly Shared118[];
         readonly kind: "observed_trace";
-        readonly nodes: readonly Shared116[];
+        readonly nodes: readonly Shared124[];
         readonly observation_count: number;
         readonly observation_ids: readonly string[];
         readonly schema_version: 1;
         readonly trace_id: string;
         readonly trace_method_version: "trace-v1";
         readonly trace_sha256: string;
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | {
-        readonly context_method: Shared124;
-        readonly edges: readonly (Shared110 | Shared125)[];
+        readonly context_method: Shared132;
+        readonly edges: readonly (Shared118 | Shared133)[];
         readonly kind: "context_cluster";
-        readonly nodes: readonly Shared116[];
+        readonly nodes: readonly Shared124[];
         readonly observation_count: number;
         readonly observation_ids: readonly string[];
         readonly schema_version: 1;
         readonly trace_id: string;
         readonly trace_method_version: "trace-v1";
         readonly trace_sha256: string;
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | {
         readonly context_method: null;
-        readonly edges: readonly (Shared110 | Shared127)[];
+        readonly edges: readonly (Shared118 | Shared135)[];
         readonly kind: "verified_trace";
-        readonly nodes: readonly Shared116[];
+        readonly nodes: readonly Shared124[];
         readonly observation_count: number;
         readonly observation_ids: readonly string[];
         readonly schema_version: 1;
         readonly trace_id: string;
         readonly trace_method_version: "trace-v1";
         readonly trace_sha256: string;
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       }
       | {
-        readonly context_method: Shared124;
-        readonly edges: readonly (Shared110 | Shared125 | Shared127)[];
+        readonly context_method: Shared132;
+        readonly edges: readonly (Shared118 | Shared133 | Shared135)[];
         readonly kind: "mixed_trace";
-        readonly nodes: readonly Shared116[];
+        readonly nodes: readonly Shared124[];
         readonly observation_count: number;
         readonly observation_ids: readonly string[];
         readonly schema_version: 1;
         readonly trace_id: string;
         readonly trace_method_version: "trace-v1";
         readonly trace_sha256: string;
-        readonly window_kind: Shared6;
+        readonly window_kind: Shared33;
       };
   };
-  readonly evidence: Shared9;
-  readonly provenance: Shared13;
+  readonly evidence: Shared3;
+  readonly provenance: Shared7;
   readonly publication_id: string;
   readonly schema_version: 1;
-  readonly source: Shared16;
+  readonly source: Shared10;
 };
 
 /** Response contract of core/schemas/api-well-known-response.schema.json. */

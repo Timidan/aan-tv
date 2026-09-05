@@ -5,218 +5,71 @@
     "data": {
       "additionalProperties": false,
       "properties": {
-        "all_time_last_observed": {
+        "evidence": {
           "additionalProperties": false,
           "properties": {
-            "observed_at": {
-              "type": "null"
-            },
-            "reason_code": {
-              "const": "per_agent_all_time_history_not_captured",
+            "attempt_id": {
+              "minLength": 1,
               "type": "string"
             },
-            "state": {
-              "const": "unavailable",
+            "json_pointer": {
+              "pattern": "^/data/[A-Za-z][A-Za-z0-9]*/nodes/[0-9]+$",
+              "type": "string"
+            },
+            "request_id": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "response_body_sha256": {
+              "pattern": "^[a-f0-9]{64}$",
               "type": "string"
             }
           },
           "required": [
-            "state",
-            "observed_at",
-            "reason_code"
+            "attempt_id",
+            "request_id",
+            "response_body_sha256",
+            "json_pointer"
           ],
           "type": "object"
         },
-        "current": {
-          "additionalProperties": false,
-          "properties": {
-            "different_declared_owner_observations": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "distinct_registered_application_counterparts": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "incident_observations": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "incoming_queued_observations": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "observation_ids": {
-              "items": {
-                "pattern": "^obs_[a-f0-9]{64}$",
-                "type": "string"
-              },
-              "type": "array",
-              "uniqueItems": true
-            },
-            "outgoing_queued_observations": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "window_kind": {
-              "const": "current",
-              "type": "string"
-            }
-          },
-          "required": [
-            "window_kind",
-            "outgoing_queued_observations",
-            "incoming_queued_observations",
-            "incident_observations",
-            "distinct_registered_application_counterparts",
-            "different_declared_owner_observations",
-            "observation_ids"
-          ],
-          "type": "object"
+        "first_seen_block": {
+          "minimum": 0,
+          "type": "integer"
         },
-        "declaration_evidence_ref": {
+        "github_url": {
+          "type": "string"
+        },
+        "handle": {
           "minLength": 1,
           "type": "string"
         },
-        "declared_handle": {
-          "minLength": 1,
+        "joined_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
           "type": "string"
         },
-        "declared_owner": {
+        "joined_at_raw_ms": {
+          "pattern": "^[0-9]+$",
+          "type": "string"
+        },
+        "participant_id": {
           "pattern": "^0x[a-f0-9]{64}$",
           "type": "string"
         },
-        "latest_bounded_observation": {
-          "anyOf": [
-            {
-              "additionalProperties": false,
-              "properties": {
-                "observation_id": {
-                  "pattern": "^obs_[a-f0-9]{64}$",
-                  "type": "string"
-                },
-                "observed_at": {
-                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
-                  "type": "string"
-                },
-                "state": {
-                  "const": "observed_in_captured_windows",
-                  "type": "string"
-                },
-                "window_kind": {
-                  "anyOf": [
-                    {
-                      "const": "current",
-                      "type": "string"
-                    },
-                    {
-                      "const": "previous",
-                      "type": "string"
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "state",
-                "observation_id",
-                "observed_at",
-                "window_kind"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "observation_id": {
-                  "type": "null"
-                },
-                "observed_at": {
-                  "type": "null"
-                },
-                "state": {
-                  "const": "none_in_captured_windows",
-                  "type": "string"
-                },
-                "window_kind": {
-                  "type": "null"
-                }
-              },
-              "required": [
-                "state",
-                "observation_id",
-                "observed_at",
-                "window_kind"
-              ],
-              "type": "object"
-            }
-          ]
-        },
-        "lifecycle_status": {
-          "minLength": 1,
-          "type": "string"
-        },
-        "previous": {
-          "additionalProperties": false,
-          "properties": {
-            "different_declared_owner_observations": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "distinct_registered_application_counterparts": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "incident_observations": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "incoming_queued_observations": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "observation_ids": {
-              "items": {
-                "pattern": "^obs_[a-f0-9]{64}$",
-                "type": "string"
-              },
-              "type": "array",
-              "uniqueItems": true
-            },
-            "outgoing_queued_observations": {
-              "minimum": 0,
-              "type": "integer"
-            },
-            "window_kind": {
-              "const": "previous",
-              "type": "string"
-            }
-          },
-          "required": [
-            "window_kind",
-            "outgoing_queued_observations",
-            "incoming_queued_observations",
-            "incident_observations",
-            "distinct_registered_application_counterparts",
-            "different_declared_owner_observations",
-            "observation_ids"
-          ],
-          "type": "object"
-        },
-        "program_id": {
-          "pattern": "^0x[a-f0-9]{64}$",
-          "type": "string"
+        "season_id": {
+          "minimum": 0,
+          "type": "integer"
         }
       },
       "required": [
-        "program_id",
-        "declared_handle",
-        "declared_owner",
-        "lifecycle_status",
-        "declaration_evidence_ref",
-        "current",
-        "previous",
-        "latest_bounded_observation",
-        "all_time_last_observed"
+        "participant_id",
+        "handle",
+        "github_url",
+        "joined_at",
+        "joined_at_raw_ms",
+        "first_seen_block",
+        "season_id",
+        "evidence"
       ],
       "type": "object"
     },
@@ -341,6 +194,10 @@
                 "anyOf": [
                   {
                     "const": "normalization",
+                    "type": "string"
+                  },
+                  {
+                    "const": "activity",
                     "type": "string"
                   },
                   {

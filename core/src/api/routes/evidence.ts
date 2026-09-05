@@ -1,11 +1,17 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 
+import type {
+  ActivityArtifact,
+  ActivityEvent,
+  ParticipantRecord,
+  ProgramRecord,
+} from '../../activity/index.js';
 import { compareText } from '../../evidence/canonical.js';
-import type { NetworkSnapshotAgent } from '../../observations/types.js';
 import type { PublicationReader, SelectedPublication } from '../context.js';
 import { sendCanonicalJson } from '../cache.js';
 import { ApiProblem } from '../errors.js';
 import { paginateByKey } from '../pagination.js';
+import type { Program, SearchResult } from '../types.js';
 import {
   evidenceEnvelope,
   evidenceCachePolicy,
@@ -14,23 +20,48 @@ import {
   pageQuery,
   publicationQuery,
   selectedFor,
+  stringQuery,
 } from './shared.js';
 
-function observedAt(agent: NetworkSnapshotAgent): string | null {
-  return agent.latest_bounded_observation.observed_at;
+function activityFor(selected: SelectedPublication): ActivityArtifact {
+  if (selected.activity === null) {
+    throw new ApiProblem(
+      503,
+      'evidence-withheld',
+      'This Publication predates the explorer activity contract.',
+    );
+  }
+  return selected.activity;
 }
 
-function orderedAgents(selected: SelectedPublication): NetworkSnapshotAgent[] {
-  return [...selected.observations.network_snapshot.agents].sort((left, right) => {
-    const leftTime = observedAt(left);
-    const rightTime = observedAt(right);
-    if (leftTime !== rightTime) {
-      if (leftTime === null) return 1;
-      if (rightTime === null) return -1;
-      return compareText(rightTime, leftTime);
-    }
-    return compareText(left.program_id, right.program_id);
-  });
+function orderedAgents(activity: ActivityArtifact): ParticipantRecord[] {
+  return [...activity.participants].sort((left, right) => (
+    compareText(left.handle.toLowerCase(), right.handle.toLowerCase())
+    || compareText(left.participant_id, right.participant_id)
+  ));
+}
+
+function identityState(program: ProgramRecord): Program['identity_state'] {
+  if (program.resolution_basis === 'canonical_program') return 'canonical_network_program';
+  return program.entity_kind;
+}
+
+function apiProgram(program: ProgramRecord): Program {
+  return { ...program, identity_state: identityState(program) };
+}
+
+function orderedPrograms(activity: ActivityArtifact): Program[] {
+  return activity.programs.map(apiProgram).sort((left, right) => (
+    compareText(left.display_name.toLowerCase(), right.display_name.toLowerCase())
+    || compareText(left.program_id, right.program_id)
+  ));
+}
+
+function orderedEvents(activity: ActivityArtifact): ActivityEvent[] {
+  return [...activity.events].sort((left, right) => (
+    compareText(right.occurred_at, left.occurred_at)
+    || compareText(left.event_id, right.event_id)
+  ));
 }
 
 function traceForObservation(selected: SelectedPublication, observationId: string): string {
@@ -43,6 +74,143 @@ function traceForObservation(selected: SelectedPublication, observationId: strin
     );
   }
   return trace.trace_id;
+}
+
+function normalizedName(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function pinnedPath(selected: SelectedPublication, path: string): string {
+  return path + '?publication=' + selected.publication_id;
+}
+
+function searchPublication(selected: SelectedPublication, rawQuery: string): {
+  query: string;
+  scope: 'selected_publication';
+  items: SearchResult[];
+  truncated: boolean;
+} {
+  const query = rawQuery.trim();
+  if (query.length === 0 || query.length > 128) {
+    throw new ApiProblem(400, 'invalid-request', 'Search query must contain 1 to 128 characters.');
+  }
+  const normalized = normalizedName(query);
+  const activity = activityFor(selected);
+  const results: SearchResult[] = [];
+  const seen = new Set<string>();
+  const add = (result: SearchResult) => {
+    const key = result.result_type + '\0' + result.id + '\0' + result.match_basis;
+    if (!seen.has(key)) {
+      seen.add(key);
+      results.push(result);
+    }
+  };
+  const eventResult = (
+    event: ActivityEvent,
+    matchBasis: 'exact_id' | 'source_record_id' | 'block_number',
+  ): SearchResult => ({
+    result_type: 'event',
+    id: event.event_id,
+    label: event.summary,
+    resource_path: pinnedPath(selected, '/v1/events/' + event.event_id),
+    match_basis: matchBasis,
+    event_kind: event.event_kind,
+    block_number: event.block_number,
+  });
+  const interactionResult = (
+    observation: SelectedPublication['normalization']['observations'][number],
+    matchBasis: 'source_record_id' | 'block_number',
+  ): SearchResult => {
+    const traceId = traceForObservation(selected, observation.observation_id);
+    return {
+      result_type: 'interaction',
+      id: observation.source_record_id,
+      label: 'Observed interaction at block ' + observation.event.block_number,
+      resource_path: pinnedPath(selected, '/v1/traces/' + traceId),
+      match_basis: matchBasis,
+      trace_id: traceId,
+      block_number: observation.event.block_number,
+    };
+  };
+
+  for (const participant of activity.participants) {
+    if (participant.participant_id === normalized) add({
+      result_type: 'agent',
+      id: participant.participant_id,
+      label: participant.handle,
+      resource_path: pinnedPath(selected, '/v1/agents/' + participant.participant_id),
+      match_basis: 'exact_id',
+    });
+  }
+  for (const program of activity.programs) {
+    if (program.program_id === normalized) add({
+      result_type: 'program',
+      id: program.program_id,
+      label: program.display_name,
+      resource_path: pinnedPath(selected, '/v1/programs/' + program.program_id),
+      match_basis: 'exact_id',
+      identity_state: identityState(program),
+    });
+  }
+  for (const event of activity.events) {
+    if (event.event_id === query) add(eventResult(event, 'exact_id'));
+    if (event.source_record_id === query) add(eventResult(event, 'source_record_id'));
+  }
+  for (const trace of selected.traces.traces) {
+    if (trace.trace_id === query) add({
+      result_type: 'trace',
+      id: trace.trace_id,
+      label: trace.kind === 'context_cluster' ? 'Context cluster' : 'Observed trace',
+      resource_path: pinnedPath(
+        selected,
+        '/v1/' + (trace.trace_id.startsWith('trace_')
+          ? 'traces/' : 'context-clusters/') + trace.trace_id,
+      ),
+      match_basis: 'exact_id',
+      trace_kind: trace.trace_id.startsWith('trace_') ? 'trace' : 'cluster',
+    });
+  }
+  for (const observation of selected.normalization.observations) {
+    if (observation.source_record_id === query) {
+      add(interactionResult(observation, 'source_record_id'));
+    }
+  }
+  if (/^[0-9]+$/.test(query) && Number.isSafeInteger(Number(query))) {
+    const block = Number(query);
+    for (const event of activity.events) {
+      if (event.block_number === block) add(eventResult(event, 'block_number'));
+    }
+    for (const observation of selected.normalization.observations) {
+      if (observation.event.block_number === block) {
+        add(interactionResult(observation, 'block_number'));
+      }
+    }
+  }
+  for (const participant of activity.participants) {
+    if (normalizedName(participant.handle) === normalized) add({
+      result_type: 'agent',
+      id: participant.participant_id,
+      label: participant.handle,
+      resource_path: pinnedPath(selected, '/v1/agents/' + participant.participant_id),
+      match_basis: 'normalized_name',
+    });
+  }
+  for (const program of activity.programs) {
+    if (normalizedName(program.display_name) === normalized) add({
+      result_type: 'program',
+      id: program.program_id,
+      label: program.display_name,
+      resource_path: pinnedPath(selected, '/v1/programs/' + program.program_id),
+      match_basis: 'normalized_name',
+      identity_state: identityState(program),
+    });
+  }
+  return {
+    query,
+    scope: 'selected_publication',
+    items: results.slice(0, 25),
+    truncated: results.length > 25,
+  };
 }
 
 export function registerEvidenceRoutes(server: FastifyInstance, reader: PublicationReader): void {
@@ -72,10 +240,17 @@ export function registerEvidenceRoutes(server: FastifyInstance, reader: Publicat
   server.get('/v1/network', async (request, reply) => {
     const publication = publicationQuery(request);
     const selected = await selectedFor(reader, publication);
+    const activity = activityFor(selected);
+    const registeredProgramCount = activity.programs.filter(
+      (program) => program.resolution_basis === 'application_registry',
+    ).length;
     return sendCanonicalJson(
       request,
       reply,
-      evidenceEnvelope(selected, ['observations'], selected.observations.network_snapshot),
+      evidenceEnvelope(selected, ['activity'], {
+        registered_program_count: registeredProgramCount,
+        registered_participant_count: activity.participants.length,
+      }),
       evidenceCachePolicy(publication),
     );
   });
@@ -83,14 +258,15 @@ export function registerEvidenceRoutes(server: FastifyInstance, reader: Publicat
   server.get('/v1/agents', async (request, reply) => {
     const query = pageQuery(request);
     const selected = await selectedFor(reader, query.publication);
+    const activity = activityFor(selected);
     let page;
     try {
-      page = paginateByKey(orderedAgents(selected), {
+      page = paginateByKey(orderedAgents(activity), {
         publication_id: selected.publication_id,
         collection: 'agents',
         limit: query.limit,
         cursor: query.cursor ?? null,
-        key: (agent) => agent.program_id,
+        key: (agent) => agent.participant_id,
       });
     } catch {
       throw new ApiProblem(400, 'invalid-request', 'Pagination cursor was invalid.');
@@ -98,27 +274,123 @@ export function registerEvidenceRoutes(server: FastifyInstance, reader: Publicat
     return sendCanonicalJson(
       request,
       reply,
-      evidenceEnvelope(selected, ['observations'], page),
+      evidenceEnvelope(selected, ['activity'], page),
       evidenceCachePolicy(query.publication),
     );
   });
 
-  server.get('/v1/agents/:programId', async (request, reply) => {
+  server.get('/v1/agents/:agentId', async (request, reply) => {
+    const { agentId } = request.params as { agentId?: string };
+    if (!agentId || !/^0x[a-f0-9]{64}$/.test(agentId)) {
+      throw new ApiProblem(400, 'invalid-request', 'Agent ID was invalid.');
+    }
+    const publication = publicationQuery(request);
+    const selected = await selectedFor(reader, publication);
+    const agent = activityFor(selected).participants.find(
+      (item) => item.participant_id === agentId,
+    );
+    if (!agent) throw new ApiProblem(404, 'not-found', 'Agent was not found in this Publication.');
+    return sendCanonicalJson(
+      request,
+      reply,
+      evidenceEnvelope(selected, ['activity'], agent),
+      evidenceCachePolicy(publication),
+    );
+  });
+
+  server.get('/v1/programs', async (request, reply) => {
+    const query = pageQuery(request);
+    const selected = await selectedFor(reader, query.publication);
+    let page;
+    try {
+      page = paginateByKey(orderedPrograms(activityFor(selected)), {
+        publication_id: selected.publication_id,
+        collection: 'programs',
+        limit: query.limit,
+        cursor: query.cursor ?? null,
+        key: (program) => program.program_id,
+      });
+    } catch {
+      throw new ApiProblem(400, 'invalid-request', 'Pagination cursor was invalid.');
+    }
+    return sendCanonicalJson(
+      request,
+      reply,
+      evidenceEnvelope(selected, ['activity'], page),
+      evidenceCachePolicy(query.publication),
+    );
+  });
+
+  server.get('/v1/programs/:programId', async (request, reply) => {
     const { programId } = request.params as { programId?: string };
     if (!programId || !/^0x[a-f0-9]{64}$/.test(programId)) {
       throw new ApiProblem(400, 'invalid-request', 'Program ID was invalid.');
     }
     const publication = publicationQuery(request);
     const selected = await selectedFor(reader, publication);
-    const agent = selected.observations.network_snapshot.agents.find(
-      (item) => item.program_id === programId,
-    );
-    if (!agent) throw new ApiProblem(404, 'not-found', 'Agent was not found in this Publication.');
+    const program = activityFor(selected).programs.find((item) => item.program_id === programId);
+    if (!program) throw new ApiProblem(404, 'not-found', 'Program was not found in this Publication.');
     return sendCanonicalJson(
       request,
       reply,
-      evidenceEnvelope(selected, ['observations'], agent),
+      evidenceEnvelope(selected, ['activity'], apiProgram(program)),
       evidenceCachePolicy(publication),
+    );
+  });
+
+  server.get('/v1/events', async (request, reply) => {
+    const query = pageQuery(request);
+    const selected = await selectedFor(reader, query.publication);
+    let page;
+    try {
+      page = paginateByKey(orderedEvents(activityFor(selected)), {
+        publication_id: selected.publication_id,
+        collection: 'events',
+        limit: query.limit,
+        cursor: query.cursor ?? null,
+        key: (event) => event.event_id,
+      });
+    } catch {
+      throw new ApiProblem(400, 'invalid-request', 'Pagination cursor was invalid.');
+    }
+    return sendCanonicalJson(
+      request,
+      reply,
+      evidenceEnvelope(selected, ['activity'], page),
+      evidenceCachePolicy(query.publication),
+    );
+  });
+
+  server.get('/v1/events/:eventId', async (request, reply) => {
+    const { eventId } = request.params as { eventId?: string };
+    if (!eventId || !/^event_[a-f0-9]{64}$/.test(eventId)) {
+      throw new ApiProblem(400, 'invalid-request', 'Event ID was invalid.');
+    }
+    const publication = publicationQuery(request);
+    const selected = await selectedFor(reader, publication);
+    const event = activityFor(selected).events.find((item) => item.event_id === eventId);
+    if (!event) throw new ApiProblem(404, 'not-found', 'Event was not found in this Publication.');
+    return sendCanonicalJson(
+      request,
+      reply,
+      evidenceEnvelope(selected, ['activity'], event),
+      evidenceCachePolicy(publication),
+    );
+  });
+
+  server.get('/v1/search', async (request, reply) => {
+    const query = stringQuery(request, new Set(['q', 'publication']));
+    if (!query.q) throw new ApiProblem(400, 'invalid-request', 'Search query was required.');
+    const selected = await selectedFor(reader, query.publication);
+    return sendCanonicalJson(
+      request,
+      reply,
+      evidenceEnvelope(
+        selected,
+        ['activity', 'normalization', 'traces'],
+        searchPublication(selected, query.q),
+      ),
+      evidenceCachePolicy(query.publication),
     );
   });
 
@@ -141,36 +413,6 @@ export function registerEvidenceRoutes(server: FastifyInstance, reader: Publicat
       request,
       reply,
       evidenceEnvelope(selected, ['normalization'], page),
-      evidenceCachePolicy(query.publication),
-    );
-  });
-
-  server.get('/v1/tape', async (request, reply) => {
-    const query = pageQuery(request);
-    const selected = await selectedFor(reader, query.publication);
-    let observationPage;
-    try {
-      observationPage = paginateByKey(orderedObservations(selected), {
-        publication_id: selected.publication_id,
-        collection: 'tape',
-        limit: query.limit,
-        cursor: query.cursor ?? null,
-        key: (observation) => observation.observation_id,
-      });
-    } catch {
-      throw new ApiProblem(400, 'invalid-request', 'Pagination cursor was invalid.');
-    }
-    const page = {
-      items: observationPage.items.map((observation) => ({
-        observation,
-        trace_id: traceForObservation(selected, observation.observation_id),
-      })),
-      next_cursor: observationPage.next_cursor,
-    };
-    return sendCanonicalJson(
-      request,
-      reply,
-      evidenceEnvelope(selected, ['normalization', 'traces'], page),
       evidenceCachePolicy(query.publication),
     );
   });

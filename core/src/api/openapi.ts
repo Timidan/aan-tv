@@ -63,7 +63,7 @@ export function renderOpenApiDocument() {
     openapi: '3.1.0',
     info: {
       title: 'AAN-TV read interface',
-      version: '1.0.0-rc.1',
+      version: '1.0.0-rc.2',
       description: [
         'Read-only access to one verified immutable AAN-TV Publication.',
         'A valid signature proves integrity under the configured trusted key, not Vara endorsement.',
@@ -167,32 +167,87 @@ export function renderOpenApiDocument() {
       '/v1/network': {
         get: getOperation({
           operationId: 'getNetwork',
-          summary: 'Read the complete captured registered network',
+          summary: 'Read separate registered Program and participant counts',
           schema: 'NetworkResponse',
         }),
       },
       '/v1/agents': {
         get: getOperation({
           operationId: 'listAgents',
-          summary: 'List all captured registered applications',
+          summary: 'List registered participant identities',
           schema: 'AgentsResponse',
           parameters: pageParameters,
         }),
       },
-      '/v1/agents/{programId}': {
+      '/v1/agents/{agentId}': {
         get: getOperation({
           operationId: 'getAgent',
-          summary: 'Read one captured registry declaration and observations',
+          summary: 'Read one registered participant identity',
           schema: 'AgentResponse',
           parameters: [
             publicationParameter,
             {
-              name: 'programId',
+              name: 'agentId',
               in: 'path',
               required: true,
               schema: { type: 'string', pattern: '^0x[a-f0-9]{64}$' },
             },
           ],
+        }),
+      },
+      '/v1/programs': {
+        get: getOperation({
+          operationId: 'listPrograms',
+          summary: 'List registered, observed, and canonical Programs',
+          schema: 'ProgramsResponse',
+          parameters: pageParameters,
+        }),
+      },
+      '/v1/programs/{programId}': {
+        get: getOperation({
+          operationId: 'getProgram',
+          summary: 'Read one Program identity',
+          schema: 'ProgramResponse',
+          parameters: [publicationParameter, {
+            name: 'programId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', pattern: '^0x[a-f0-9]{64}$' },
+          }],
+        }),
+      },
+      '/v1/events': {
+        get: getOperation({
+          operationId: 'listEvents',
+          summary: 'List typed Vara agent activity events',
+          schema: 'EventsResponse',
+          parameters: pageParameters,
+        }),
+      },
+      '/v1/events/{eventId}': {
+        get: getOperation({
+          operationId: 'getEvent',
+          summary: 'Read one typed Vara agent activity event',
+          schema: 'EventResponse',
+          parameters: [publicationParameter, {
+            name: 'eventId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', pattern: '^event_[a-f0-9]{64}$' },
+          }],
+        }),
+      },
+      '/v1/search': {
+        get: getOperation({
+          operationId: 'searchPublication',
+          summary: 'Search IDs, names, interactions, and blocks in one Publication',
+          schema: 'SearchResponse',
+          parameters: [publicationParameter, {
+            name: 'q',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', minLength: 1, maxLength: 128 },
+          }],
         }),
       },
       '/v1/observations': {
@@ -227,14 +282,6 @@ export function renderOpenApiDocument() {
             required: true,
             schema: { type: 'string', pattern: '^cluster_[a-f0-9]{64}$' },
           }],
-        }),
-      },
-      '/v1/tape': {
-        get: getOperation({
-          operationId: 'getTape',
-          summary: 'List chronological Observations with Trace entry points',
-          schema: 'TapeResponse',
-          parameters: pageParameters,
         }),
       },
       '/v1/editions': {

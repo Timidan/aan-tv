@@ -17,9 +17,12 @@ describe('T09 OpenAPI contract', () => {
       '/v1/publications/current': { get: expect.any(Object) },
       '/v1/network': { get: expect.any(Object) },
       '/v1/agents': { get: expect.any(Object) },
+      '/v1/programs': { get: expect.any(Object) },
+      '/v1/events': { get: expect.any(Object) },
+      '/v1/search': { get: expect.any(Object) },
       '/v1/observations': { get: expect.any(Object) },
-      '/v1/tape': { get: expect.any(Object) },
     });
+    expect(document.paths).not.toHaveProperty('/v1/tape');
     const serialized = JSON.stringify(document).toLowerCase();
     expect(serialized).not.toMatch(/rating|ranking|leaderboard|trust_score|heat_index/);
     expect(serialized).not.toContain('/intake/');

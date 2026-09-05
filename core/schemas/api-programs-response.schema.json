@@ -1,0 +1,391 @@
+{
+  "$id": "https://aan.tv/schemas/api-programs-response.schema.json",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "display_name": {
+                "minLength": 1,
+                "type": "string"
+              },
+              "entity_kind": {
+                "anyOf": [
+                  {
+                    "const": "agent_app",
+                    "type": "string"
+                  },
+                  {
+                    "const": "program",
+                    "type": "string"
+                  }
+                ]
+              },
+              "evidence": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "attempt_id": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "json_pointer": {
+                        "pattern": "^/data/[A-Za-z][A-Za-z0-9]*/nodes/[0-9]+$",
+                        "type": "string"
+                      },
+                      "request_id": {
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "response_body_sha256": {
+                        "pattern": "^[a-f0-9]{64}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "attempt_id",
+                      "request_id",
+                      "response_body_sha256",
+                      "json_pointer"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "identity_state": {
+                "anyOf": [
+                  {
+                    "const": "agent_app",
+                    "type": "string"
+                  },
+                  {
+                    "const": "program",
+                    "type": "string"
+                  },
+                  {
+                    "const": "canonical_network_program",
+                    "type": "string"
+                  }
+                ]
+              },
+              "lifecycle_status": {
+                "anyOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "program_id": {
+                "pattern": "^0x[a-f0-9]{64}$",
+                "type": "string"
+              },
+              "registered_at": {
+                "anyOf": [
+                  {
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "registered_at_raw_ms": {
+                "anyOf": [
+                  {
+                    "pattern": "^[0-9]+$",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "resolution_basis": {
+                "anyOf": [
+                  {
+                    "const": "application_registry",
+                    "type": "string"
+                  },
+                  {
+                    "const": "canonical_program",
+                    "type": "string"
+                  },
+                  {
+                    "const": "observed_source_record",
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "program_id",
+              "entity_kind",
+              "display_name",
+              "lifecycle_status",
+              "registered_at",
+              "registered_at_raw_ms",
+              "resolution_basis",
+              "evidence",
+              "identity_state"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "next_cursor": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "next_cursor"
+      ],
+      "type": "object"
+    },
+    "evidence": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "clock": {
+          "const": "publication",
+          "type": "string"
+        },
+        "cutoff_block": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "observed_at": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+          "type": "string"
+        },
+        "source_id": {
+          "const": "vara-agent-network",
+          "type": "string"
+        },
+        "windows": {
+          "additionalProperties": false,
+          "properties": {
+            "current": {
+              "additionalProperties": false,
+              "properties": {
+                "duration_ms": {
+                  "const": 1209600000,
+                  "type": "number"
+                },
+                "end": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "interval_semantics": {
+                  "const": "half_open",
+                  "type": "string"
+                },
+                "start": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "window_kind": {
+                  "const": "current",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "window_kind",
+                "start",
+                "end",
+                "duration_ms",
+                "interval_semantics"
+              ],
+              "type": "object"
+            },
+            "previous": {
+              "additionalProperties": false,
+              "properties": {
+                "duration_ms": {
+                  "const": 1209600000,
+                  "type": "number"
+                },
+                "end": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "interval_semantics": {
+                  "const": "half_open",
+                  "type": "string"
+                },
+                "start": {
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                  "type": "string"
+                },
+                "window_kind": {
+                  "const": "previous",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "window_kind",
+                "start",
+                "end",
+                "duration_ms",
+                "interval_semantics"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "current",
+            "previous"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "clock",
+        "source_id",
+        "attempt_id",
+        "observed_at",
+        "cutoff_block",
+        "windows"
+      ],
+      "type": "object"
+    },
+    "provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "artifacts": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "anyOf": [
+                  {
+                    "const": "normalization",
+                    "type": "string"
+                  },
+                  {
+                    "const": "activity",
+                    "type": "string"
+                  },
+                  {
+                    "const": "traces",
+                    "type": "string"
+                  },
+                  {
+                    "const": "observations",
+                    "type": "string"
+                  },
+                  {
+                    "const": "explanations",
+                    "type": "string"
+                  },
+                  {
+                    "const": "editions",
+                    "type": "string"
+                  },
+                  {
+                    "const": "corrections",
+                    "type": "string"
+                  }
+                ]
+              },
+              "sha256": {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "input_pack_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "manifest_url": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "method_release_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "manifest_url",
+        "artifacts",
+        "input_pack_sha256",
+        "method_release_sha256"
+      ],
+      "type": "object"
+    },
+    "publication_id": {
+      "pattern": "^pub_[a-f0-9]{64}$",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": 1,
+      "type": "number"
+    },
+    "source": {
+      "additionalProperties": false,
+      "properties": {
+        "capability_contract_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        "capture_state": {
+          "const": "accepted",
+          "type": "string"
+        },
+        "coverage_contract_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "capture_state",
+        "capability_contract_sha256",
+        "coverage_contract_sha256"
+      ],
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "publication_id",
+    "evidence",
+    "source",
+    "provenance",
+    "data"
+  ],
+  "type": "object"
+}

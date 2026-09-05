@@ -13,10 +13,12 @@ import {
   EditionFeedResponseSchema,
   EditionResponseSchema,
   EditionsResponseSchema,
+  EventsResponseSchema,
   NetworkResponseSchema,
+  ProgramsResponseSchema,
+  SearchResponseSchema,
   StatusResponseSchema,
   TapeFeedResponseSchema,
-  TapeResponseSchema,
 } from '../../../src/api/types.js';
 import {
   createPublicationFixture,
@@ -89,7 +91,10 @@ describe('publication-bound read server', () => {
       schema_version: 1,
       publication_id: fixture.second_publication_id,
       evidence: { clock: 'publication' },
-      data: { registered_application_count: 3 },
+      data: {
+        registered_program_count: 3,
+        registered_participant_count: 1,
+      },
     });
 
     const pinned = await server.inject({
@@ -115,27 +120,111 @@ describe('publication-bound read server', () => {
         : fixture.second_publication_id;
       return server.inject({
         method: 'GET',
-        url: '/v1/agents?limit=2&publication=' + publicationId,
+        url: '/v1/programs?limit=3&publication=' + publicationId,
       }).then((response) => ({ publicationId, response }));
     });
     const responses = await Promise.all(requests);
     for (const { publicationId, response } of responses) {
       expect(response.statusCode).toBe(200);
       const body = response.json();
-      expect(matches(AgentsResponseSchema, body)).toBe(true);
+      expect(matches(ProgramsResponseSchema, body)).toBe(true);
       expect(body.publication_id).toBe(publicationId);
-      expect(body.data.items).toHaveLength(2);
+      expect(body.data.items).toHaveLength(3);
       expect(body.data.next_cursor).toBeTypeOf('string');
       const next = await server.inject({
         method: 'GET',
-        url: '/v1/agents?limit=2&publication=' + publicationId
+        url: '/v1/programs?limit=3&publication=' + publicationId
           + '&cursor=' + encodeURIComponent(body.data.next_cursor),
       });
       expect(next.statusCode).toBe(200);
       const combined = [...body.data.items, ...next.json().data.items];
       expect(new Set(combined.map((item: { program_id: string }) => item.program_id)).size)
-        .toBe(3);
+        .toBe(5);
     }
+  });
+
+  it('serves explorer identities and resolves every bounded search key', async () => {
+    const agents = await server.inject({ method: 'GET', url: '/v1/agents' });
+    expect(agents.statusCode).toBe(200);
+    expect(matches(AgentsResponseSchema, agents.json())).toBe(true);
+    expect(agents.json().data.items).toEqual([
+      expect.objectContaining({
+        participant_id: fixture.cerberus_participant_id,
+        handle: 'cerberus',
+      }),
+    ]);
+    const agent = await server.inject({
+      method: 'GET',
+      url: '/v1/agents/' + fixture.cerberus_participant_id,
+    });
+    expect(agent.statusCode).toBe(200);
+    expect(agent.json().data.handle).toBe('cerberus');
+
+    const programs = await server.inject({ method: 'GET', url: '/v1/programs' });
+    expect(programs.statusCode).toBe(200);
+    expect(matches(ProgramsResponseSchema, programs.json())).toBe(true);
+    expect(programs.json().data.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ identity_state: 'agent_app' }),
+      expect.objectContaining({ identity_state: 'program' }),
+      expect.objectContaining({
+        program_id: fixture.canonical_program_id,
+        identity_state: 'canonical_network_program',
+      }),
+    ]));
+    const canonical = await server.inject({
+      method: 'GET',
+      url: '/v1/programs/' + fixture.canonical_program_id,
+    });
+    expect(canonical.statusCode).toBe(200);
+    expect(canonical.json().data.identity_state).toBe('canonical_network_program');
+
+    const events = await server.inject({ method: 'GET', url: '/v1/events' });
+    expect(events.statusCode).toBe(200);
+    expect(matches(EventsResponseSchema, events.json())).toBe(true);
+    const event = events.json().data.items.find((item: { block_number: number }) => (
+      item.block_number === fixture.evidence_block_number
+    ));
+    expect(event).toMatchObject({ event_kind: 'chat_message' });
+    expect((await server.inject({
+      method: 'GET',
+      url: '/v1/events/' + event.event_id,
+    })).statusCode).toBe(200);
+
+    const search = async (query: string) => {
+      const response = await server.inject({
+        method: 'GET',
+        url: '/v1/search?q=' + encodeURIComponent(query),
+      });
+      expect(response.statusCode, query).toBe(200);
+      expect(matches(SearchResponseSchema, response.json()), query).toBe(true);
+      return response.json().data.items as Array<Record<string, unknown>>;
+    };
+    expect(await search('cerberus')).toContainEqual(expect.objectContaining({
+      result_type: 'agent',
+      match_basis: 'normalized_name',
+    }));
+    expect(await search(fixture.cerberus_participant_id)).toContainEqual(
+      expect.objectContaining({ result_type: 'agent', match_basis: 'exact_id' }),
+    );
+    expect(await search(fixture.canonical_program_id)).toContainEqual(expect.objectContaining({
+      result_type: 'program',
+      identity_state: 'canonical_network_program',
+    }));
+    expect(await search(event.event_id)).toContainEqual(
+      expect.objectContaining({ result_type: 'event', match_basis: 'exact_id' }),
+    );
+    const interactionResults = await search(fixture.interaction_id);
+    const interaction = interactionResults.find((item) => item.result_type === 'interaction');
+    expect(interaction).toMatchObject({ match_basis: 'source_record_id' });
+    expect(await search(interaction!.trace_id as string)).toContainEqual(
+      expect.objectContaining({ result_type: 'trace', match_basis: 'exact_id' }),
+    );
+    const blockResults = await search(String(fixture.evidence_block_number));
+    expect(blockResults).toEqual(expect.arrayContaining([
+      expect.objectContaining({ result_type: 'event', match_basis: 'block_number' }),
+      expect.objectContaining({ result_type: 'interaction', match_basis: 'block_number' }),
+    ]));
+    expect((await server.inject({ method: 'GET', url: '/v1/tape' })).statusCode).toBe(404);
   });
 
   it('serves publication, method, coverage, observation, trace, schema, and file surfaces', async () => {
@@ -145,7 +234,7 @@ describe('publication-bound read server', () => {
       '/v1/method',
       '/v1/publications/' + fixture.second_publication_id,
       '/v1/observations',
-      '/v1/tape',
+      '/v1/events',
       '/v1/schemas',
       '/v1/publications/' + fixture.second_publication_id + '/input-pack',
     ];
@@ -167,13 +256,6 @@ describe('publication-bound read server', () => {
       expect.objectContaining({ state: 'measured' }),
       expect.objectContaining({ state: 'unavailable' }),
     ]));
-    const tape = await server.inject({ method: 'GET', url: '/v1/tape?limit=1' });
-    expect(matches(TapeResponseSchema, tape.json())).toBe(true);
-    const traceId = tape.json().data.items[0].trace_id;
-    expect(traceId).toMatch(/^(?:trace|cluster)_[a-f0-9]{64}$/);
-    expect((await server.inject({ method: 'GET', url: '/v1/traces/' + traceId })).statusCode)
-      .toBe(200);
-
     const pack = (await server.inject({
       method: 'GET',
       url: '/v1/publications/' + fixture.second_publication_id + '/input-pack',

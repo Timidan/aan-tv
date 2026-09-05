@@ -8,11 +8,11 @@
 
 
 export const ROUTES = {
-  /** Read one captured registry declaration and observations */
+  /** Read one registered participant identity */
   getAgent: {
     method: "GET",
-    path: "/v1/agents/{programId}",
-    pathParams: ["programId"],
+    path: "/v1/agents/{agentId}",
+    pathParams: ["agentId"],
     queryParams: ["publication"],
   },
   /** Read one explicitly non-causal Context Cluster and explanation */
@@ -50,6 +50,13 @@ export const ROUTES = {
     pathParams: [],
     queryParams: ["cursor","limit","publication"],
   },
+  /** Read one typed Vara agent activity event */
+  getEvent: {
+    method: "GET",
+    path: "/v1/events/{eventId}",
+    pathParams: ["eventId"],
+    queryParams: ["publication"],
+  },
   /** Read the Method configuration and pinned source release */
   getMethod: {
     method: "GET",
@@ -57,7 +64,7 @@ export const ROUTES = {
     pathParams: [],
     queryParams: ["publication"],
   },
-  /** Read the complete captured registered network */
+  /** Read separate registered Program and participant counts */
   getNetwork: {
     method: "GET",
     path: "/v1/network",
@@ -70,6 +77,13 @@ export const ROUTES = {
     path: "/v1/openapi.json",
     pathParams: [],
     queryParams: [],
+  },
+  /** Read one Program identity */
+  getProgram: {
+    method: "GET",
+    path: "/v1/programs/{programId}",
+    pathParams: ["programId"],
+    queryParams: ["publication"],
   },
   /** Read one verified Publication envelope */
   getPublication: {
@@ -106,13 +120,6 @@ export const ROUTES = {
     pathParams: [],
     queryParams: [],
   },
-  /** List chronological Observations with Trace entry points */
-  getTape: {
-    method: "GET",
-    path: "/v1/tape",
-    pathParams: [],
-    queryParams: ["cursor","limit","publication"],
-  },
   /** Read a JSON Feed projection of exact queued-message Observations */
   getTapeFeed: {
     method: "GET",
@@ -134,7 +141,7 @@ export const ROUTES = {
     pathParams: [],
     queryParams: [],
   },
-  /** List all captured registered applications */
+  /** List registered participant identities */
   listAgents: {
     method: "GET",
     path: "/v1/agents",
@@ -155,10 +162,24 @@ export const ROUTES = {
     pathParams: [],
     queryParams: ["cursor","limit","publication"],
   },
+  /** List typed Vara agent activity events */
+  listEvents: {
+    method: "GET",
+    path: "/v1/events",
+    pathParams: [],
+    queryParams: ["cursor","limit","publication"],
+  },
   /** List exact queued-message Observations */
   listObservations: {
     method: "GET",
     path: "/v1/observations",
+    pathParams: [],
+    queryParams: ["cursor","limit","publication"],
+  },
+  /** List registered, observed, and canonical Programs */
+  listPrograms: {
+    method: "GET",
+    path: "/v1/programs",
     pathParams: [],
     queryParams: ["cursor","limit","publication"],
   },
@@ -168,6 +189,13 @@ export const ROUTES = {
     path: "/v1/schemas",
     pathParams: [],
     queryParams: ["publication"],
+  },
+  /** Search IDs, names, interactions, and blocks in one Publication */
+  searchPublication: {
+    method: "GET",
+    path: "/v1/search",
+    pathParams: [],
+    queryParams: ["publication","q"],
   },
 } as const;
 

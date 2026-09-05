@@ -230,6 +230,10 @@
                     "type": "string"
                   },
                   {
+                    "const": "activity",
+                    "type": "string"
+                  },
+                  {
                     "const": "traces",
                     "type": "string"
                   },
