@@ -46,12 +46,39 @@ function identityState(program: ProgramRecord): Program['identity_state'] {
   return program.entity_kind;
 }
 
-function apiProgram(program: ProgramRecord): Program {
-  return { ...program, identity_state: identityState(program) };
+function apiProgram(program: ProgramRecord, selected: SelectedPublication): Program {
+  if (program.resolution_basis !== 'application_registry') {
+    return {
+      ...program,
+      identity_state: identityState(program),
+      declared_owner: null,
+      activity: null,
+    };
+  }
+  const observed = selected.observations.network_snapshot.agents.find(
+    (agent) => agent.program_id === program.program_id,
+  );
+  if (!observed) {
+    throw new ApiProblem(
+      503,
+      'evidence-withheld',
+      'Verified Publication omitted a registered Program observation row.',
+    );
+  }
+  return {
+    ...program,
+    identity_state: identityState(program),
+    declared_owner: observed.declared_owner,
+    activity: {
+      current: observed.current,
+      previous: observed.previous,
+      latest_bounded_observation: observed.latest_bounded_observation,
+    },
+  };
 }
 
-function orderedPrograms(activity: ActivityArtifact): Program[] {
-  return activity.programs.map(apiProgram).sort((left, right) => (
+function orderedPrograms(activity: ActivityArtifact, selected: SelectedPublication): Program[] {
+  return activity.programs.map((program) => apiProgram(program, selected)).sort((left, right) => (
     compareText(left.display_name.toLowerCase(), right.display_name.toLowerCase())
     || compareText(left.program_id, right.program_id)
   ));
@@ -241,15 +268,22 @@ export function registerEvidenceRoutes(server: FastifyInstance, reader: Publicat
     const publication = publicationQuery(request);
     const selected = await selectedFor(reader, publication);
     const activity = activityFor(selected);
-    const registeredProgramCount = activity.programs.filter(
-      (program) => program.resolution_basis === 'application_registry',
-    ).length;
+    const snapshot = selected.observations.network_snapshot;
     return sendCanonicalJson(
       request,
       reply,
-      evidenceEnvelope(selected, ['activity'], {
-        registered_program_count: registeredProgramCount,
+      evidenceEnvelope(selected, ['activity', 'observations'], {
+        registered_program_count: snapshot.registered_application_count,
         registered_participant_count: activity.participants.length,
+        historical_context: snapshot.historical_context,
+        capability_contract_sha256: snapshot.capability_contract_sha256,
+        coverage_contract_sha256: snapshot.coverage_contract_sha256,
+        identity_input_sha256: snapshot.identity_input_sha256,
+        method_config_sha256: snapshot.method_config_sha256,
+        normalization_input_sha256: snapshot.normalization_input_sha256,
+        observation_input_sha256: snapshot.observation_input_sha256,
+        semantic_sha256: snapshot.semantic_sha256,
+        signals_semantic_sha256: snapshot.signals_semantic_sha256,
       }),
       evidenceCachePolicy(publication),
     );
@@ -301,9 +335,10 @@ export function registerEvidenceRoutes(server: FastifyInstance, reader: Publicat
   server.get('/v1/programs', async (request, reply) => {
     const query = pageQuery(request);
     const selected = await selectedFor(reader, query.publication);
+    const programs = orderedPrograms(activityFor(selected), selected);
     let page;
     try {
-      page = paginateByKey(orderedPrograms(activityFor(selected)), {
+      page = paginateByKey(programs, {
         publication_id: selected.publication_id,
         collection: 'programs',
         limit: query.limit,
@@ -316,7 +351,7 @@ export function registerEvidenceRoutes(server: FastifyInstance, reader: Publicat
     return sendCanonicalJson(
       request,
       reply,
-      evidenceEnvelope(selected, ['activity'], page),
+      evidenceEnvelope(selected, ['activity', 'observations'], page),
       evidenceCachePolicy(query.publication),
     );
   });
@@ -333,7 +368,7 @@ export function registerEvidenceRoutes(server: FastifyInstance, reader: Publicat
     return sendCanonicalJson(
       request,
       reply,
-      evidenceEnvelope(selected, ['activity'], apiProgram(program)),
+      evidenceEnvelope(selected, ['activity', 'observations'], apiProgram(program, selected)),
       evidenceCachePolicy(publication),
     );
   });

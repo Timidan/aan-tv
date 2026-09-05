@@ -9,6 +9,8 @@ import { OperationalStatusSchema, SourceCapabilityContractSchema } from '../cont
 import { NormalizedObservationSchema } from '../evidence/normalize.js';
 import { ExplanationSchema } from '../explanations/types.js';
 import {
+  NetworkSnapshotAgentSchema,
+  NetworkSnapshotArtifactSchema,
   ObservationWindowsSchema,
   SignalRecordSchema,
 } from '../observations/types.js';
@@ -152,9 +154,23 @@ export const WellKnownResponseSchema = Type.Object({
   additionalProperties: false,
 });
 
+const EmbeddedNetworkSnapshotSchema = embeddedSchema(NetworkSnapshotArtifactSchema);
+const EmbeddedNetworkAgentSchema = embeddedSchema(NetworkSnapshotAgentSchema);
+
 export const NetworkResponseSchema = evidenceEnvelopeSchema(Type.Object({
   registered_program_count: Type.Integer({ minimum: 0 }),
   registered_participant_count: Type.Integer({ minimum: 0 }),
+  historical_context: EmbeddedNetworkSnapshotSchema.properties.historical_context,
+  capability_contract_sha256:
+    EmbeddedNetworkSnapshotSchema.properties.capability_contract_sha256,
+  coverage_contract_sha256: EmbeddedNetworkSnapshotSchema.properties.coverage_contract_sha256,
+  identity_input_sha256: EmbeddedNetworkSnapshotSchema.properties.identity_input_sha256,
+  method_config_sha256: EmbeddedNetworkSnapshotSchema.properties.method_config_sha256,
+  normalization_input_sha256:
+    EmbeddedNetworkSnapshotSchema.properties.normalization_input_sha256,
+  observation_input_sha256: EmbeddedNetworkSnapshotSchema.properties.observation_input_sha256,
+  semantic_sha256: EmbeddedNetworkSnapshotSchema.properties.semantic_sha256,
+  signals_semantic_sha256: EmbeddedNetworkSnapshotSchema.properties.signals_semantic_sha256,
 }, { additionalProperties: false }), apiSchemaId('network-response'));
 export const AgentsResponseSchema = evidenceEnvelopeSchema(
   pageSchema(embeddedSchema(ParticipantRecordSchema)),
@@ -170,6 +186,19 @@ export const ProgramSchema = Type.Object({
     Type.Literal('agent_app'),
     Type.Literal('program'),
     Type.Literal('canonical_network_program'),
+  ]),
+  declared_owner: Type.Union([
+    EmbeddedNetworkAgentSchema.properties.declared_owner,
+    Type.Null(),
+  ]),
+  activity: Type.Union([
+    Type.Object({
+      current: EmbeddedNetworkAgentSchema.properties.current,
+      previous: EmbeddedNetworkAgentSchema.properties.previous,
+      latest_bounded_observation:
+        EmbeddedNetworkAgentSchema.properties.latest_bounded_observation,
+    }, { additionalProperties: false }),
+    Type.Null(),
   ]),
 }, { additionalProperties: false });
 export const ProgramsResponseSchema = evidenceEnvelopeSchema(

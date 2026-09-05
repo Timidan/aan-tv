@@ -52,7 +52,7 @@
     },
     {
       "path": "core/schemas/api-network-response.schema.json",
-      "sha256": "6e3894d897404089d17f396c41738c899fcaf0a88ba805e35a2afbfcf662bd7d"
+      "sha256": "bf5d109c0da574f7af6d67703c21a4cd87f345bc12f5262150cd908fa6e5d326"
     },
     {
       "path": "core/schemas/api-observations-response.schema.json",
@@ -64,11 +64,11 @@
     },
     {
       "path": "core/schemas/api-program-response.schema.json",
-      "sha256": "5a74446d15010cf001e9db731ad2d4c4faa0a1d876458b3414071b8a18093e5c"
+      "sha256": "d0ff863d977386ad59d29816b35a9ec9b4c43034eb55c226c20a2dac9f62fbbf"
     },
     {
       "path": "core/schemas/api-programs-response.schema.json",
-      "sha256": "4aeb97cd316ea636a9f0a4926923c6b254fe27ef8457158be8f3ea2193669788"
+      "sha256": "84069b2d4b7ff598fa8f8d671b0068211bed542ebef341d9330de86a93a738ff"
     },
     {
       "path": "core/schemas/api-publication-response.schema.json",
@@ -116,7 +116,7 @@
     },
     {
       "path": "core/schemas/openapi.json",
-      "sha256": "f78db246339b2fda1316e85e7d9d9ca8729da81ad3818bcd2a2e130a78a79221"
+      "sha256": "5ad54e229a2944141a0d9cbe88a567ae5ad07ad59bc112ed5a06bf185f16ab8e"
     }
   ],
   "outputs": [
@@ -186,7 +186,7 @@
     },
     {
       "path": "schemas/api-network-response.schema.json",
-      "sha256": "6e3894d897404089d17f396c41738c899fcaf0a88ba805e35a2afbfcf662bd7d"
+      "sha256": "bf5d109c0da574f7af6d67703c21a4cd87f345bc12f5262150cd908fa6e5d326"
     },
     {
       "path": "schemas/api-observations-response.schema.json",
@@ -198,11 +198,11 @@
     },
     {
       "path": "schemas/api-program-response.schema.json",
-      "sha256": "5a74446d15010cf001e9db731ad2d4c4faa0a1d876458b3414071b8a18093e5c"
+      "sha256": "d0ff863d977386ad59d29816b35a9ec9b4c43034eb55c226c20a2dac9f62fbbf"
     },
     {
       "path": "schemas/api-programs-response.schema.json",
-      "sha256": "4aeb97cd316ea636a9f0a4926923c6b254fe27ef8457158be8f3ea2193669788"
+      "sha256": "84069b2d4b7ff598fa8f8d671b0068211bed542ebef341d9330de86a93a738ff"
     },
     {
       "path": "schemas/api-publication-response.schema.json",
@@ -250,11 +250,11 @@
     },
     {
       "path": "schemas/openapi.json",
-      "sha256": "f78db246339b2fda1316e85e7d9d9ca8729da81ad3818bcd2a2e130a78a79221"
+      "sha256": "5ad54e229a2944141a0d9cbe88a567ae5ad07ad59bc112ed5a06bf185f16ab8e"
     },
     {
       "path": "types.ts",
-      "sha256": "efc1a0a7f1821bf4df3447b159939f32f6c30f75c0c2ffdacb4502916a41d677"
+      "sha256": "9d42bf194399616d3c354af7d7bbe6bb96f3028736ae9f74f03ca4f1b0a172cd"
     }
   ]
 }

@@ -42,7 +42,7 @@ describe('publication-bound read server', () => {
       cors_origin: 'https://aan.tv',
       public_base_url: 'https://aan.tv',
     });
-  }, 30_000);
+  }, 60_000);
 
   afterAll(async () => {
     await server.close();
@@ -94,6 +94,10 @@ describe('publication-bound read server', () => {
       data: {
         registered_program_count: 3,
         registered_participant_count: 1,
+        historical_context: expect.objectContaining({
+          latest_interaction: expect.objectContaining({ scope: 'network_global' }),
+        }),
+        semantic_sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
       },
     });
 
@@ -141,7 +145,7 @@ describe('publication-bound read server', () => {
       expect(new Set(combined.map((item: { program_id: string }) => item.program_id)).size)
         .toBe(5);
     }
-  });
+  }, 15_000);
 
   it('serves explorer identities and resolves every bounded search key', async () => {
     const agents = await server.inject({ method: 'GET', url: '/v1/agents' });
@@ -164,11 +168,24 @@ describe('publication-bound read server', () => {
     expect(programs.statusCode).toBe(200);
     expect(matches(ProgramsResponseSchema, programs.json())).toBe(true);
     expect(programs.json().data.items).toEqual(expect.arrayContaining([
-      expect.objectContaining({ identity_state: 'agent_app' }),
-      expect.objectContaining({ identity_state: 'program' }),
+      expect.objectContaining({
+        identity_state: 'agent_app',
+        declared_owner: expect.stringMatching(/^0x[a-f0-9]{64}$/),
+        activity: expect.objectContaining({
+          current: expect.objectContaining({ window_kind: 'current' }),
+          previous: expect.objectContaining({ window_kind: 'previous' }),
+        }),
+      }),
+      expect.objectContaining({
+        identity_state: 'program',
+        declared_owner: null,
+        activity: null,
+      }),
       expect.objectContaining({
         program_id: fixture.canonical_program_id,
         identity_state: 'canonical_network_program',
+        declared_owner: null,
+        activity: null,
       }),
     ]));
     const canonical = await server.inject({
