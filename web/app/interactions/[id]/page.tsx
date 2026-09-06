@@ -1,19 +1,22 @@
 import { notFound } from 'next/navigation';
 
 import { Identifier } from '@/components/evidence/Identifier.tsx';
-import { Instant } from '@/components/evidence/Instant.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { ExplanationPanel } from '@/components/explanation/ExplanationPanel.tsx';
-import { RelationshipLegend } from '@/components/graph/RelationshipLegend.tsx';
 import { TraceDiagram } from '@/components/graph/TraceDiagram.tsx';
-import { TraceTable } from '@/components/graph/TraceTable.tsx';
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
 import { DecodingState } from '@/components/interaction/DecodingState.tsx';
-import { QueuedMessageFlow } from '@/components/interaction/QueuedMessageFlow.tsx';
+import {
+  QueuedMessageBound,
+  QueuedMessageFlow,
+  queuedMessageShape,
+  type ResolvedActor,
+} from '@/components/interaction/QueuedMessageFlow.tsx';
 import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
+import { EventStory } from '@/components/explorer/EventStory.tsx';
 import {
   EventDetails,
   EventEvidence,
@@ -21,13 +24,17 @@ import {
   EventWhat,
   EventWho,
 } from '@/components/explorer/EventDetail.tsx';
-import { isEventId, parseEvent } from '@/lib/api/activity.ts';
+import { isEventId, parseEvent, parseParticipant, parseProgram } from '@/lib/api/activity.ts';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
+import type { PublicationSelection } from '@/lib/api/model.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
+import type { ReadResult } from '@/lib/api/result.ts';
+import type { TraceGraph } from '@/lib/explanation/model.ts';
 import { parseTraceResponseData } from '@/lib/explanation/parse.ts';
 import { TRACE_KIND_TEXT } from '@/lib/provenance/edge-class.ts';
+import { formatCount } from '@/lib/format/measure.ts';
 import { shortenIdentifier } from '@/lib/format/identifier.ts';
 import { readableInstant } from '@/lib/format/time.ts';
 import { surfaceMetadata } from '@/lib/seo/metadata.ts';
@@ -82,6 +89,58 @@ export async function generateMetadata({
 const TRACE_ID = /^trace_[a-f0-9]{64}$/;
 const CLUSTER_ID = /^cluster_[a-f0-9]{64}$/;
 
+/**
+ * Name a Trace's participants from this same Publication, by exact address.
+ *
+ * A Trace node carries an address and the identity state the trace artifact
+ * recorded for it. That state is not the whole Publication: the artifact marks
+ * a participant `unknown` while the participant registry in the very same
+ * Publication holds a handle at the identical address. Leaving the reader with
+ * "Unresolved participant" in that case withholds a fact the Publication
+ * already proves.
+ *
+ * The match is an exact address lookup through the pinned endpoints, so it
+ * invents nothing: an address either has a record in this Publication or it
+ * does not, and one that does not keeps the artifact's own label. Participant
+ * first, then program, because a Trace node is an address and the two
+ * registries key on the same address space.
+ */
+async function resolveActors(
+  trace: TraceGraph | null,
+  selection: ReadResult<PublicationSelection>,
+  context: Awaited<ReturnType<typeof resolvePageContext>>,
+): Promise<ReadonlyMap<string, ResolvedActor>> {
+  const resolved = new Map<string, ResolvedActor>();
+  if (trace === null || selection.state !== 'ok') return resolved;
+  for (const node of trace.nodes) {
+    if (node.nodeKind !== 'actor' || resolved.has(node.address)) continue;
+    const agent = await readEvidence('getAgent', selection.value, parseParticipant, {
+      pathParams: { agentId: node.address },
+    });
+    if (agent.state === 'ok') {
+      resolved.set(node.address, {
+        label: agent.value.data.handle,
+        href: href('/agents/' + encodeURIComponent(node.address), context),
+        registry: 'participant registry of this Publication',
+      });
+      continue;
+    }
+    const program = await readEvidence('getProgram', selection.value, parseProgram, {
+      pathParams: { programId: node.address },
+    });
+    if (program.state === 'ok') {
+      resolved.set(node.address, {
+        label: program.value.data.displayName,
+        href: href('/programs/' + encodeURIComponent(node.address), context),
+        registry: program.value.data.resolutionBasis === 'application_registry'
+          ? 'application registry of this Publication'
+          : 'program record of this Publication',
+      });
+    }
+  }
+  return resolved;
+}
+
 export default async function InteractionPage({
   params,
   searchParams,
@@ -118,6 +177,10 @@ export default async function InteractionPage({
   const trace = result.state === 'ok' ? result.value.data.trace : null;
   const explanation = result.state === 'ok' ? result.value.data.explanation : null;
   const kindText = trace === null ? null : TRACE_KIND_TEXT[trace.kind];
+  const resolved = await resolveActors(trace, selection, context);
+  // A path is drawn only for the one shape it describes; anything else keeps
+  // the static diagram it always had.
+  const hasPath = trace !== null && queuedMessageShape(trace) !== null;
 
   return (
     <PageShell
@@ -130,53 +193,38 @@ export default async function InteractionPage({
           route="/interactions/[id]"
           eyebrow={isCluster ? 'Context cluster' : 'Interaction'}
           headline={kindText === null ? <>One observed object</> : <>{kindText.label}</>}
-          deck={kindText === null
-            ? 'What the captured records say about this object, and what they cannot say.'
-            : kindText.meaning}
-          instrumentWidth="full"
-          instrumentLabel="The participants and relationships this object holds"
+          instrumentLabel="The path this object holds"
           instrument={trace === null ? (
             <p className="sec-ink">
-              {'This object could not be read from this Publication, so no diagram is drawn. '
-                + 'Nothing is drawn in its place.'}
+              {'This object could not be read from this Publication, so nothing is drawn. '
+                + 'Nothing is drawn in its place either.'}
             </p>
-          ) : (
-            <TraceDiagram graph={trace} detail={false} />
-          )}
+          ) : (hasPath
+            ? <QueuedMessageFlow graph={trace} resolved={resolved} />
+            : <TraceDiagram graph={trace} detail={false} />)}
           panels={[
             {
-              key: 'object',
-              name: 'Object',
-              reading: 'observed',
-              value: null,
-              scope: isCluster
-                ? 'A group formed by a published proximity rule'
-                : 'Built from relationships the source rows name',
-              note: isCluster
-                ? 'Proximity under a rule is not a verified relationship and is not causality.'
-                : 'A Trace is built only from relationships the captured source rows carry.',
-              extra: <Identifier value={traceId} label="Object identifier" />,
-            },
-            {
               key: 'observations',
-              name: 'Observations in this object',
+              name: 'Records in this object',
               reading: 'observed',
               value: trace === null ? null : String(trace.observationCount),
-              scope: 'Records the object was built from',
+              scope: 'Queued-message records the capture exposed',
               note: trace === null
                 ? 'The object could not be read, so no count is stated.'
-                : 'Each one is a queued-message record the captured source exposed.',
+                : (isCluster
+                  ? 'Grouped by a published proximity rule, which is not causality.'
+                  : 'Built only from relationships the source rows name.'),
             },
             {
               key: 'window',
               name: 'Window',
               reading: 'observed',
+              kind: 'term',
               value: trace === null
                 ? null
                 : (trace.windowKind === 'current' ? 'Current window' : 'Previous window'),
               scope: 'Which captured window holds this object',
-              note: 'Windows are half-open, so a record on the boundary belongs to exactly one '
-                + 'of them.',
+              note: 'half-open',
             },
           ]}
           panelsLabel="Readings on this object"
@@ -200,19 +248,19 @@ export default async function InteractionPage({
         </div>
       )}
 
-      {trace === null ? null : <QueuedMessageFlow graph={trace} />}
+      {hasPath ? <QueuedMessageBound /> : null}
 
       {trace === null ? null : (
         <section className="region" aria-labelledby="aan-object-relationships">
           <div className="region-head">
             <h2 id="aan-object-relationships">Every relationship in this object</h2>
-            <p className="sec-ink prose">
-              {'The same object as a table: one row per relationship, each labelled with the '
-                + 'class it belongs to.'}
-            </p>
           </div>
-          <TraceTable graph={trace} captionId="aan-object-relationships-table" />
-          <RelationshipLegend />
+          <details className="disclosure">
+            <summary>The same object as a diagram and a table</summary>
+            <div className="disclosure-body">
+              <TraceDiagram graph={trace} />
+            </div>
+          </details>
         </section>
       )}
 
@@ -378,29 +426,14 @@ async function EventPage({
           headline={event === null
             ? <>One event</>
             : <>{event.actor.displayName}<br />{event.actionLabel.toLowerCase()}</>}
-          deck={event === null
-            ? 'What the Publication holds about this event.'
-            : event.summary}
-          instrumentLabel="Who, what and when"
+          {...(event === null
+            ? { deck: 'What the Publication holds about this event.' }
+            : {})}
+          instrumentLabel="What the source recorded, and the content it holds"
           instrument={event === null ? (
             <p className="sec-ink">Event not read. Nothing is drawn in its place.</p>
           ) : (
-            <figure className="overview">
-            <dl className="overview-col" data-reading="observed">
-              <div className="kv">
-                <dt>Occurred at</dt>
-                <dd><Instant value={event.occurredAt} /></dd>
-              </div>
-              <div className="kv">
-                <dt>Action</dt>
-                <dd>{event.actionLabel}</dd>
-              </div>
-              <div className="kv">
-                <dt>Block</dt>
-                <dd>{String(event.blockNumber)}</dd>
-              </div>
-            </dl>
-            </figure>
+            <EventStory event={event} link={link} />
           )}
           panels={[
             {
@@ -413,13 +446,12 @@ async function EventPage({
               note: 'never a relative phrase',
             },
             {
-              key: 'window',
-              name: 'Window',
+              key: 'block',
+              name: 'Block',
               reading: 'observed',
-              kind: 'term',
-              value: event === null ? null : event.windowKind,
-              scope: 'The captured window this event falls in',
-              note: 'half-open',
+              value: event === null ? null : formatCount(event.blockNumber),
+              scope: 'Where the source carries this record',
+              note: 'read from the captured source row',
             },
           ]}
           panelsLabel="Readings on this event"

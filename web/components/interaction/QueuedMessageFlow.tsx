@@ -1,33 +1,49 @@
 import { FlowDiagram, type FlowStage } from '@/components/instrument/FlowDiagram.tsx';
-import { StateBlock } from '@/components/states/StateBlock.tsx';
+import { MeaningMark } from '@/components/interaction/MeaningMark.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import { nodeLabel, type TraceGraph, type TraceNode } from '@/lib/explanation/model.ts';
 import { EDGE_CLASSES } from '@/lib/provenance/edge-class.ts';
 
 /**
- * A queued-message interaction, said in three steps before any table.
+ * A queued-message interaction, said as the path the record holds.
  *
  * The first moderated non-technical reader was shown this object and said only
  * "im lost". What they met first was a graph, a relationship table and a
- * legend: three technical views of a shape nobody had described to them in
- * words. The shape itself is small — someone queued a message, the capture
- * recorded it, it was addressed to someone — and it is now stated in that
- * order, in plain words, above everything technical.
+ * legend: three technical views of a shape nobody had described to them. The
+ * shape itself is small — someone queued a message, the capture recorded it, it
+ * named a destination — and it is now drawn as that path, with marks, in the
+ * frame a reader arrives in.
  *
- * Nothing here is derived beyond what the object already carries. The steps are
- * read off the object's own nodes and edges; when the object is not that shape
- * the flow is not drawn at all, because a three-step story about a different
- * shape would be a story rather than a reading.
+ * The reviewer of the first public candidate then found that the account was
+ * still prose: two paragraphs of what the object does not prove, under a
+ * picture of unnamed circles. The bound is now one mark, and its full wording
+ * sits under it in a disclosure rather than across the screen.
  *
- * The bound travels with it. A queued message records that a message was put
- * on the queue and who it named, and the source carries nothing about what
- * became of it — so the standing boundary sits under the flow rather than
- * further down the page, where the same reader never reached it.
+ * Nothing here is derived beyond what the object already carries. The stages
+ * are read off the object's own nodes and edges; when the object is not that
+ * shape the path is not drawn at all, because a three-step account of a
+ * different shape would be a story rather than a reading.
+ *
+ * A participant the trace artifact could not name may still be named by this
+ * Publication's own registries at the same address. `resolved` carries that
+ * exact-address match, made by the page through the pinned endpoints, and the
+ * caption says which registry the name came from. Nothing is guessed: an
+ * address with no matching record keeps the artifact's own label.
  */
 
+/** A participant named by a registry in this same Publication, by exact address. */
+export type ResolvedActor = {
+  /** The name the registry holds. */
+  readonly label: string;
+  /** Site path for that registry record, already carrying pin and projection. */
+  readonly href: string;
+  /** Which registry in this Publication matched the address. */
+  readonly registry: string;
+};
+
 export type QueuedMessageShape = {
-  readonly from: string;
-  readonly to: string;
+  readonly from: TraceNode;
+  readonly to: TraceNode;
   readonly observationCount: number;
   readonly windowKind: string;
 };
@@ -55,23 +71,44 @@ export function queuedMessageShape(graph: TraceGraph): QueuedMessageShape | null
   if (from === undefined || to === undefined) return null;
 
   return {
-    from: nodeLabel(from),
-    to: nodeLabel(to),
+    from,
+    to,
     observationCount: graph.observationCount,
     windowKind: graph.windowKind,
   };
 }
 
+/** The stage a participant gets: the registry name when there is one, else the artifact's. */
+function party(
+  node: TraceNode,
+  resolved: ReadonlyMap<string, ResolvedActor>,
+): { readonly label: string; readonly href: string | undefined; readonly basis: string } {
+  const match = node.nodeKind === 'actor' ? resolved.get(node.address) : undefined;
+  if (match === undefined) {
+    return {
+      label: nodeLabel(node),
+      href: undefined,
+      basis: 'carried by address only',
+    };
+  }
+  return { label: '“' + match.label + '”', href: match.href, basis: 'named in the ' + match.registry };
+}
+
 export function QueuedMessageFlow({
   graph,
+  resolved,
   headingId = domId('queued-flow'),
 }: {
   readonly graph: TraceGraph;
+  /** Exact-address matches the page made through this Publication's endpoints. */
+  readonly resolved: ReadonlyMap<string, ResolvedActor>;
   readonly headingId?: string;
 }) {
   const shape = queuedMessageShape(graph);
   if (shape === null) return null;
 
+  const from = party(shape.from, resolved);
+  const to = party(shape.to, resolved);
   const records = shape.observationCount === 1
     ? 'One queued-message record'
     : String(shape.observationCount) + ' queued-message records';
@@ -79,8 +116,9 @@ export function QueuedMessageFlow({
   const stages: readonly FlowStage[] = [
     {
       key: 'from',
-      label: shape.from,
-      caption: 'put a message on the network’s queue.',
+      label: from.label,
+      ...(from.href === undefined ? {} : { href: from.href }),
+      caption: 'put a message on the queue · ' + from.basis,
       icon: 'send',
     },
     {
@@ -91,32 +129,57 @@ export function QueuedMessageFlow({
     },
     {
       key: 'to',
-      label: shape.to,
-      caption: 'is who the message named as its destination.',
+      label: to.label,
+      ...(to.href === undefined ? {} : { href: to.href }),
+      caption: 'is the destination the message named · ' + to.basis,
       icon: 'receive',
     },
   ];
 
   return (
-    <section className="region" aria-labelledby={headingId}>
-      <div className="region-head">
-        <h2 id={headingId}>What happened, in three steps</h2>
-      </div>
+    <div className="story" id={headingId}>
+      <MeaningMark
+        state="observed_action"
+        note="The source recorded that a message was put on the queue, and the two addresses it named."
+      />
 
       <FlowDiagram
         stages={stages}
-        caption="The shape this object holds, in the order the record names it"
+        caption="The path this object holds, in the order the record names it"
         headingId={headingId + '-flow'}
       />
 
-      <StateBlock heading="What this does not prove" tone="unknown">
-        <p>{EDGE_CLASSES.observed.boundary}</p>
-        <p>
-          {'The source records that the message was queued and who it named. It does not '
-            + 'record that it arrived, that anyone acted on it, that value moved, or that any '
-            + 'task finished. None of that is shown below, because none of it was captured.'}
-        </p>
-      </StateBlock>
+      <MeaningMark
+        state="meaning_not_available"
+        note="The capture holds no contents, no called method and nothing about what became of this message."
+      />
+    </div>
+  );
+}
+
+/**
+ * The bound that travels with the mark, one click away and directly under it.
+ *
+ * It is a separate export because the frame carries pictures and marks only:
+ * a reader meets the path and the two states first, and the wording that
+ * bounds them is the first thing under the frame rather than a paragraph
+ * inside it.
+ */
+export function QueuedMessageBound() {
+  return (
+    <section className="region" aria-label="What this record does not prove">
+      <details className="disclosure">
+        <summary>What this record does not prove</summary>
+        <div className="disclosure-body">
+          <p>{EDGE_CLASSES.observed.boundary}</p>
+          <p>
+            {'The source records that the message was queued and the addresses it named. It '
+              + 'does not record that it arrived, that anyone acted on it, that value moved, '
+              + 'or that any task finished. None of that appears anywhere on this page, '
+              + 'because none of it was captured.'}
+          </p>
+        </div>
+      </details>
     </section>
   );
 }

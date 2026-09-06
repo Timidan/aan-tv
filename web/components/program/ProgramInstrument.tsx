@@ -19,18 +19,22 @@ import type { Program } from '@/lib/api/activity.ts';
  * block together with the monitor chip above it and described the page as
  * "monitor not reporting 4 hours, observed 1 watches inside the selected
  * observation": the declaration, the operational clock and the counted window
- * arrived as one sentence. The headings separate the two kinds of fact, and the
- * observed column says in words that its figure was counted in this
- * Publication and is not the live monitor.
+ * arrived as one sentence. The three are now three columns with three headings
+ * and three reading marks, the operational one among them, so the clock that
+ * belongs to the interface is visibly not one of the two that belong to the
+ * program.
  */
 export function ProgramInstrument({
   program,
   windowDays,
+  monitor,
   headingId = domId('program-instrument'),
 }: {
   readonly program: Program | null;
   /** Whole days in the current window, read from the Publication. */
   readonly windowDays: number | null;
+  /** What the live monitor last reported about itself. Never about a program. */
+  readonly monitor: string | null;
   readonly headingId?: string;
 }) {
   if (program === null) {
@@ -38,7 +42,7 @@ export function ProgramInstrument({
   }
   const activity = program.activity;
   return (
-    <figure className="overview" aria-labelledby={headingId}>
+    <figure className="overview" data-cols="3" aria-labelledby={headingId}>
       <figcaption className="sr-only" id={headingId}>Overview</figcaption>
 
       <div className="overview-col" data-reading="declared">
@@ -113,6 +117,23 @@ export function ProgramInstrument({
             </div>
           </>
         )}
+        </dl>
+      </div>
+
+      <div className="overview-col" data-reading="operational">
+        <div className="overview-head">
+          <span className="cap">Monitor</span>
+          <span className="overview-head-why">the interface’s own clock, not this program</span>
+        </div>
+        <dl>
+        <div className="kv">
+          <dt>Last reported</dt>
+          <dd>{monitor ?? 'Monitor state not read'}</dd>
+        </div>
+        <div className="kv">
+          <dt>What it measures</dt>
+          <dd>Whether AAN-TV is still checking the source. No figure beside it.</dd>
+        </div>
         </dl>
       </div>
     </figure>

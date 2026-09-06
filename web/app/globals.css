@@ -3025,3 +3025,186 @@ svg.graph .edge[data-edge-class='context'] {
     margin-top: 18px;
   }
 }
+
+/* ---------- the story an interaction surface opens with ---------- */
+
+/*
+ * One column: the marks, the path, and whatever content the capture holds.
+ *
+ * A reviewer of the first public candidate found the interaction surfaces
+ * still arriving as paragraphs — the same grey prose for the record, for the
+ * content and for the gap — so nothing said which was which before a reader
+ * had read all three. The story stacks them in that order and gives each one
+ * its own mark.
+ */
+.story {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+  align-content: start;
+}
+
+/*
+ * The three meaning states, told apart by mark, by border and by word.
+ *
+ * Colour is the last carrier here, never the only one: the mark is a different
+ * shape in each state, the left border is a different weight and style, and the
+ * label is printed. In greyscale all three still read.
+ */
+.meaning {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  align-items: center;
+  padding: 9px 12px;
+  background: var(--aan-ground-2);
+  border-left: 3px solid var(--aan-bone-3);
+  min-width: 0;
+}
+
+.meaning-icon {
+  grid-row: 1 / span 2;
+  width: 24px;
+  height: 24px;
+  fill: currentcolor;
+  stroke: currentcolor;
+  stroke-width: 1.4;
+  color: var(--aan-bone-2);
+}
+
+.meaning-label {
+  align-self: end;
+  color: var(--aan-bone-2);
+}
+
+.meaning-note {
+  align-self: start;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--aan-bone-2);
+  max-width: 68ch;
+  min-width: 0;
+}
+
+.meaning-more {
+  grid-column: 2;
+}
+
+.meaning[data-state='observed_action'] {
+  border-left-color: var(--aan-bone);
+}
+
+.meaning[data-state='observed_action'] .meaning-label {
+  color: var(--aan-bone);
+}
+
+.meaning[data-state='meaning_available'] {
+  border-left-color: var(--aan-proof);
+}
+
+.meaning[data-state='meaning_available'] .meaning-icon,
+.meaning[data-state='meaning_available'] .meaning-label {
+  color: var(--aan-proof);
+}
+
+.meaning[data-state='meaning_not_available'] {
+  border-left-style: dashed;
+  border-left-color: var(--aan-unknown);
+}
+
+.meaning[data-state='meaning_not_available'] .meaning-icon,
+.meaning[data-state='meaning_not_available'] .meaning-label {
+  color: var(--aan-unknown);
+}
+
+/*
+ * Recorded content, set as the message it is.
+ *
+ * It is quoted source data, so it is set apart from the product's own voice by
+ * a rule and a reading measure, and it is never trimmed: a reader who came to
+ * see what was said sees all of what was said.
+ */
+.recorded {
+  margin: 0;
+  padding: 12px 14px;
+  border-left: 1px solid var(--aan-rule);
+  background: var(--aan-ground-2);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--aan-bone);
+  max-width: 76ch;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/*
+ * On a phone a stage is a row, not a card.
+ *
+ * The shell's two-row surface nav takes the top of a 390px screen before a
+ * surface says anything, so a path drawn as three stacked cards pushed its own
+ * third step off the opening screen. The mark moves beside the words instead of
+ * above them, which is the same reading in about two thirds of the height.
+ */
+@media (width <= 719px) {
+  .story {
+    gap: 10px;
+  }
+
+  /*
+   * The figure's caption stays the list's accessible name and stops taking two
+   * lines of a phone screen: the mark directly above it already says what the
+   * drawing is, and on this width the two lines were the difference between a
+   * reader meeting the path and meeting the first step of it.
+   */
+  .story .flow-figure > figcaption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .flow-stage {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 8px 10px 10px;
+  }
+
+  .flow-index {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .flow-icon {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+    align-self: center;
+    width: 20px;
+    height: 20px;
+  }
+
+  .flow-label {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .flow-caption {
+    grid-column: 2;
+    grid-row: 3;
+  }
+}
+
+/* A three-reading overview: declared, observed, and the interface's own clock. */
+.overview[data-cols='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (width <= 719px) {
+  .overview[data-cols='3'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

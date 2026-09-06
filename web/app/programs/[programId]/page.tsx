@@ -22,7 +22,7 @@ import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-cont
 import { readEvidence } from '@/lib/api/read.ts';
 import { formatCount } from '@/lib/format/measure.ts';
 import { shortenIdentifier } from '@/lib/format/identifier.ts';
-import { windowDays, windowLabel } from '@/lib/format/time.ts';
+import { describeDuration, monitorFreshness, windowDays, windowLabel } from '@/lib/format/time.ts';
 import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
@@ -38,6 +38,28 @@ export const dynamic = 'force-dynamic';
 
 const PROGRAM_ID = /^0x[a-f0-9]{64}$/;
 const EVENT_PAGE = 25;
+
+/**
+ * What the live monitor last reported about itself, in one line.
+ *
+ * The first moderated reader carried the monitor chip in the shell into the
+ * counted window and read the two as one sentence. The reading is repeated here
+ * on purpose, in its own marked column beside the two that belong to the
+ * program, because the way to stop a reader merging three facts is to show
+ * them as three, not to hide one of them.
+ */
+function monitorState(context: Awaited<ReturnType<typeof resolvePageContext>>): string | null {
+  if (context.monitor.state !== 'ok') return null;
+  const freshness = monitorFreshness(
+    context.monitor.value.observedAt,
+    context.now,
+    context.monitorMaxAgeMs,
+  );
+  if (freshness.state === 'stale') {
+    return 'Not reporting · last check ' + describeDuration(freshness.ageMs) + ' ago';
+  }
+  return context.monitor.value.state.split('_').join(' ');
+}
 
 export async function generateMetadata({
   params,
@@ -98,6 +120,7 @@ export default async function ProgramPage({
       || event.relatedEntities.some((entity) => entity.entityId === programId))
     : [];
   const link = (path: string) => href(path, context);
+  const monitorReading = monitorState(context);
 
   return (
     <PageShell
@@ -128,22 +151,22 @@ export default async function ProgramPage({
               windowDays={program.state === 'ok'
                 ? windowDays(program.value.evidence.windows.current)
                 : null}
+              monitor={monitorReading}
             />
           )}
           panels={[
             {
-              key: 'observations',
-              name: 'Observations',
+              key: 'observations-previous',
+              name: 'Observations, previous window',
               reading: 'observed',
               value: registered === null
                 ? (record === null ? null : 'not applicable')
-                : formatCount(registered.activity.current.incidentObservations),
+                : formatCount(registered.activity.previous.incidentObservations),
               kind: registered === null ? 'term' : 'figure',
-              scope: currentWindowLabel,
+              scope: 'The window before ' + currentWindowLabel.toLowerCase(),
               note: registered === null
                 ? 'no window record for an unregistered program'
-                : 'previous window '
-                  + formatCount(registered.activity.previous.incidentObservations),
+                : 'the current window is counted in the frame above',
             },
             {
               key: 'events',
@@ -152,15 +175,6 @@ export default async function ProgramPage({
               value: events.state === 'ok' ? formatCount(named.length) : null,
               scope: 'On the newest page of events',
               note: 'one page, not a total',
-            },
-            {
-              key: 'status',
-              name: 'Declared status',
-              reading: 'declared',
-              kind: 'term',
-              value: record === null ? null : (record.lifecycleStatus ?? 'none declared'),
-              scope: 'Registry lifecycle field',
-              note: 'self-authored',
             },
           ]}
           panelsLabel="Readings on this program"

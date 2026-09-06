@@ -25,6 +25,7 @@ import {
 } from '@/test/fixtures/publications/envelope.ts';
 import {
   FIXTURE_EDITION_SLUG,
+  FIXTURE_EVENT_ID,
   FIXTURE_PARTICIPANT_ID,
   FIXTURE_PROGRAM_A,
   FIXTURE_PROGRAM_QUIET,
@@ -410,6 +411,24 @@ describe('interaction detail', () => {
     });
     expect(container.textContent).toContain('carries no explanation for this object');
     expect(container.querySelectorAll('table.graph-table').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('opens a typed event on the path and the recorded content, in the frame', async () => {
+    stubReadInterface();
+    const { container } = render(
+      await InteractionPage({
+        params: Promise.resolve({ id: FIXTURE_EVENT_ID }),
+        searchParams: search(),
+      }),
+    );
+    const frame = container.querySelector('header.control-room');
+    // Three marked stages, each icon-led, and the message itself: the reviewer
+    // of the first public candidate reached neither without scrolling past a
+    // repeated headline and a field list.
+    expect(frame?.querySelectorAll('.flow-stage')).toHaveLength(3);
+    expect(frame?.querySelectorAll('svg.flow-icon')).toHaveLength(3);
+    expect(frame?.querySelector('.meaning[data-state="meaning_available"]')).not.toBeNull();
+    expect(frame?.querySelector('blockquote.recorded')?.textContent).toBe('fixture chat text');
   });
 
   it('rejects an identifier of the wrong shape before any read', async () => {

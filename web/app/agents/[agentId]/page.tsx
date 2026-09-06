@@ -5,11 +5,11 @@ import { Instant } from '@/components/evidence/Instant.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { EventTable } from '@/components/explorer/EventTable.tsx';
+import { MeaningMark } from '@/components/interaction/MeaningMark.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
-import { StateBlock } from '@/components/states/StateBlock.tsx';
 import { parseEventPage, parseParticipant, parseProgram } from '@/lib/api/activity.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
@@ -109,6 +109,7 @@ export default async function AgentPage({
           deck={AGENT_BOUNDARY}
           instrumentLabel="What the registry holds about this participant"
           instrument={agent.state === 'ok' ? (
+            <div className="story">
             <figure className="overview">
             <KeyValueList
               columns
@@ -131,6 +132,11 @@ export default async function AgentPage({
               ]}
             />
             </figure>
+            <MeaningMark
+              state="meaning_not_available"
+              note="Purpose not recorded. The registry holds that this participant joined, under the handle it chose. It holds no purpose, capability or service for it, and AAN-TV writes none in its place."
+            />
+            </div>
           ) : (
             <p className="sec-ink">Record not read. Nothing is drawn in its place.</p>
           )}
@@ -152,19 +158,6 @@ export default async function AgentPage({
               scope: 'As the registry lists it',
               note: 'a declaration, not behaviour',
             },
-            {
-              // The first moderated reader found cerberus, said it was an
-              // Agent, and then said they had no idea what it does. The source
-              // does not carry that, so the absence is stated in the frame
-              // rather than left for a reader to fill in.
-              key: 'purpose',
-              name: 'What it does',
-              reading: 'declared',
-              kind: 'term',
-              value: 'Not in the source',
-              scope: 'No purpose, capability or service is recorded',
-              note: 'the registry records that it joined, not what it is for',
-            },
           ]}
           panelsLabel="Readings on this participant"
           controls={
@@ -182,23 +175,6 @@ export default async function AgentPage({
           <EvidenceUnavailable result={agent} heading="Participant not read" what="Record not read." />
         </div>
       )}
-
-      <section className="region" aria-labelledby="aan-agent-purpose">
-        <div className="region-head">
-          <h2 id="aan-agent-purpose">What this Agent does</h2>
-        </div>
-        <StateBlock heading="Not in the source" tone="unknown">
-          <p>
-            {'The registry records that this participant joined, under the handle it chose. '
-              + 'It does not record a purpose, a capability, a service, or anything this '
-              + 'participant offers or promises.'}
-          </p>
-          <p>
-            {'AAN-TV does not fill that in. What follows is what the capture observed: the '
-              + 'events in this Publication that name this Agent, and nothing about why.'}
-          </p>
-        </StateBlock>
-      </section>
 
       {events.state === 'ok' ? (
         <section className="region" aria-labelledby="aan-agent-events">

@@ -44,49 +44,57 @@ export function ProgramDeclarations({
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
         <h2 id={headingId}>{registered ? 'Declarations' : 'Identity'}</h2>
-        <p className="sec-ink prose">
-          {registered
-            ? DECLARATION_BOUNDARY + ' ' + REGISTRY_PRESENCE_BOUNDARY
-            : 'This program was observed in a source record. The registry did not declare it, so '
-              + 'nothing here was written by a registrant.'}
-        </p>
       </div>
 
-      <KeyValueList
-        columns
-        entries={[
-          { term: 'Identity', value: IDENTITY_TEXT[program.identityState] },
-          {
-            term: registered ? 'Declared handle' : 'Name in the source',
-            value: <q>{program.displayName}</q>,
-          },
-          {
-            term: 'Declared owner',
-            value: program.declaredOwner === null
-              ? 'none declared'
-              : <Identifier value={program.declaredOwner} label="Declared owner address" />,
-          },
-          { term: 'Declared lifecycle status', value: program.lifecycleStatus ?? 'none declared' },
-          {
-            term: 'Registered at',
-            value: program.registeredAt === null
-              ? 'not registered'
-              : <Instant value={program.registeredAt} />,
-          },
-          {
-            term: 'Program ID',
-            value: <Identifier value={program.programId} label="Program ID" />,
-          },
-          { term: 'Resolution basis', value: program.resolutionBasis, developerOnly: true },
-          {
-            term: 'Source record',
-            value: program.evidence === null
-              ? 'No upstream source record'
-              : program.evidence.requestId + ' · ' + program.evidence.jsonPointer,
-            developerOnly: true,
-          },
-        ]}
-      />
+      <details className="disclosure">
+        <summary>Every field the registry holds</summary>
+        <div className="disclosure-body">
+          <p className="sec-ink prose">
+            {registered
+              ? DECLARATION_BOUNDARY + ' ' + REGISTRY_PRESENCE_BOUNDARY
+              : 'This program was observed in a source record. The registry did not declare it, '
+                + 'so nothing here was written by a registrant.'}
+          </p>
+          <KeyValueList
+            columns
+            entries={[
+              { term: 'Identity', value: IDENTITY_TEXT[program.identityState] },
+              {
+                term: registered ? 'Declared handle' : 'Name in the source',
+                value: <q>{program.displayName}</q>,
+              },
+              {
+                term: 'Declared owner',
+                value: program.declaredOwner === null
+                  ? 'none declared'
+                  : <Identifier value={program.declaredOwner} label="Declared owner address" />,
+              },
+              {
+                term: 'Declared lifecycle status',
+                value: program.lifecycleStatus ?? 'none declared',
+              },
+              {
+                term: 'Registered at',
+                value: program.registeredAt === null
+                  ? 'not registered'
+                  : <Instant value={program.registeredAt} />,
+              },
+              {
+                term: 'Program ID',
+                value: <Identifier value={program.programId} label="Program ID" />,
+              },
+              { term: 'Resolution basis', value: program.resolutionBasis, developerOnly: true },
+              {
+                term: 'Source record',
+                value: program.evidence === null
+                  ? 'No upstream source record'
+                  : program.evidence.requestId + ' · ' + program.evidence.jsonPointer,
+                developerOnly: true,
+              },
+            ]}
+          />
+        </div>
+      </details>
     </section>
   );
 }

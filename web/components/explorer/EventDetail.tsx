@@ -1,8 +1,8 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList, type KeyValueEntry } from '@/components/evidence/KeyValueList.tsx';
 import { EntityName } from '@/components/explorer/EntityName.tsx';
+import { MeaningMark } from '@/components/interaction/MeaningMark.tsx';
 import { Instant } from '@/components/evidence/Instant.tsx';
-import { EVENT_BOUNDARY } from '@/components/explorer/EventTable.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import { ENTITY_KIND_TEXT, type ActivityEvent, type EvidenceLocator } from '@/lib/api/activity.ts';
 import { formatCount } from '@/lib/format/measure.ts';
@@ -24,8 +24,7 @@ export function EventWhat({
   return (
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
-        <h2 id={headingId}>What happened</h2>
-        <p className="sec-ink prose">{EVENT_BOUNDARY}</p>
+        <h2 id={headingId}>The record, field by field</h2>
       </div>
       <KeyValueList
         columns
@@ -69,8 +68,7 @@ export function EventWho({
       <div className="region-head">
         <h2 id={headingId}>Who</h2>
         <p className="sec-ink prose">
-          {'Each party is named the way the source resolved it. '
-            + 'A name is what the registry or the source holds; it proves nothing about who is behind it.'}
+          {'A name is what the registry holds; it proves nothing about who is behind it.'}
         </p>
       </div>
       <KeyValueList
@@ -107,7 +105,6 @@ export function EventDetails({
 }) {
   const { details } = event;
   const entries: KeyValueEntry[] = [];
-  if (details.content !== null) entries.push({ term: 'Content', value: <q>{details.content}</q> });
   if (details.outcome !== null) entries.push({ term: 'Recorded outcome', value: details.outcome });
   if (details.subjectId !== null) {
     entries.push({
@@ -125,16 +122,15 @@ export function EventDetails({
   return (
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
-        <h2 id={headingId}>What the source recorded</h2>
+        <h2 id={headingId}>What else the source recorded</h2>
         <p className="sec-ink prose">
-          {'Quoted as written. A recorded Review outcome is the reviewer’s decision, and a Chat '
-            + 'post that follows another is a thread; neither says that a program ran or that a '
-            + 'task completed.'}
+          {'Quoted as written, beside the content in the frame above. A recorded Review '
+            + 'decision is the reviewer’s own; it does not say that a program ran.'}
         </p>
       </div>
       {entries.length === 0 ? (
         <p className="sec-ink prose">
-          The source recorded the action and nothing further. That is the complete record.
+          The source recorded nothing beyond the action and the content above.
         </p>
       ) : (
         <KeyValueList columns entries={entries} />
@@ -156,25 +152,36 @@ export function EventLimits({
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
         <h2 id={headingId}>What this event cannot say</h2>
-        <p className="sec-ink prose">
-          {'Each line is a capability the source does not expose for this record. '
-            + 'No value is guessed in its place.'}
-        </p>
       </div>
       {unavailable.length === 0 ? (
-        <p className="sec-ink prose">Every capability the contract names is available for this record.</p>
+        <MeaningMark
+          state="meaning_available"
+          note="Every capability the contract names is available for this record."
+        />
       ) : (
-        <ul className="limits">
-          {unavailable.map((record) => (
-            <li key={record.capabilityKey}>
-              <span className="cap">{record.name}</span>
-              <span>
-                {record.state.split('_').join(' ')}
-                <span className="cap dev-only">{' · ' + record.reasonCode}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
+        <MeaningMark
+          state="meaning_not_available"
+          note={formatCount(unavailable.length)
+            + ' things the source does not expose for this record. No value is written in place '
+            + 'of any of them.'}
+        >
+          <details className="disclosure">
+            <summary>Which ones</summary>
+            <div className="disclosure-body">
+              <ul className="limits">
+                {unavailable.map((record) => (
+                  <li key={record.capabilityKey}>
+                    <span className="cap">{record.name}</span>
+                    <span>
+                      {record.state.split('_').join(' ')}
+                      <span className="cap dev-only">{' · ' + record.reasonCode}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </details>
+        </MeaningMark>
       )}
     </section>
   );

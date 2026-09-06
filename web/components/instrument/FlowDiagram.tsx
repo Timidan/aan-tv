@@ -26,6 +26,13 @@ import { domId } from '@/lib/accessibility/ids.ts';
 export type FlowStage = {
   readonly key: string;
   readonly label: string;
+  /**
+   * Where this stage's label goes, when the stage stands for something that
+   * has its own page in this Publication. A stage without one is drawn as
+   * plain text, because a link to a page that does not exist would say the
+   * capture holds a record it does not hold.
+   */
+  readonly href?: string;
   /** One short line stating what this stage does. */
   readonly caption: string;
   /** Which rail this stage belongs to. Never carried by colour alone. */
@@ -85,7 +92,11 @@ export function FlowDiagram({
                 <path d={ICON_PATHS[stage.icon]} />
               </svg>
             )}
-            <span className="flow-label">{stage.label}</span>
+            <span className="flow-label">
+              {stage.href === undefined
+                ? stage.label
+                : <a className="app-link" href={stage.href}>{stage.label}</a>}
+            </span>
             <span className="flow-caption">{stage.caption}</span>
             {stage.lane === undefined ? null : (
               <span className="cap flow-lane">{LANE_TEXT[stage.lane]}</span>

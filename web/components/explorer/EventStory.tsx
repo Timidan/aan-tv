@@ -1,0 +1,113 @@
+import { entityPath } from '@/components/explorer/EntityName.tsx';
+import { EVENT_BOUNDARY } from '@/components/explorer/EventTable.tsx';
+import { FlowDiagram, type FlowStage } from '@/components/instrument/FlowDiagram.tsx';
+import { MeaningMark } from '@/components/interaction/MeaningMark.tsx';
+import { domId } from '@/lib/accessibility/ids.ts';
+import type { ActivityEvent, EntityRef } from '@/lib/api/activity.ts';
+
+/**
+ * One typed event, said as a picture before it is said as a table.
+ *
+ * The first thing a reader meets on an event is now the path the source
+ * recorded — who acted, what the action was called, and who else the record
+ * names — drawn as three marked stages, followed by the content the capture
+ * actually holds. Before this the same screen carried the actor and the action
+ * three times over, in the headline, in a repeated standfirst and again in a
+ * field list, and the recorded content sat far below the fold behind two
+ * paragraphs of methodology.
+ *
+ * Every stage is read off the record. The third stage is the target when the
+ * source recorded one, otherwise the first participant the record names, and
+ * the caption says which of those two it is. Nothing here says the message
+ * arrived, that anyone acted on it, or that anything followed from it: the
+ * source exposes none of that, and the limits the record carries are printed
+ * under their own mark further down the page.
+ */
+
+/** The other party, and how the record names it. */
+function otherParty(event: ActivityEvent): {
+  readonly entity: EntityRef;
+  readonly caption: string;
+} | null {
+  if (event.target !== null) {
+    return { entity: event.target, caption: 'is who the source recorded as the target.' };
+  }
+  const named = event.relatedEntities[0];
+  if (named === undefined) return null;
+  return { entity: named, caption: 'is named inside the recorded content.' };
+}
+
+export function EventStory({
+  event,
+  link,
+  headingId = domId('event-story'),
+}: {
+  readonly event: ActivityEvent;
+  /** Turns a site path into a link that keeps the pin and the projection. */
+  readonly link: (path: string) => string;
+  readonly headingId?: string;
+}) {
+  const other = otherParty(event);
+  const actorHref = entityPath(event.actor);
+  const otherHref = other === null ? null : entityPath(other.entity);
+
+  const stages: readonly FlowStage[] = [
+    {
+      key: 'actor',
+      label: event.actor.displayName,
+      ...(actorHref === null ? {} : { href: link(actorHref) }),
+      caption: 'is who the source recorded as acting.',
+      icon: 'send',
+    },
+    {
+      key: 'action',
+      label: event.actionLabel,
+      caption: 'is what the source called the action, at block '
+        + String(event.blockNumber) + '.',
+      icon: 'record',
+    },
+    other === null
+      ? {
+        key: 'other',
+        label: 'No other participant',
+        caption: 'The record names nobody else.',
+        icon: 'receive',
+      }
+      : {
+        key: 'other',
+        label: other.entity.displayName,
+        ...(otherHref === null ? {} : { href: link(otherHref) }),
+        caption: other.caption,
+        icon: 'receive',
+      },
+  ];
+
+  return (
+    <div className="story">
+      <MeaningMark state="observed_action" note={EVENT_BOUNDARY} />
+
+      <FlowDiagram
+        stages={stages}
+        caption="What the source recorded, in the order the record names it"
+        headingId={headingId + '-flow'}
+      />
+
+      {event.details.content === null ? (
+        <MeaningMark
+          state="meaning_not_available"
+          note="The capture holds no content for this record, and nothing is written in its place."
+        />
+      ) : (
+        <>
+          <MeaningMark
+            state="meaning_available"
+            note="Recorded content, quoted exactly as the capture holds it. It is the message itself, not a reading of it."
+          />
+          <blockquote className="recorded" cite={event.evidence.requestId}>
+            {event.details.content}
+          </blockquote>
+        </>
+      )}
+    </div>
+  );
+}

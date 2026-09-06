@@ -13,7 +13,10 @@ import { EvidenceRefList } from '@/components/edition/EvidenceRefList.tsx';
 import { MeasureTile, RatioTile, UnavailableMeasureTile } from '@/components/evidence/Measure.tsx';
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
 import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
-import { QueuedMessageFlow } from '@/components/interaction/QueuedMessageFlow.tsx';
+import {
+  QueuedMessageBound,
+  QueuedMessageFlow,
+} from '@/components/interaction/QueuedMessageFlow.tsx';
 import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
 import { ProgramTable } from '@/components/program/ProgramTable.tsx';
 import { ReceiptPanel } from '@/components/dispute/ReceiptPanel.tsx';
@@ -284,7 +287,7 @@ describe('a queued message, said before it is tabulated', () => {
   ).trace;
 
   it('states the sender, the record and the addressee in three steps', () => {
-    const { container } = render(<QueuedMessageFlow graph={graph} />);
+    const { container } = render(<QueuedMessageFlow graph={graph} resolved={new Map()} />);
     const stages = [...container.querySelectorAll('.flow-stage')];
     expect(stages).toHaveLength(3);
     // Read off the object, not written: the first edge into a queued-message
@@ -299,16 +302,23 @@ describe('a queued message, said before it is tabulated', () => {
     }
   });
 
-  it('says what the record does not prove, in the same block', () => {
-    const { container } = render(<QueuedMessageFlow graph={graph} />);
-    expect(container.textContent)
+  it('marks the meaning state in the same block, and bounds it directly under', () => {
+    const { container } = render(<QueuedMessageFlow graph={graph} resolved={new Map()} />);
+    // The frame carries pictures and marks only. The absence is a mark, not a
+    // paragraph, and its wording is the first thing under the frame.
+    expect(container.querySelector('.meaning[data-state="observed_action"]')).not.toBeNull();
+    expect(container.querySelector('.meaning[data-state="meaning_not_available"]')).not.toBeNull();
+    expect(container.querySelectorAll('p:not(.meaning-note)')).toHaveLength(0);
+
+    const bound = render(<QueuedMessageBound />).container;
+    expect(bound.textContent)
       .toContain('It is not a reply, an outcome, a payment or a completed action');
-    expect(container.textContent).toContain('does not record that it arrived');
+    expect(bound.textContent).toContain('does not record that it arrived');
   });
 
   it('draws nothing when the object is not a queued-message shape', () => {
     const empty = { ...graph, nodes: [], edges: [] };
-    const { container } = render(<QueuedMessageFlow graph={empty} />);
+    const { container } = render(<QueuedMessageFlow graph={empty} resolved={new Map()} />);
     expect(container.querySelector('.flow-stage')).toBeNull();
   });
 });
