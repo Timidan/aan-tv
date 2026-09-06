@@ -1,7 +1,7 @@
 import { entityPath } from '@/components/explorer/EntityName.tsx';
 import { EVENT_BOUNDARY } from '@/components/explorer/EventTable.tsx';
 import { FlowDiagram, type FlowStage } from '@/components/instrument/FlowDiagram.tsx';
-import { MeaningMark } from '@/components/interaction/MeaningMark.tsx';
+import { RecordMark } from '@/components/interaction/RecordMark.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import type { ActivityEvent, EntityRef } from '@/lib/api/activity.ts';
 
@@ -22,6 +22,13 @@ import type { ActivityEvent, EntityRef } from '@/lib/api/activity.ts';
  * arrived, that anyone acted on it, or that anything followed from it: the
  * source exposes none of that, and the limits the record carries are printed
  * under their own mark further down the page.
+ *
+ * The three stages are the whole short explanation, so they are what stands
+ * above the fold. The original message is the technical source text behind it,
+ * and it now sits inside a disclosure: a browser review found the full body set
+ * open in the frame, which pushed the path itself off a 390px screen. The mark
+ * over it says the capture holds that text and nothing more. It is not a
+ * summary, because no summary of it is recorded and this page writes none.
  */
 
 /** The other party, and how the record names it. */
@@ -84,7 +91,7 @@ export function EventStory({
 
   return (
     <div className="story">
-      <MeaningMark state="observed_action" note={EVENT_BOUNDARY} />
+      <RecordMark state="observed" note={EVENT_BOUNDARY} />
 
       <FlowDiagram
         stages={stages}
@@ -93,20 +100,26 @@ export function EventStory({
       />
 
       {event.details.content === null ? (
-        <MeaningMark
-          state="meaning_not_available"
-          note="The capture holds no content for this record, and nothing is written in its place."
+        <RecordMark
+          state="not_recorded"
+          note={'Message contents not recorded. The capture holds none for this record, '
+            + 'and nothing is written in its place.'}
         />
       ) : (
-        <>
-          <MeaningMark
-            state="meaning_available"
-            note="Recorded content, quoted exactly as the capture holds it. It is the message itself, not a reading of it."
-          />
-          <blockquote className="recorded" cite={event.evidence.requestId}>
-            {event.details.content}
-          </blockquote>
-        </>
+        <RecordMark
+          state="recorded"
+          note={'The capture holds the original message this record carried. It is the source '
+            + 'text as written. What it means was not recorded, and none is written here.'}
+        >
+          <details className="disclosure">
+            <summary>Read original message</summary>
+            <div className="disclosure-body">
+              <blockquote className="recorded" cite={event.evidence.requestId}>
+                {event.details.content}
+              </blockquote>
+            </div>
+          </details>
+        </RecordMark>
       )}
     </div>
   );

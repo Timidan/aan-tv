@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { SiteNav, NAV_PATHS } from '@/components/shell/SiteNav.tsx';
+import { SiteNav, NAV_PATHS, PRIMARY_PATHS } from '@/components/shell/SiteNav.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import { href, type PageContext } from '@/lib/api/page-context.ts';
 
@@ -27,6 +27,14 @@ import { href, type PageContext } from '@/lib/api/page-context.ts';
  * sit between the masthead and the content, which put it at a different height
  * on every route and left a reader who had scrolled past it with no way on for
  * up to twenty phone screens.
+ *
+ * The two copies do not carry the same entries. The top row is the five primary
+ * sections and nothing else: a browser review at 390 × 844 found the full
+ * twelve-entry list wrapping to two rows and taking about 240px of the first
+ * screen, so a reader met Corrections, Dispute and Developers before they met
+ * the page. The list after the body stays complete, which is where the evidence
+ * and operational surfaces are reached from, exactly as the landing page's own
+ * foot does it.
  */
 export function PageShell({
   context,
@@ -46,18 +54,20 @@ export function PageShell({
   readonly masthead: ReactNode;
   readonly children: ReactNode;
 }) {
-  const entries = NAV_PATHS.map((entry) => ({
-    href: href(entry.path, context),
-    label: entry.label,
-    current: entry.path === path,
-    section: entry.path !== path && entry.path === section,
-  }));
+  const entryFor = (item: { readonly path: string; readonly label: string }) => ({
+    href: href(item.path, context),
+    label: item.label,
+    current: item.path === path,
+    section: item.path !== path && item.path === section,
+  });
+  const sectionEntries = PRIMARY_PATHS.map(entryFor);
+  const entries = NAV_PATHS.map(entryFor);
 
   const pinned = context.selection.state === 'ok' && context.selection.value.pinned;
 
   return (
     <div data-audience={context.audience}>
-      <SiteNav entries={entries} />
+      <SiteNav entries={sectionEntries} label="Sections" />
       {masthead}
       {pinned ? (
         <p className="pinned-bar cap">

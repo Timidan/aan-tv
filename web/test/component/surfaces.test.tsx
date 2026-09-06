@@ -296,19 +296,25 @@ describe('a queued message, said before it is tabulated', () => {
     expect(stages[0]?.textContent).toContain('Declared fixture-alpha');
     expect(stages[1]?.textContent).toContain('queued-message records');
     expect(stages[2]?.textContent).toContain('Declared fixture-beta');
-    // Each step is icon-led, and the mark never carries the meaning alone.
+    // Each step is icon-led, and the mark never carries the state alone.
     for (const stage of stages) {
       expect(stage.querySelector('svg.flow-icon')?.getAttribute('aria-hidden')).toBe('true');
     }
   });
 
-  it('marks the meaning state in the same block, and bounds it directly under', () => {
+  it('marks the record state in the same block, and bounds it directly under', () => {
     const { container } = render(<QueuedMessageFlow graph={graph} resolved={new Map()} />);
     // The frame carries pictures and marks only. The absence is a mark, not a
     // paragraph, and its wording is the first thing under the frame.
-    expect(container.querySelector('.meaning[data-state="observed_action"]')).not.toBeNull();
-    expect(container.querySelector('.meaning[data-state="meaning_not_available"]')).not.toBeNull();
-    expect(container.querySelectorAll('p:not(.meaning-note)')).toHaveLength(0);
+    expect(container.querySelector('.record-mark[data-state="observed"]')).not.toBeNull();
+    const absent = container.querySelector('.record-mark[data-state="not_recorded"]');
+    expect(absent).not.toBeNull();
+    // Contents, called method and outcome are three separate absences, and the
+    // mark names each of them rather than claiming anything was decoded.
+    expect(absent?.textContent).toContain('Message contents not recorded');
+    expect(absent?.textContent).toContain('Called method not recorded');
+    expect(absent?.textContent).toContain('Outcome not recorded');
+    expect(container.querySelectorAll('p:not(.record-mark-note)')).toHaveLength(0);
 
     const bound = render(<QueuedMessageBound />).container;
     expect(bound.textContent)

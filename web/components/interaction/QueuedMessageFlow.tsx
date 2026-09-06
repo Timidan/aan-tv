@@ -1,5 +1,5 @@
 import { FlowDiagram, type FlowStage } from '@/components/instrument/FlowDiagram.tsx';
-import { MeaningMark } from '@/components/interaction/MeaningMark.tsx';
+import { RecordMark } from '@/components/interaction/RecordMark.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import { nodeLabel, type TraceGraph, type TraceNode } from '@/lib/explanation/model.ts';
 import { EDGE_CLASSES } from '@/lib/provenance/edge-class.ts';
@@ -17,7 +17,9 @@ import { EDGE_CLASSES } from '@/lib/provenance/edge-class.ts';
  * The reviewer of the first public candidate then found that the account was
  * still prose: two paragraphs of what the object does not prove, under a
  * picture of unnamed circles. The bound is now one mark, and its full wording
- * sits under it in a disclosure rather than across the screen.
+ * sits under it in a disclosure rather than across the screen. The second mark
+ * names each absence as the source leaves it — contents, called method and
+ * outcome are three separate things the capture does not hold.
  *
  * Nothing here is derived beyond what the object already carries. The stages
  * are read off the object's own nodes and edges; when the object is not that
@@ -138,9 +140,10 @@ export function QueuedMessageFlow({
 
   return (
     <div className="story" id={headingId}>
-      <MeaningMark
-        state="observed_action"
-        note="The source recorded that a message was put on the queue, and the two addresses it named."
+      <RecordMark
+        state="observed"
+        note={'The source recorded that a message was put on the queue, and the two addresses '
+          + 'it named.'}
       />
 
       <FlowDiagram
@@ -149,9 +152,10 @@ export function QueuedMessageFlow({
         headingId={headingId + '-flow'}
       />
 
-      <MeaningMark
-        state="meaning_not_available"
-        note="The capture holds no contents, no called method and nothing about what became of this message."
+      <RecordMark
+        state="not_recorded"
+        note={'Message contents not recorded. Called method not recorded. Outcome not '
+          + 'recorded. Nothing is written in place of any of them.'}
       />
     </div>
   );

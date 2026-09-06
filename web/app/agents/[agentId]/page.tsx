@@ -5,7 +5,7 @@ import { Instant } from '@/components/evidence/Instant.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { EventTable } from '@/components/explorer/EventTable.tsx';
-import { MeaningMark } from '@/components/interaction/MeaningMark.tsx';
+import { RecordMark } from '@/components/interaction/RecordMark.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
@@ -132,8 +132,8 @@ export default async function AgentPage({
               ]}
             />
             </figure>
-            <MeaningMark
-              state="meaning_not_available"
+            <RecordMark
+              state="not_recorded"
               note="Purpose not recorded. The registry holds that this participant joined, under the handle it chose. It holds no purpose, capability or service for it, and AAN-TV writes none in its place."
             />
             </div>

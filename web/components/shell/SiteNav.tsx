@@ -14,6 +14,11 @@ import { domId } from '@/lib/accessibility/ids.ts';
  * Network, an interaction under Tape — and it is shown as a section cue. Naming
  * a parent as the current page would tell a screen reader the reader is
  * somewhere they are not.
+ *
+ * The list draws whatever entries it is given, in two rows: the primary
+ * sections, then everything else under `Evidence and method`. A caller that
+ * passes primary entries only gets one row, and the second row is not drawn at
+ * all rather than drawn empty.
  */
 
 export type NavEntry = {
@@ -59,13 +64,15 @@ export function SiteNav({
   readonly label?: string;
 }) {
   const primary = new Set(PRIMARY_PATHS.map((entry) => entry.label));
+  const sections = entries.filter((entry) => primary.has(entry.label));
+  const more = entries.filter((entry) => !primary.has(entry.label));
   return (
     <nav className="site-nav" aria-labelledby={labelId}>
       <span className="cap" id={labelId}>
         {label}
       </span>
       <ul>
-        {entries.filter((entry) => primary.has(entry.label)).map((entry) => (
+        {sections.map((entry) => (
           <li key={entry.href}>
             <a
               href={entry.href}
@@ -77,19 +84,21 @@ export function SiteNav({
           </li>
         ))}
       </ul>
-      <ul className="site-nav-more" aria-label="Evidence and method">
-        {entries.filter((entry) => !primary.has(entry.label)).map((entry) => (
-          <li key={entry.href}>
-            <a
-              href={entry.href}
-              aria-current={entry.current ? 'page' : undefined}
-              data-current={entry.current ? 'page' : entry.section ? 'section' : undefined}
-            >
-              {entry.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+      {more.length === 0 ? null : (
+        <ul className="site-nav-more" aria-label="Evidence and method">
+          {more.map((entry) => (
+            <li key={entry.href}>
+              <a
+                href={entry.href}
+                aria-current={entry.current ? 'page' : undefined}
+                data-current={entry.current ? 'page' : entry.section ? 'section' : undefined}
+              >
+                {entry.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </nav>
   );
 }

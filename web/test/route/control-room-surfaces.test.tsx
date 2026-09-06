@@ -225,11 +225,16 @@ describe('the text-first landing cannot come back', () => {
   it('keeps the detailed proof behind progressive disclosure on every framed surface', async () => {
     for (const route of FRAMED_ROUTES) {
       const { container } = await renderSurface(route);
-      // Nothing in the frame is a disclosure, and nothing in the frame is a
-      // proof block: the picture comes first and the checking comes after it.
+      // Nothing in the frame is a proof block: the picture comes first and the
+      // checking comes after it. A disclosure is allowed in the frame only
+      // closed — the typed event carries the original message that way, so the
+      // path stays the first thing on the screen and the source text is one
+      // click under it rather than a body of text above the fold.
       const header = container.querySelector('header.control-room');
-      expect(header?.querySelector('details.disclosure')).toBeNull();
       expect(header?.querySelector('.proof-block')).toBeNull();
+      for (const disclosure of header?.querySelectorAll('details') ?? []) {
+        expect(disclosure.hasAttribute('open')).toBe(false);
+      }
       vi.unstubAllGlobals();
     }
   });

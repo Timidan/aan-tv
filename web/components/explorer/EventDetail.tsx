@@ -1,7 +1,7 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList, type KeyValueEntry } from '@/components/evidence/KeyValueList.tsx';
 import { EntityName } from '@/components/explorer/EntityName.tsx';
-import { MeaningMark } from '@/components/interaction/MeaningMark.tsx';
+import { RecordMark } from '@/components/interaction/RecordMark.tsx';
 import { Instant } from '@/components/evidence/Instant.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import { ENTITY_KIND_TEXT, type ActivityEvent, type EvidenceLocator } from '@/lib/api/activity.ts';
@@ -154,13 +154,13 @@ export function EventLimits({
         <h2 id={headingId}>What this event cannot say</h2>
       </div>
       {unavailable.length === 0 ? (
-        <MeaningMark
-          state="meaning_available"
+        <RecordMark
+          state="recorded"
           note="Every capability the contract names is available for this record."
         />
       ) : (
-        <MeaningMark
-          state="meaning_not_available"
+        <RecordMark
+          state="not_recorded"
           note={formatCount(unavailable.length)
             + ' things the source does not expose for this record. No value is written in place '
             + 'of any of them.'}
@@ -181,7 +181,7 @@ export function EventLimits({
               </ul>
             </div>
           </details>
-        </MeaningMark>
+        </RecordMark>
       )}
     </section>
   );

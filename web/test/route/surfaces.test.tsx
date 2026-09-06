@@ -422,13 +422,21 @@ describe('interaction detail', () => {
       }),
     );
     const frame = container.querySelector('header.control-room');
-    // Three marked stages, each icon-led, and the message itself: the reviewer
-    // of the first public candidate reached neither without scrolling past a
-    // repeated headline and a field list.
+    // Three marked stages, each icon-led: the reviewer of the first public
+    // candidate reached them only after scrolling past a repeated headline and
+    // a field list.
     expect(frame?.querySelectorAll('.flow-stage')).toHaveLength(3);
     expect(frame?.querySelectorAll('svg.flow-icon')).toHaveLength(3);
-    expect(frame?.querySelector('.meaning[data-state="meaning_available"]')).not.toBeNull();
-    expect(frame?.querySelector('blockquote.recorded')?.textContent).toBe('fixture chat text');
+    // The mark says the capture holds the source text, not that anything was
+    // read out of it, and the text itself is one closed disclosure under it.
+    const mark = frame?.querySelector('.record-mark[data-state="recorded"]');
+    expect(mark).not.toBeNull();
+    expect(mark?.textContent).not.toContain('Meaning');
+    const disclosure = mark?.querySelector('details.disclosure');
+    expect(disclosure?.hasAttribute('open')).toBe(false);
+    expect(disclosure?.querySelector('summary')?.textContent).toBe('Read original message');
+    expect(disclosure?.querySelector('blockquote.recorded')?.textContent)
+      .toBe('fixture chat text');
   });
 
   it('rejects an identifier of the wrong shape before any read', async () => {

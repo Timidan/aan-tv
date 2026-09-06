@@ -18,7 +18,7 @@ import ProgramPage from '@/app/programs/[programId]/page.tsx';
 import ProgramsPage from '@/app/programs/page.tsx';
 import SearchPage from '@/app/search/page.tsx';
 import StatusPage from '@/app/status/page.tsx';
-import { NAV_PATHS } from '@/components/shell/SiteNav.tsx';
+import { NAV_PATHS, PRIMARY_PATHS } from '@/components/shell/SiteNav.tsx';
 import { FIXTURE_PUBLICATION_ID } from '@/test/fixtures/publications/envelope.ts';
 import {
   FIXTURE_EDITION_SLUG,
@@ -245,27 +245,53 @@ describe('every surface', () => {
 
   it.each(ALL_PATHS)('reaches every fixed surface from the navigation on %s', async (key) => {
     const { container } = await renderPath(key);
-      const nav = container.querySelector('.site-nav');
-      expect(nav).not.toBeNull();
-      const reached = Array.from(nav!.querySelectorAll('a[href]'))
+      // Every fixed surface is reachable from the surface list after the body,
+      // which is complete on every route. The top row is not: it carries the
+      // five sections only, so a phone reader meets the page before they meet
+      // Corrections, Dispute and Developers.
+      const navs = Array.from(container.querySelectorAll('.site-nav'));
+      expect(navs.length).toBeGreaterThan(0);
+      const reached = navs.flatMap((nav) => Array.from(nav.querySelectorAll('a[href]')))
         .map((a) => pathOf(a.getAttribute('href') ?? ''));
       for (const path of FIXED_PATHS) expect(reached).toContain(path);
   });
+
+  // Home is the Control Room and draws no surface list above its masthead at
+  // all: its sections are in the room's own band, and its one complete list is
+  // in the foot. Every other surface is framed by `PageShell`.
+  it.each(ALL_PATHS.filter((key) => key !== '/'))(
+    'opens %s on the five sections and nothing else',
+    async (key) => {
+      const { container } = await renderPath(key);
+      const top = container.querySelector('.site-nav');
+      expect(top).not.toBeNull();
+      const reached = Array.from(top!.querySelectorAll('a[href]'))
+        .map((a) => pathOf(a.getAttribute('href') ?? ''));
+      expect(reached).toEqual(PRIMARY_PATHS.map((entry) => entry.path));
+    },
+  );
 });
 
 describe('navigation marks where a reader is', () => {
-  // The surface list is drawn twice: above the masthead and after the body.
-  // Each copy marks the same one entry, so the assertion is per navigation
-  // rather than per document.
+  // The surface list is drawn twice: above the masthead and after the body. The
+  // top copy carries the five sections only, so it marks an evidence surface
+  // not at all rather than wrongly. The assertion is therefore that every copy
+  // holding the entry marks it, that no copy marks anything else, and that at
+  // least one copy marks it.
   it.each(FIXED_PATHS)('marks %s as the current page, and marks nothing else', async (path) => {
     const { container } = await renderPath(path);
       const navs = Array.from(container.querySelectorAll('.site-nav'));
       expect(navs.length).toBeGreaterThan(0);
+      let marked = 0;
       for (const nav of navs) {
         const current = Array.from(nav.querySelectorAll('a[aria-current="page"]'));
-        expect(current).toHaveLength(1);
-        expect(pathOf(current[0]!.getAttribute('href') ?? '')).toBe(path);
+        expect(current.length).toBeLessThanOrEqual(1);
+        for (const link of current) {
+          expect(pathOf(link.getAttribute('href') ?? '')).toBe(path);
+          marked += 1;
+        }
       }
+      expect(marked).toBeGreaterThan(0);
   });
 
   it.each(DYNAMIC_PATHS)('marks no navigation entry as the page on %s', async (key) => {
@@ -275,11 +301,16 @@ describe('navigation marks where a reader is', () => {
       expect(container.querySelectorAll('.site-nav a[aria-current="page"]')).toHaveLength(0);
       const navs = Array.from(container.querySelectorAll('.site-nav'));
       expect(navs.length).toBeGreaterThan(0);
+      let marked = 0;
       for (const nav of navs) {
         const section = Array.from(nav.querySelectorAll('a[data-current="section"]'));
-        expect(section).toHaveLength(1);
-        expect(pathOf(section[0]!.getAttribute('href') ?? '')).toBe(SURFACES[key]!.section);
+        expect(section.length).toBeLessThanOrEqual(1);
+        for (const link of section) {
+          expect(pathOf(link.getAttribute('href') ?? '')).toBe(SURFACES[key]!.section);
+          marked += 1;
+        }
       }
+      expect(marked).toBeGreaterThan(0);
   });
 
   it.each(DYNAMIC_PATHS)('returns to its parent surface from %s', async (key) => {

@@ -3046,13 +3046,13 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 /*
- * The three meaning states, told apart by mark, by border and by word.
+ * The three record states, told apart by mark, by border and by word.
  *
  * Colour is the last carrier here, never the only one: the mark is a different
  * shape in each state, the left border is a different weight and style, and the
  * label is printed. In greyscale all three still read.
  */
-.meaning {
+.record-mark {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 2px 10px;
@@ -3063,7 +3063,7 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
 }
 
-.meaning-icon {
+.record-mark-icon {
   grid-row: 1 / span 2;
   width: 24px;
   height: 24px;
@@ -3073,12 +3073,12 @@ svg.graph .edge[data-edge-class='context'] {
   color: var(--aan-bone-2);
 }
 
-.meaning-label {
+.record-mark-label {
   align-self: end;
   color: var(--aan-bone-2);
 }
 
-.meaning-note {
+.record-mark-note {
   align-self: start;
   font-size: 13px;
   line-height: 1.5;
@@ -3087,34 +3087,34 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
 }
 
-.meaning-more {
+.record-mark-more {
   grid-column: 2;
 }
 
-.meaning[data-state='observed_action'] {
+.record-mark[data-state='observed'] {
   border-left-color: var(--aan-bone);
 }
 
-.meaning[data-state='observed_action'] .meaning-label {
+.record-mark[data-state='observed'] .record-mark-label {
   color: var(--aan-bone);
 }
 
-.meaning[data-state='meaning_available'] {
+.record-mark[data-state='recorded'] {
   border-left-color: var(--aan-proof);
 }
 
-.meaning[data-state='meaning_available'] .meaning-icon,
-.meaning[data-state='meaning_available'] .meaning-label {
+.record-mark[data-state='recorded'] .record-mark-icon,
+.record-mark[data-state='recorded'] .record-mark-label {
   color: var(--aan-proof);
 }
 
-.meaning[data-state='meaning_not_available'] {
+.record-mark[data-state='not_recorded'] {
   border-left-style: dashed;
   border-left-color: var(--aan-unknown);
 }
 
-.meaning[data-state='meaning_not_available'] .meaning-icon,
-.meaning[data-state='meaning_not_available'] .meaning-label {
+.record-mark[data-state='not_recorded'] .record-mark-icon,
+.record-mark[data-state='not_recorded'] .record-mark-label {
   color: var(--aan-unknown);
 }
 
