@@ -1,4 +1,4 @@
-import type { AgentRow } from '@/lib/api/network.ts';
+import type { RegisteredProgram } from '@/lib/api/activity.ts';
 import {
   findSignal,
   RAW_LENS,
@@ -177,9 +177,10 @@ export type FieldObservedState = 'current' | 'previous_only' | 'none';
 
 export type FieldCell = {
   readonly programId: string;
+  /** The handle the registrant declared, which is a registered program's display name. */
   readonly declaredHandle: string;
-  /** The registry's own self-authored status string, carried verbatim. */
-  readonly lifecycleStatus: string;
+  /** The registry's own self-authored status string, carried verbatim; null when none was declared. */
+  readonly lifecycleStatus: string | null;
   readonly current: number;
   readonly previous: number;
   readonly observed: FieldObservedState;
@@ -191,15 +192,17 @@ export type FieldCell = {
  * Nothing is dropped and nothing is reordered. An application no Observation
  * names is a cell like any other, because leaving it out would make the field
  * a picture of the observed subset while it was labelled as the registry.
+ * Only registered programs are drawn: an observed program the registry never
+ * declared has no window record and is not a mark on this wall.
  */
-export function registryField(agents: readonly AgentRow[]): readonly FieldCell[] {
-  return agents.map((agent) => {
-    const current = agent.current.incidentObservations;
-    const previous = agent.previous.incidentObservations;
+export function registryField(programs: readonly RegisteredProgram[]): readonly FieldCell[] {
+  return programs.map((program) => {
+    const current = program.activity.current.incidentObservations;
+    const previous = program.activity.previous.incidentObservations;
     return {
-      programId: agent.programId,
-      declaredHandle: agent.declaredHandle,
-      lifecycleStatus: agent.lifecycleStatus,
+      programId: program.programId,
+      declaredHandle: program.displayName,
+      lifecycleStatus: program.lifecycleStatus,
       current,
       previous,
       observed: current > 0 ? 'current' : previous > 0 ? 'previous_only' : 'none',

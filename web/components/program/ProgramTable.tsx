@@ -1,34 +1,40 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
-import { hasNoObservations, type AgentRow } from '@/lib/api/network.ts';
+import type { RegisteredProgram } from '@/lib/api/activity.ts';
 import { formatCount } from '@/lib/format/measure.ts';
 import { shortenIdentifier } from '@/lib/format/identifier.ts';
 
 /**
- * The complete registered network, as a table.
+ * The register, as a table.
  *
- * The directory every analytics page carries: one row per application, the
- * declared status beside the observed counts, the identifiers in mono. A row
- * with zero observations is a complete row: the registry declared the
- * application, and the capture saw nothing from it inside the two windows.
- * That is a measurement, not a gap.
+ * The directory every analytics page carries: one row per registered program,
+ * the declared status beside the observed counts, the identifiers in mono. A
+ * row with zero observations is a complete row: the registry declared the
+ * program, and the capture saw nothing from it inside the two windows. That is
+ * a measurement, not a gap.
  */
 
+/** True when the captured windows hold no Observation naming this program. */
+export function hasNoObservations(program: RegisteredProgram): boolean {
+  return program.activity.current.incidentObservations === 0
+    && program.activity.previous.incidentObservations === 0;
+}
+
 export const ORDER_BOUNDARY =
-  'Ordering only changes the sequence rows are listed in. It carries no judgment, and a position in this list says nothing about any application.';
+  'Ordering only changes the sequence rows are listed in. It carries no judgment, and a position in this list says nothing about any program.';
 
-export type NetworkOrder = 'declared_handle' | 'program_id' | 'current_observations';
+export type ProgramOrder = 'declared_handle' | 'program_id' | 'current_observations';
 
-export const NETWORK_ORDERS: readonly { readonly value: NetworkOrder; readonly label: string }[] = [
+export const PROGRAM_ORDERS: readonly { readonly value: ProgramOrder; readonly label: string }[] = [
   { value: 'declared_handle', label: 'Handle' },
   { value: 'program_id', label: 'Program ID' },
   { value: 'current_observations', label: 'Observations' },
 ];
 
-export type NetworkFilter = 'all' | 'observed' | 'no_observations';
+export type ProgramFilter = 'all' | 'observed' | 'no_observations';
 
-export const NETWORK_FILTERS: readonly {
-  readonly value: NetworkFilter;
+export const PROGRAM_FILTERS: readonly {
+  readonly value: ProgramFilter;
   readonly label: string;
   readonly meaning: string;
 }[] = [
@@ -40,13 +46,13 @@ export const NETWORK_FILTERS: readonly {
   {
     value: 'observed',
     label: 'Named by an observation',
-    meaning: 'Applications a queued-message record names inside one of the two captured windows.',
+    meaning: 'Programs a queued-message record names inside one of the two captured windows.',
   },
   {
     value: 'no_observations',
     label: 'Named by no observation',
     meaning:
-      'Applications the registry declared and that no captured record names inside either window. Measured, not missing.',
+      'Programs the registry declared and that no captured record names inside either window. Measured, not missing.',
   },
 ];
 
@@ -62,26 +68,27 @@ function compare(left: string, right: string): number {
  * produces the same sequence on every render and a reader can compare two
  * loads of this page byte for byte.
  */
-export function orderAgents(
-  agents: readonly AgentRow[],
-  order: NetworkOrder,
-): readonly AgentRow[] {
+export function orderPrograms(
+  agents: readonly RegisteredProgram[],
+  order: ProgramOrder,
+): readonly RegisteredProgram[] {
   return [...agents].sort((left, right) => {
     if (order === 'program_id') return compare(left.programId, right.programId);
     if (order === 'current_observations') {
-      const byCount = right.current.incidentObservations - left.current.incidentObservations;
+      const byCount = right.activity.current.incidentObservations
+        - left.activity.current.incidentObservations;
       if (byCount !== 0) return byCount;
       return compare(left.programId, right.programId);
     }
-    const byHandle = compare(left.declaredHandle.toLowerCase(), right.declaredHandle.toLowerCase());
+    const byHandle = compare(left.displayName.toLowerCase(), right.displayName.toLowerCase());
     return byHandle !== 0 ? byHandle : compare(left.programId, right.programId);
   });
 }
 
-export function filterAgents(
-  agents: readonly AgentRow[],
-  filter: NetworkFilter,
-): readonly AgentRow[] {
+export function filterPrograms(
+  agents: readonly RegisteredProgram[],
+  filter: ProgramFilter,
+): readonly RegisteredProgram[] {
   if (filter === 'observed') return agents.filter((agent) => !hasNoObservations(agent));
   if (filter === 'no_observations') return agents.filter(hasNoObservations);
   return agents;
@@ -94,22 +101,22 @@ export function filterAgents(
  * lookup: matching rows keep the order they were already in,
  * and a row is either named by the text or it is not.
  */
-export function searchAgents(agents: readonly AgentRow[], query: string): readonly AgentRow[] {
+export function searchPrograms(agents: readonly RegisteredProgram[], query: string): readonly RegisteredProgram[] {
   const needle = query.trim().toLowerCase();
   if (needle === '') return agents;
   return agents.filter((agent) =>
-    agent.declaredHandle.toLowerCase().includes(needle)
+    agent.displayName.toLowerCase().includes(needle)
     || agent.programId.toLowerCase().includes(needle));
 }
 
-export function NetworkTable({
+export function ProgramTable({
   agents,
-  agentHref,
+  programHref,
   windows,
-  captionId = domId('network-table'),
+  captionId = domId('program-table'),
 }: {
-  readonly agents: readonly AgentRow[];
-  readonly agentHref: (programId: string) => string;
+  readonly agents: readonly RegisteredProgram[];
+  readonly programHref: (programId: string) => string;
   /**
    * The two half-open windows every count in this table was taken inside.
    * Printed once on the header rather than repeated in 97 cells.
@@ -131,11 +138,11 @@ export function NetworkTable({
      */
     <table className="aan-table" tabIndex={0}>
       <caption className="sr-only" id={captionId}>
-        {'Registered applications in this Publication. ' + ORDER_BOUNDARY}
+        {'Registered programs in this Publication. ' + ORDER_BOUNDARY}
       </caption>
       <thead>
         <tr>
-          <th scope="col">Application</th>
+          <th scope="col">Program</th>
           <th scope="col">Declared status</th>
           <th scope="col">Declared owner</th>
           <th scope="col" className="num">
@@ -169,11 +176,11 @@ export function NetworkTable({
         {agents.map((agent) => (
           <tr
             key={agent.programId}
-            data-observed={agent.current.incidentObservations > 0 ? 'current' : undefined}
+            data-observed={agent.activity.current.incidentObservations > 0 ? 'current' : undefined}
           >
             <th scope="row">
-              <a className="app-link" href={agentHref(agent.programId)}>
-                <q>{agent.declaredHandle}</q>
+              <a className="app-link" href={programHref(agent.programId)}>
+                <q>{agent.displayName}</q>
                 <small aria-hidden="true">{shortenIdentifier(agent.programId).display}</small>
               </a>
               <span className="sr-only">
@@ -181,20 +188,20 @@ export function NetworkTable({
                   + agent.programId}
               </span>
             </th>
-            <td>{agent.lifecycleStatus}</td>
+            <td>{agent.lifecycleStatus ?? 'none declared'}</td>
             <td className="mono">
               <Identifier value={agent.declaredOwner} label="Declared owner" head={6} tail={6} />
             </td>
-            <td className="num mono">{formatCount(agent.current.incidentObservations)}</td>
-            <td className="num mono">{formatCount(agent.previous.incidentObservations)}</td>
+            <td className="num mono">{formatCount(agent.activity.current.incidentObservations)}</td>
+            <td className="num mono">{formatCount(agent.activity.previous.incidentObservations)}</td>
             <td className="num mono">
-              {formatCount(agent.current.distinctRegisteredApplicationCounterparts)}
+              {formatCount(agent.activity.current.distinctRegisteredApplicationCounterparts)}
             </td>
             <td className="mono">
-              {agent.latestBoundedObservation.state === 'observed_in_captured_windows'
+              {agent.activity.latestBoundedObservation.state === 'observed_in_captured_windows'
                 ? (
-                  <time dateTime={agent.latestBoundedObservation.observedAt}>
-                    {agent.latestBoundedObservation.observedAt}
+                  <time dateTime={agent.activity.latestBoundedObservation.observedAt}>
+                    {agent.activity.latestBoundedObservation.observedAt}
                   </time>
                 )
                 : (

@@ -2,15 +2,16 @@ import type { MetadataRoute } from 'next';
 
 import { resolvePublicOriginConfig } from '@/lib/api/config.ts';
 import { parseEditionPage } from '@/lib/api/editorial.ts';
-import { parseNetworkSnapshot } from '@/lib/api/network.ts';
+import { parseParticipantPage } from '@/lib/api/activity.ts';
+import { readAllPrograms } from '@/lib/api/programs.ts';
 import { readEvidence, selectPublication } from '@/lib/api/read.ts';
 
 /**
  * The sitemap.
  *
  * The fixed surfaces are listed as written. Every other address is read at
- * request time from the current Publication: one entry per registered
- * application and one per approved Edition. Nothing is baked in, so a
+ * request time from the current Publication: one entry per program, one per
+ * registered participant and one per approved Edition. Nothing is baked in, so a
  * Publication that lists a different registry produces a different sitemap
  * with no rebuild. With the read interface unavailable the fixed surfaces are
  * still listed and nothing is invented for the rest.
@@ -19,8 +20,10 @@ export const dynamic = 'force-dynamic';
 
 export const SURFACE_PATHS: readonly string[] = [
   '/',
+  '/agents',
+  '/interactions',
+  '/programs',
   '/network',
-  '/tape',
   '/editions',
   '/method',
   '/coverage',
@@ -40,11 +43,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (selection.state !== 'ok') return entries;
   const promotedAt = selection.value.promotedAt ?? undefined;
 
-  const network = await readEvidence('getNetwork', selection.value, parseNetworkSnapshot);
-  if (network.state === 'ok') {
-    for (const agent of network.value.data.agents) {
+  const programs = await readAllPrograms(selection.value);
+  if (programs.state === 'ok') {
+    for (const program of programs.value.data) {
       entries.push({
-        url: absolute('/agents/' + encodeURIComponent(agent.programId)),
+        url: absolute('/programs/' + encodeURIComponent(program.programId)),
+        ...(promotedAt === undefined ? {} : { lastModified: promotedAt }),
+      });
+    }
+  }
+
+  const agents = await readEvidence('listAgents', selection.value, parseParticipantPage, {
+    query: { limit: '100' },
+  });
+  if (agents.state === 'ok') {
+    for (const agent of agents.value.data.items) {
+      entries.push({
+        url: absolute('/agents/' + encodeURIComponent(agent.participantId)),
         ...(promotedAt === undefined ? {} : { lastModified: promotedAt }),
       });
     }

@@ -1,4 +1,4 @@
-import type { AgentRow } from '@/lib/api/network.ts';
+import type { RegisteredProgram } from '@/lib/api/activity.ts';
 
 /**
  * How the captured registry's self-authored fields are distributed.
@@ -20,22 +20,27 @@ export type DeclaredGroup = {
   readonly count: number;
 };
 
+/** The label a registered program that declared no status is grouped under. */
+export const NO_DECLARED_STATUS = 'no status declared';
+
 function groupBy(
-  agents: readonly AgentRow[],
-  read: (agent: AgentRow) => string,
+  programs: readonly RegisteredProgram[],
+  read: (program: RegisteredProgram) => string,
 ): readonly DeclaredGroup[] {
   const counts = new Map<string, number>();
-  for (const agent of agents) {
-    const key = read(agent);
+  for (const program of programs) {
+    const key = read(program);
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return [...counts.entries()].map(([label, count]) => ({ key: label, label, count }));
 }
 
-export function lifecycleGroups(agents: readonly AgentRow[]): readonly DeclaredGroup[] {
-  return groupBy(agents, (agent) => agent.lifecycleStatus);
+export function lifecycleGroups(programs: readonly RegisteredProgram[]): readonly DeclaredGroup[] {
+  return groupBy(programs, (program) => program.lifecycleStatus ?? NO_DECLARED_STATUS);
 }
 
-export function declaredOwnerGroups(agents: readonly AgentRow[]): readonly DeclaredGroup[] {
-  return groupBy(agents, (agent) => agent.declaredOwner);
+export function declaredOwnerGroups(
+  programs: readonly RegisteredProgram[],
+): readonly DeclaredGroup[] {
+  return groupBy(programs, (program) => program.declaredOwner);
 }

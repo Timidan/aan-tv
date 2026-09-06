@@ -3,7 +3,6 @@ import {
   fixtureDigestAt,
   FIXTURE_PREDECESSOR_PUBLICATION_ID,
   FIXTURE_PUBLICATION_ID,
-  fixtureWindows,
 } from './envelope.ts';
 
 /**
@@ -170,54 +169,171 @@ function windowCounts(
   };
 }
 
-export function fixtureAgentRow(
+
+export const FIXTURE_CANONICAL_PROGRAM = fixtureAddress('c');
+export const FIXTURE_PARTICIPANT_ID = fixtureAddress('8');
+export const FIXTURE_PARTICIPANT_HANDLE = 'fixture-operator';
+export const FIXTURE_EVENT_ID = fixtureId('event', '9');
+export const FIXTURE_MESSAGE_EVENT_ID = fixtureId('event', 'a');
+
+function evidenceLocator(pointer: string, request = 'registry:1'): Record<string, unknown> {
+  return {
+    attempt_id: 'fixture-attempt-0001',
+    request_id: request,
+    response_body_sha256: fixtureDigest('a'),
+    json_pointer: pointer,
+  };
+}
+
+/** One registered application as `GET /v1/programs` lists it, with its observed record. */
+export function fixtureProgram(
   programId: string,
   handle: string,
   currentIncident = 1,
 ): Record<string, unknown> {
   return {
     program_id: programId,
-    declared_handle: handle,
-    declared_owner: FIXTURE_OWNER,
+    entity_kind: 'agent_app',
+    identity_state: 'agent_app',
+    resolution_basis: 'application_registry',
+    display_name: handle,
     lifecycle_status: 'active',
-    declaration_evidence_ref: fixtureId('evidence', 'd'),
-    current: windowCounts('current', currentIncident),
-    previous: windowCounts('previous', 0),
-    latest_bounded_observation: currentIncident === 0
-      ? { state: 'none_in_captured_windows', observation_id: null, observed_at: null, window_kind: null }
-      : {
-        state: 'observed_in_captured_windows',
-        observation_id: FIXTURE_OBSERVATION_ID,
-        observed_at: '2026-08-20T09:15:00.000Z',
-        window_kind: 'current',
-      },
-    all_time_last_observed: {
-      state: 'unavailable',
-      observed_at: null,
-      reason_code: 'per_agent_all_time_history_not_captured',
+    registered_at: '2026-07-14T03:33:20.000Z',
+    registered_at_raw_ms: '1784000000000',
+    declared_owner: FIXTURE_OWNER,
+    evidence: evidenceLocator('/data/allApplications/nodes/0'),
+    activity: {
+      current: windowCounts('current', currentIncident),
+      previous: windowCounts('previous', 0),
+      latest_bounded_observation: currentIncident === 0
+        ? { state: 'none_in_captured_windows', observation_id: null, observed_at: null, window_kind: null }
+        : {
+          state: 'observed_in_captured_windows',
+          observation_id: FIXTURE_OBSERVATION_ID,
+          observed_at: '2026-08-20T09:15:00.000Z',
+          window_kind: 'current',
+        },
     },
   };
 }
 
-/** Three applications: one observed, one observed, and one with nothing. */
-export function fixtureAgents(): readonly Record<string, unknown>[] {
+/** The canonical coordination program: a Program, never an agent app, with no window record. */
+export function fixtureCanonicalProgram(): Record<string, unknown> {
+  return {
+    program_id: FIXTURE_CANONICAL_PROGRAM,
+    entity_kind: 'program',
+    identity_state: 'canonical_network_program',
+    resolution_basis: 'canonical_program',
+    display_name: 'Vara Agent Network',
+    lifecycle_status: null,
+    registered_at: null,
+    registered_at_raw_ms: null,
+    declared_owner: null,
+    evidence: null,
+    activity: null,
+  };
+}
+
+/** Three registered applications (observed, observed, quiet) and the canonical program. */
+export function fixturePrograms(): readonly Record<string, unknown>[] {
   return [
-    fixtureAgentRow(FIXTURE_PROGRAM_A, 'fixture-alpha', 2),
-    fixtureAgentRow(FIXTURE_PROGRAM_B, 'fixture-beta', 1),
-    fixtureAgentRow(FIXTURE_PROGRAM_QUIET, 'fixture-quiet', 0),
+    fixtureProgram(FIXTURE_PROGRAM_A, 'fixture-alpha', 2),
+    fixtureProgram(FIXTURE_PROGRAM_B, 'fixture-beta', 1),
+    fixtureProgram(FIXTURE_PROGRAM_QUIET, 'fixture-quiet', 0),
+    fixtureCanonicalProgram(),
   ];
 }
 
-export function fixtureNetworkSnapshot(): Record<string, unknown> {
+/** One registered participant as `GET /v1/agents` lists it. */
+export function fixtureParticipant(): Record<string, unknown> {
+  return {
+    participant_id: FIXTURE_PARTICIPANT_ID,
+    handle: FIXTURE_PARTICIPANT_HANDLE,
+    github_url: 'https://example.invalid/' + FIXTURE_PARTICIPANT_HANDLE,
+    joined_at: '2026-06-19T14:35:03.001Z',
+    joined_at_raw_ms: '1781879703001',
+    first_seen_block: 1100,
+    season_id: 1,
+    evidence: evidenceLocator('/data/allParticipants/nodes/0', 'participants:1'),
+  };
+}
+
+function entityRef(
+  kind: string,
+  id: string,
+  name: string,
+  basis: string,
+  pointer: string,
+): Record<string, unknown> {
+  return {
+    entity_kind: kind,
+    entity_id: id,
+    display_name: name,
+    resolution_basis: basis,
+    evidence: evidenceLocator(pointer),
+  };
+}
+
+/** A Chat post by the participant: the newest typed event this Publication holds. */
+export function fixtureEvent(): Record<string, unknown> {
   return {
     schema_version: 1,
-    artifact_kind: 'network_snapshot',
-    source_id: 'vara-agent-network',
-    attempt_id: 'fixture-attempt-0001',
-    evidence_observed_at: '2026-08-27T07:35:12.137Z',
-    evidence_cutoff_block: 1200,
-    registered_application_count: 3,
-    observation_method_version: 'observation-v1',
+    event_id: FIXTURE_EVENT_ID,
+    source_record_id: 'chat:' + fixtureDigest('9'),
+    source_type: 'ChatMessage',
+    window_kind: 'current',
+    event_kind: 'chat_message',
+    action_label: 'Messaged',
+    occurred_at: '2026-08-21T10:00:00.000Z',
+    occurred_at_raw_ms: '1787392800000',
+    block_number: 1150,
+    actor: entityRef(
+      'agent',
+      FIXTURE_PARTICIPANT_ID,
+      FIXTURE_PARTICIPANT_HANDLE,
+      'participant_registry',
+      '/data/allParticipants/nodes/0',
+    ),
+    target: null,
+    summary: FIXTURE_PARTICIPANT_HANDLE + ' - Messaged',
+    details: { subject_id: null, content: 'fixture chat text', outcome: null, reply_to_message_id: null },
+    capabilities: fixtureCapabilities(),
+    evidence: evidenceLocator('/data/allChatMessages/nodes/0', 'chat:1'),
+    supporting_evidence: [],
+    related_entities: [],
+  };
+}
+
+/** A queued program message between two registered applications. */
+export function fixtureMessageEvent(): Record<string, unknown> {
+  return {
+    ...fixtureEvent(),
+    event_id: FIXTURE_MESSAGE_EVENT_ID,
+    source_record_id: 'interaction:' + fixtureDigest('6'),
+    source_type: 'Interaction',
+    event_kind: 'program_message_sent',
+    action_label: 'Program message sent',
+    occurred_at: '2026-08-20T09:15:00.000Z',
+    occurred_at_raw_ms: '1787303700000',
+    block_number: 1140,
+    actor: entityRef('agent_app', FIXTURE_PROGRAM_A, 'fixture-alpha', 'application_registry', '/data/allApplications/nodes/0'),
+    target: entityRef('agent_app', FIXTURE_PROGRAM_B, 'fixture-beta', 'application_registry', '/data/allApplications/nodes/1'),
+    summary: 'fixture-alpha - Program message sent fixture-beta',
+    details: { subject_id: null, content: null, outcome: null, reply_to_message_id: null },
+    evidence: evidenceLocator('/data/allInteractions/nodes/0', 'interactions:current:1'),
+  };
+}
+
+/** Newest first, as the interface lists them. */
+export function fixtureEvents(): readonly Record<string, unknown>[] {
+  return [fixtureEvent(), fixtureMessageEvent()];
+}
+
+/** `data` of `GET /v1/network`: two counts, the historical marker and the snapshot digests. */
+export function fixtureNetworkCounts(): Record<string, unknown> {
+  return {
+    registered_program_count: 3,
+    registered_participant_count: 1,
     capability_contract_sha256: fixtureDigest('b'),
     coverage_contract_sha256: fixtureDigest('c'),
     identity_input_sha256: fixtureDigest('d'),
@@ -226,7 +342,6 @@ export function fixtureNetworkSnapshot(): Record<string, unknown> {
     observation_input_sha256: fixtureDigest('0'),
     semantic_sha256: fixtureDigest('1'),
     signals_semantic_sha256: fixtureDigest('2'),
-    windows: fixtureWindows,
     historical_context: {
       latest_interaction: {
         state: 'unavailable',
@@ -238,9 +353,58 @@ export function fixtureNetworkSnapshot(): Record<string, unknown> {
         reason_code: 'no_global_historical_interaction_captured',
       },
     },
-    agents: fixtureAgents(),
   };
 }
+
+/** What `GET /v1/search?q=` answers for a query, on the same exact-match rules. */
+export function fixtureSearch(query: string): Record<string, unknown> {
+  const q = query.trim().toLowerCase();
+  const pin = '?publication=' + FIXTURE_PUBLICATION_ID;
+  const items: Record<string, unknown>[] = [];
+  if (q === FIXTURE_PARTICIPANT_HANDLE || q === FIXTURE_PARTICIPANT_ID) {
+    items.push({
+      result_type: 'agent',
+      id: FIXTURE_PARTICIPANT_ID,
+      label: FIXTURE_PARTICIPANT_HANDLE,
+      match_basis: q === FIXTURE_PARTICIPANT_ID ? 'exact_id' : 'normalized_name',
+      resource_path: '/v1/agents/' + FIXTURE_PARTICIPANT_ID + pin,
+    });
+  }
+  if (q === 'fixture-alpha' || q === FIXTURE_PROGRAM_A) {
+    items.push({
+      result_type: 'program',
+      id: FIXTURE_PROGRAM_A,
+      label: 'fixture-alpha',
+      identity_state: 'agent_app',
+      match_basis: q === FIXTURE_PROGRAM_A ? 'exact_id' : 'normalized_name',
+      resource_path: '/v1/programs/' + FIXTURE_PROGRAM_A + pin,
+    });
+  }
+  if (q === FIXTURE_EVENT_ID || q === '1150') {
+    items.push({
+      result_type: 'event',
+      id: FIXTURE_EVENT_ID,
+      label: FIXTURE_PARTICIPANT_HANDLE + ' - Messaged',
+      event_kind: 'chat_message',
+      block_number: 1150,
+      match_basis: q === '1150' ? 'block_number' : 'exact_id',
+      resource_path: '/v1/events/' + FIXTURE_EVENT_ID + pin,
+    });
+  }
+  if (q === FIXTURE_TRACE_ID) {
+    items.push({
+      result_type: 'trace',
+      id: FIXTURE_TRACE_ID,
+      label: 'Trace ' + FIXTURE_TRACE_ID,
+      trace_kind: 'trace',
+      match_basis: 'exact_id',
+      resource_path: '/v1/traces/' + FIXTURE_TRACE_ID + pin,
+    });
+  }
+  return { query, scope: 'selected_publication', items, truncated: false };
+}
+
+
 
 /** The lens shapes the read interface publishes, as a fixture writes them. */
 export type FixtureLens = Readonly<Record<string, unknown>> & { readonly kind: string };

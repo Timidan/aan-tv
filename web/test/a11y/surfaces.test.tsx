@@ -2,7 +2,8 @@ import { render } from '@testing-library/react';
 import axe, { type Result } from 'axe-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import AgentPage from '@/app/agents/[programId]/page.tsx';
+import AgentPage from '@/app/agents/[agentId]/page.tsx';
+import AgentsPage from '@/app/agents/page.tsx';
 import CorrectionsPage from '@/app/corrections/page.tsx';
 import CoveragePage from '@/app/coverage/page.tsx';
 import DevelopersPage from '@/app/developers/page.tsx';
@@ -10,14 +11,19 @@ import DisputePage from '@/app/dispute/page.tsx';
 import EditionPage from '@/app/editions/[slug]/page.tsx';
 import EditionsPage from '@/app/editions/page.tsx';
 import HomePage from '@/app/page.tsx';
-import InteractionPage from '@/app/interactions/[traceId]/page.tsx';
+import InteractionPage from '@/app/interactions/[id]/page.tsx';
+import InteractionsPage from '@/app/interactions/page.tsx';
 import MethodPage from '@/app/method/page.tsx';
 import NetworkPage from '@/app/network/page.tsx';
-import NotFound from '@/app/not-found.tsx';
+import ProgramPage from '@/app/programs/[programId]/page.tsx';
+import ProgramsPage from '@/app/programs/page.tsx';
+import SearchPage from '@/app/search/page.tsx';
 import StatusPage from '@/app/status/page.tsx';
-import TapePage from '@/app/tape/page.tsx';
+import NotFound from '@/app/not-found.tsx';
 import {
   FIXTURE_EDITION_SLUG,
+  FIXTURE_EVENT_ID,
+  FIXTURE_PARTICIPANT_ID,
   FIXTURE_PROGRAM_A,
 } from '@/test/fixtures/publications/records.ts';
 import { stubReadInterface } from '@/test/fixtures/publications/server.ts';
@@ -41,17 +47,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function search() {
-  return Promise.resolve({} as Record<string, string | string[] | undefined>);
+function search(params: Readonly<Record<string, string>> = {}) {
+  return Promise.resolve(params as Record<string, string | string[] | undefined>);
 }
 
 const SURFACES: readonly { name: string; render: () => Promise<React.ReactElement> }[] = [
   { name: 'home', render: () => HomePage({ searchParams: search() }) },
-  { name: 'tape', render: () => TapePage({ searchParams: search() }) },
+  { name: 'agents', render: () => AgentsPage({ searchParams: search() }) },
+  { name: 'interactions', render: () => InteractionsPage({ searchParams: search() }) },
+  { name: 'programs', render: () => ProgramsPage({ searchParams: search() }) },
+  {
+    name: 'search',
+    render: () => SearchPage({ searchParams: search({ q: 'fixture-alpha' }) }),
+  },
   { name: 'network', render: () => NetworkPage({ searchParams: search() }) },
   {
-    name: 'agent dossier',
+    name: 'agent',
     render: () => AgentPage({
+      params: Promise.resolve({ agentId: FIXTURE_PARTICIPANT_ID }),
+      searchParams: search(),
+    }),
+  },
+  {
+    name: 'program',
+    render: () => ProgramPage({
       params: Promise.resolve({ programId: FIXTURE_PROGRAM_A }),
       searchParams: search(),
     }),
@@ -59,7 +78,14 @@ const SURFACES: readonly { name: string; render: () => Promise<React.ReactElemen
   {
     name: 'interaction',
     render: () => InteractionPage({
-      params: Promise.resolve({ traceId: FIXTURE_TRACE_ID }),
+      params: Promise.resolve({ id: FIXTURE_TRACE_ID }),
+      searchParams: search(),
+    }),
+  },
+  {
+    name: 'event',
+    render: () => InteractionPage({
+      params: Promise.resolve({ id: FIXTURE_EVENT_ID }),
       searchParams: search(),
     }),
   },
@@ -205,7 +231,7 @@ describe('structure every surface must hold', () => {
     stubReadInterface();
     const { container } = render(
       await InteractionPage({
-        params: Promise.resolve({ traceId: FIXTURE_TRACE_ID }),
+        params: Promise.resolve({ id: FIXTURE_TRACE_ID }),
         searchParams: search(),
       }),
     );

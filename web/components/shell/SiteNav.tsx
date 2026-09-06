@@ -23,10 +23,17 @@ export type NavEntry = {
   readonly section: boolean;
 };
 
-export const NAV_PATHS: readonly { readonly path: string; readonly label: string }[] = [
+/** The four primary sections, in the order the plan names them. */
+export const PRIMARY_PATHS: readonly { readonly path: string; readonly label: string }[] = [
   { path: '/', label: 'Home' },
-  { path: '/tape', label: 'Tape' },
+  { path: '/agents', label: 'Agents' },
+  { path: '/interactions', label: 'Interactions' },
+  { path: '/programs', label: 'Programs' },
   { path: '/network', label: 'Network' },
+];
+
+/** The evidence and method surfaces, reachable from every page but not the top row. */
+export const SECONDARY_PATHS: readonly { readonly path: string; readonly label: string }[] = [
   { path: '/editions', label: 'Editions' },
   { path: '/method', label: 'Method' },
   { path: '/coverage', label: 'Coverage' },
@@ -34,6 +41,12 @@ export const NAV_PATHS: readonly { readonly path: string; readonly label: string
   { path: '/corrections', label: 'Corrections' },
   { path: '/dispute', label: 'Dispute' },
   { path: '/developers', label: 'Developers' },
+];
+
+/** Every fixed surface this deployment serves, primary first. */
+export const NAV_PATHS: readonly { readonly path: string; readonly label: string }[] = [
+  ...PRIMARY_PATHS,
+  ...SECONDARY_PATHS,
 ];
 
 export function SiteNav({
@@ -45,13 +58,27 @@ export function SiteNav({
   readonly labelId?: string;
   readonly label?: string;
 }) {
+  const primary = new Set(PRIMARY_PATHS.map((entry) => entry.label));
   return (
     <nav className="site-nav" aria-labelledby={labelId}>
       <span className="cap" id={labelId}>
         {label}
       </span>
       <ul>
-        {entries.map((entry) => (
+        {entries.filter((entry) => primary.has(entry.label)).map((entry) => (
+          <li key={entry.href}>
+            <a
+              href={entry.href}
+              aria-current={entry.current ? 'page' : undefined}
+              data-current={entry.current ? 'page' : entry.section ? 'section' : undefined}
+            >
+              {entry.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+      <ul className="site-nav-more" aria-label="Evidence and method">
+        {entries.filter((entry) => !primary.has(entry.label)).map((entry) => (
           <li key={entry.href}>
             <a
               href={entry.href}

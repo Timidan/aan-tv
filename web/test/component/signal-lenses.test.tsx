@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { AgentExpression } from '@/components/agent/AgentDossier.tsx';
+import { ProgramExpression } from '@/components/program/ProgramDossier.tsx';
 import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { fixtureCoverage } from '@/test/fixtures/publications/records.ts';
@@ -99,19 +99,19 @@ describe('unavailable signal copy', () => {
   });
 });
 
-describe('agent expression', () => {
+describe('program expression', () => {
   it('keeps a measured expression signal measured instead of asserting it is absent', () => {
     const measured = coverage.signals.map((signal) =>
       signal.family === 'expression'
         ? { ...signal, state: 'measured' as const, measure: { kind: 'count' as const, value: 7 } }
         : signal);
-    const { container } = render(<AgentExpression signals={measured} />);
+    const { container } = render(<ProgramExpression signals={measured} />);
     expect(container.textContent).toContain('7');
     expect(container.textContent).not.toContain('No measurement');
   });
 
   it('names the lens on each expression signal', () => {
-    const { container } = render(<AgentExpression signals={coverage.signals} />);
+    const { container } = render(<ProgramExpression signals={coverage.signals} />);
     expect(container.textContent).toContain('Every observation in the window');
   });
 });

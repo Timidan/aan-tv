@@ -14,8 +14,10 @@ import { RoomTapeLine } from '@/components/room/RoomTapeLine.tsx';
 import { NAV_PATHS } from '@/components/shell/SiteNav.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { parseCorrectionPage, parseEditionPage, CORRECTION_REASON_TEXT } from '@/lib/api/editorial.ts';
-import { parseNetworkSnapshot } from '@/lib/api/network.ts';
-import { actorHeading, parseTapePage } from '@/lib/api/observation.ts';
+import { parseEventPage, registeredPrograms } from '@/lib/api/activity.ts';
+import { parseNetworkCounts } from '@/lib/api/network.ts';
+import { readAllPrograms } from '@/lib/api/programs.ts';
+import { SearchForm } from '@/components/explorer/SearchForm.tsx';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
 import { formatCount } from '@/lib/format/measure.ts';
@@ -90,33 +92,38 @@ export default async function HomePage({
   const context = await resolvePageContext(params);
   const { selection, monitor } = context;
 
-  // Five reads, issued together and all pinned to the one selection resolved
+  // Six reads, issued together and all pinned to the one selection resolved
   // above. None of them can change that selection, so ordering them would only
   // have added the interface's round trips together.
-  const [network, coverage, tape, corrections, editions] = selection.state === 'ok'
+  const [network, coverage, events, corrections, editions, programs] = selection.state === 'ok'
     ? await Promise.all([
-      readEvidence('getNetwork', selection.value, parseNetworkSnapshot),
+      readEvidence('getNetwork', selection.value, parseNetworkCounts),
       readEvidence('getCoverage', selection.value, parseCoverage),
-      readEvidence('getTape', selection.value, parseTapePage, {
+      readEvidence('listEvents', selection.value, parseEventPage, {
         query: { limit: String(TAPE_LINE_LIMIT) },
       }),
       readEvidence('listCorrections', selection.value, parseCorrectionPage),
       readEvidence('listEditions', selection.value, parseEditionPage, {
         query: { limit: '1' },
       }),
+      readAllPrograms(selection.value),
     ])
-    : ([selection, selection, selection, selection, selection] as const);
+    : ([selection, selection, selection, selection, selection, selection] as const);
 
   const snapshot = network.state === 'ok' ? network.value.data : null;
-  const cells = snapshot === null ? [] : registryField(snapshot.agents);
+  // The marks are one per registered program, read from the Programs
+  // collection; an observed program the registry never declared is not a mark.
+  const register = programs.state === 'ok' ? registeredPrograms(programs.value.data) : null;
+  const cells = register === null ? [] : registryField(register);
   const counts = fieldStateCounts(cells);
   const marks = roomMarks(cells);
   const metrics = coverage.state === 'ok' ? homeMetrics(coverage.value.data.signals) : null;
 
-  const registered = snapshot === null ? null : snapshot.registeredApplicationCount;
-  const named = snapshot === null ? null : counts.current;
-  const currentWindow = snapshot === null ? null : snapshot.windows.current;
-  const previousWindow = snapshot === null ? null : snapshot.windows.previous;
+  const registered = snapshot === null ? null : snapshot.registeredProgramCount;
+  const participants = snapshot === null ? null : snapshot.registeredParticipantCount;
+  const named = register === null ? null : counts.current;
+  const currentWindow = network.state === 'ok' ? network.value.evidence.windows.current : null;
+  const previousWindow = network.state === 'ok' ? network.value.evidence.windows.previous : null;
   const windowDays = currentWindow === null
     ? null
     : Math.round(currentWindow.durationMs / 86_400_000);
@@ -125,19 +132,19 @@ export default async function HomePage({
     {
       key: 'current',
       name: 'Named this window',
-      count: snapshot === null ? null : formatCount(counts.current),
+      count: register === null ? null : formatCount(counts.current),
       rule: 'Observation in the current window',
     },
     {
       key: 'previous_only',
       name: 'Named last window',
-      count: snapshot === null ? null : formatCount(counts.previous_only),
+      count: register === null ? null : formatCount(counts.previous_only),
       rule: 'Observation in the previous window only',
     },
     {
       key: 'none',
       name: 'Named in neither',
-      count: snapshot === null ? null : formatCount(counts.none),
+      count: register === null ? null : formatCount(counts.none),
       rule: 'No Observation in either window',
     },
     {
@@ -148,19 +155,19 @@ export default async function HomePage({
     },
   ];
 
-  const currentTapeEntries = tape.state === 'ok'
-    ? tape.value.data.items.filter((entry) => entry.observation.windowKind === 'current')
-    : [];
-  const tapeLines = currentTapeEntries.map((entry) =>
-      entry.observation.event.observedAt + ' · ' + actorHeading(entry.observation.caller)
-      + ' queued a message to ' + actorHeading(entry.observation.callee)
-      + ' · block ' + formatCount(entry.observation.event.blockNumber)
-      + ' · ' + shortenIdentifier(entry.traceId).display);
-  // A Tape that read cleanly and held nothing is a measured zero, and it is
+  // The latest real events, newest first, each with its own exact time. The
+  // line under the photograph is the newest one; it is never presented as live.
+  const latestEvents = events.state === 'ok' ? events.value.data.items : [];
+  const tapeLines = latestEvents.map((event) =>
+      event.occurredAt + ' · ' + event.actor.displayName + ' · ' + event.actionLabel
+      + (event.target === null ? '' : ' · ' + event.target.displayName)
+      + ' · block ' + formatCount(event.blockNumber)
+      + ' · ' + shortenIdentifier(event.eventId).display);
+  // A feed that read cleanly and held nothing is a measured zero, and it is
   // labelled as one rather than left to look like a read that did not complete.
-  const quietLine = tape.state === 'ok'
-    ? 'Quiet · 0 · No Observation inside the current window'
-    : 'Tape not read';
+  const quietLine = events.state === 'ok'
+    ? 'Quiet · 0 · No event inside this Publication'
+    : 'Events not read';
 
   const carried = corrections.state === 'ok' ? corrections.value.data.items : [];
   // One page of corrections is not the count of corrections. A cursor means the
@@ -189,14 +196,14 @@ export default async function HomePage({
     evidenceRefCount: firstEdition.evidenceRefs.length,
   };
 
-  const sampleAgent = snapshot === null ? undefined : snapshot.agents[0];
-  const sample: RoomSample | null = sampleAgent === undefined || selection.state !== 'ok'
+  const sampleProgram = register === null ? undefined : register[0];
+  const sample: RoomSample | null = sampleProgram === undefined || selection.state !== 'ok'
     ? null
     : {
-      programId: sampleAgent.programId,
-      declaredHandle: sampleAgent.declaredHandle,
-      observations: sampleAgent.current.incidentObservations,
-      counterparts: sampleAgent.current.distinctRegisteredApplicationCounterparts,
+      programId: sampleProgram.programId,
+      declaredHandle: sampleProgram.displayName,
+      observations: sampleProgram.activity.current.incidentObservations,
+      counterparts: sampleProgram.activity.current.distinctRegisteredApplicationCounterparts,
       publicationId: selection.value.publicationId,
     };
 
@@ -213,7 +220,13 @@ export default async function HomePage({
     network.state === 'ok' ? null : {
       key: 'network',
       result: network,
-      heading: 'Network snapshot not read',
+      heading: 'Network counts not read',
+      what: 'No registered total.',
+    },
+    programs.state === 'ok' ? null : {
+      key: 'programs',
+      result: programs,
+      heading: 'Programs not read',
       what: 'No marks, no register.',
     },
     coverage.state === 'ok' ? null : {
@@ -222,11 +235,11 @@ export default async function HomePage({
       heading: 'Signals not read',
       what: 'No signals, no limits.',
     },
-    tape.state === 'ok' ? null : {
-      key: 'tape',
-      result: tape,
-      heading: 'Recent observations not read',
-      what: 'No tape line.',
+    events.state === 'ok' ? null : {
+      key: 'events',
+      result: events,
+      heading: 'Events not read',
+      what: 'No event line.',
     },
     corrections.state === 'ok' ? null : {
       key: 'corrections',
@@ -253,7 +266,7 @@ export default async function HomePage({
     <div className="roll-call" data-audience={context.audience}>
       <RoomNav
         monitor={monitor.state === 'ok' ? monitor.value.state : null}
-        cutoffBlock={snapshot === null ? null : formatCount(snapshot.evidenceCutoffBlock)}
+        cutoffBlock={network.state === 'ok' ? formatCount(network.value.evidence.cutoffBlock) : null}
         homeHref={href('/', context)}
       />
 
@@ -278,8 +291,9 @@ export default async function HomePage({
               </h1>
               <p className="rc-stand">
                 {'An independent public record of what is observably happening among Vara’s '
-                  + 'registered agents. Not an official Vara product.'}
+                  + 'registered agents and programs. Not an official Vara product.'}
               </p>
+              <SearchForm context={context} compact id="rc-search" />
             </div>
             <p className="rc-dek rc-t" data-layer="deck">
               {registered === null ? 'The register could not be read. ' : null}
@@ -311,7 +325,9 @@ export default async function HomePage({
             {named === null ? '/ not read' : '/ ' + formatCount(named) + ' named'}
             <small>
               {named === null ? 'not read' : 'by an Observation this window'}
-              {named === null ? null : <b>{' · hover a mark'}</b>}
+              {participants === null
+                ? null
+                : <b>{' · ' + formatCount(participants) + ' registered participants'}</b>}
             </small>
           </div>
 
@@ -347,24 +363,24 @@ export default async function HomePage({
         />
 
         <RoomLatest
-          entries={currentTapeEntries}
-          read={tape.state === 'ok'}
+          events={latestEvents}
+          read={events.state === 'ok'}
           monitorState={monitor.state === 'ok' ? monitor.value.state : null}
           historical={snapshot === null ? null : snapshot.historicalLatestInteraction}
           windowStart={currentWindow === null ? undefined : currentWindow.start}
           windowEnd={currentWindow === null ? undefined : currentWindow.end}
-          tapeHref={href('/tape', context)}
-          traceHref={(traceId) => href('/interactions/' + encodeURIComponent(traceId), context)}
+          feedHref={href('/interactions', context)}
+          link={(path) => href(path, context)}
         />
 
         <RoomChannels
-          agents={snapshot === null ? null : snapshot.agents}
+          agents={register}
           registeredCount={registered}
           namedCount={named}
           windowStart={currentWindow === null ? null : currentWindow.start}
           windowEnd={currentWindow === null ? null : currentWindow.end}
-          networkHref={href('/network', context)}
-          agentHref={(programId) => href('/agents/' + encodeURIComponent(programId), context)}
+          networkHref={href('/programs', context)}
+          agentHref={(programId) => href('/programs/' + encodeURIComponent(programId), context)}
         />
 
         <RoomBand

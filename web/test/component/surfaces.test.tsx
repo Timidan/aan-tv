@@ -2,10 +2,10 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import {
-  AgentDeclarations,
-  AgentExpression,
-  AgentObservations,
-} from '@/components/agent/AgentDossier.tsx';
+  ProgramDeclarations,
+  ProgramExpression,
+  ProgramObservations,
+} from '@/components/program/ProgramDossier.tsx';
 import { CorrectionList } from '@/components/correction/CorrectionList.tsx';
 import { EditionBody } from '@/components/edition/EditionBody.tsx';
 import { EditionHeader } from '@/components/edition/EditionHeader.tsx';
@@ -14,13 +14,13 @@ import { MeasureTile, RatioTile, UnavailableMeasureTile } from '@/components/evi
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
 import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
 import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
-import { NetworkTable } from '@/components/network/NetworkTable.tsx';
+import { ProgramTable } from '@/components/program/ProgramTable.tsx';
 import { ReceiptPanel } from '@/components/dispute/ReceiptPanel.tsx';
 import { ObservationRow } from '@/components/tape/ObservationRow.tsx';
 import { TapeList } from '@/components/tape/TapeList.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { parseCorrectionPage, parseEdition } from '@/lib/api/editorial.ts';
-import { parseNetworkSnapshot } from '@/lib/api/network.ts';
+import { parseProgramPage, registeredPrograms } from '@/lib/api/activity.ts';
 import { parseObservation, parseTapePage } from '@/lib/api/observation.ts';
 import { parseExplanation } from '@/lib/explanation/parse.ts';
 import { fixtureEnvelope, fixtureWindows } from '@/test/fixtures/publications/envelope.ts';
@@ -29,7 +29,7 @@ import {
   fixtureCorrection,
   fixtureCoverage,
   fixtureEdition,
-  fixtureNetworkSnapshot,
+  fixturePrograms,
   fixtureObservation,
   fixtureTapePage,
 } from '@/test/fixtures/publications/records.ts';
@@ -44,7 +44,9 @@ import { fixtureExplanation } from '@/test/fixtures/publications/trace.ts';
  */
 
 const coverage = parseCoverage(fixtureCoverage());
-const snapshot = parseNetworkSnapshot(fixtureNetworkSnapshot());
+const programs = registeredPrograms(
+  parseProgramPage({ items: fixturePrograms(), next_cursor: null }).items,
+);
 const explanation = parseExplanation(fixtureExplanation());
 const edition = parseEdition(fixtureEdition());
 const corrections = parseCorrectionPage({ items: [fixtureCorrection()], next_cursor: null });
@@ -184,10 +186,10 @@ describe('observation rows', () => {
   });
 });
 
-describe('network table', () => {
+describe('program table', () => {
   it('keeps an application with no observation in the table', () => {
     const { container } = render(
-      <NetworkTable agents={snapshot.agents} agentHref={(id) => '/agents/' + id} />,
+      <ProgramTable agents={programs} programHref={(id) => '/programs/' + id} />,
     );
     expect(container.textContent).toContain('fixture-quiet');
     // The window the count was taken in is on the column header, so the cell
@@ -201,14 +203,14 @@ describe('network table', () => {
 
   it('states in its caption that order carries no judgment', () => {
     const { container } = render(
-      <NetworkTable agents={snapshot.agents} agentHref={(id) => '/agents/' + id} />,
+      <ProgramTable agents={programs} programHref={(id) => '/programs/' + id} />,
     );
     expect(container.querySelector('caption')?.textContent).toContain('carries no judgment');
   });
 
   it('is keyboard reachable as a scroller while staying a native table', () => {
     const { container } = render(
-      <NetworkTable agents={snapshot.agents} agentHref={(id) => '/agents/' + id} />,
+      <ProgramTable agents={programs} programHref={(id) => '/programs/' + id} />,
     );
     const table = container.querySelector('table.aan-table') as HTMLTableElement;
 
@@ -219,17 +221,17 @@ describe('network table', () => {
 
   it('marks the declared handle as a row header so a row reads as a unit', () => {
     const { container } = render(
-      <NetworkTable agents={snapshot.agents} agentHref={(id) => '/agents/' + id} />,
+      <ProgramTable agents={programs} programHref={(id) => '/programs/' + id} />,
     );
-    expect(container.querySelectorAll('th[scope="row"]').length).toBe(snapshot.agents.length);
+    expect(container.querySelectorAll('th[scope="row"]').length).toBe(programs.length);
   });
 });
 
-describe('agent dossier sections', () => {
-  const agent = snapshot.agents[0];
+describe('program page sections', () => {
+  const program = programs[0]!;
 
   it('says a declaration is not verified or endorsed', () => {
-    render(<AgentDeclarations agent={agent as never} />);
+    render(<ProgramDeclarations program={program} />);
     expect(screen.getByText(/It does not verify it, endorse it, or adopt it as a name/))
       .toBeDefined();
   });
@@ -238,7 +240,7 @@ describe('agent dossier sections', () => {
     // The window label is read from the window's own duration, so the
     // component gets windows the way a page gets them: parsed off the wire.
     const windows = parseEvidenceEnvelope(fixtureEnvelope(null), () => null).evidence.windows;
-    const { container } = render(<AgentObservations agent={agent as never} windows={windows} />);
+    const { container } = render(<ProgramObservations program={program} windows={windows} />);
     expect(container.textContent).toContain('Current 14-day window');
     expect(container.textContent).toContain('Previous 14-day window');
     expect(container.textContent).toContain('All-time last activity');
@@ -246,8 +248,8 @@ describe('agent dossier sections', () => {
   });
 
   it('reports expression as network-wide and unavailable', () => {
-    const { container } = render(<AgentExpression signals={coverage.signals} />);
-    expect(container.textContent).toContain('no per-application breakdown');
+    const { container } = render(<ProgramExpression signals={coverage.signals} />);
+    expect(container.textContent).toContain('no per-program breakdown');
     expect(container.textContent).toContain('That is not a zero');
   });
 });

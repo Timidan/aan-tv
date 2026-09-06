@@ -7,15 +7,19 @@ import {
   FIXTURE_PUBLICATION_ID,
 } from './envelope.ts';
 import {
+  FIXTURE_PARTICIPANT_ID,
   fixtureCorrection,
   fixtureCoverage,
   fixtureDiscovery,
   fixtureEdition,
+  fixtureEvents,
   fixtureInputPack,
   fixtureMethod,
-  fixtureNetworkSnapshot,
+  fixtureNetworkCounts,
+  fixtureParticipant,
+  fixturePrograms,
   fixtureSchemaInventory,
-  fixtureTapePage,
+  fixtureSearch,
 } from './records.ts';
 import { fixtureContextCluster, fixtureExplanation, fixtureTrace } from './trace.ts';
 
@@ -59,14 +63,13 @@ function problem(status: number, detail: string): Response {
 }
 
 /** The body this stand-in serves for each read path, before any override. */
-function defaultBody(pathname: string): unknown | undefined {
+function defaultBody(pathname: string, search: URLSearchParams): unknown | undefined {
   if (pathname === '/v1/publications/current') return fixtureCurrentPublication();
   if (pathname === '/v1/status') return fixtureLiveMonitor();
   if (pathname === '/.well-known/aan-tv.json') return fixtureDiscovery();
-  if (pathname === '/v1/network') return fixtureEnvelope(fixtureNetworkSnapshot());
+  if (pathname === '/v1/network') return fixtureEnvelope(fixtureNetworkCounts());
   if (pathname === '/v1/coverage') return fixtureEnvelope(fixtureCoverage());
   if (pathname === '/v1/method') return fixtureEnvelope(fixtureMethod());
-  if (pathname === '/v1/tape') return fixtureEnvelope(fixtureTapePage());
   if (pathname === '/v1/schemas') return fixtureEnvelope(fixtureSchemaInventory());
   if (pathname === '/v1/corrections') {
     return fixtureEnvelope({ items: [fixtureCorrection()], next_cursor: null });
@@ -75,9 +78,30 @@ function defaultBody(pathname: string): unknown | undefined {
     return fixtureEnvelope({ items: [fixtureEdition()], next_cursor: null });
   }
   if (pathname.startsWith('/v1/editions/')) return fixtureEnvelope(fixtureEdition());
-  if (pathname.startsWith('/v1/agents/')) {
-    return fixtureEnvelope(fixtureAgentForPath(pathname));
+  if (pathname === '/v1/programs') {
+    return fixtureEnvelope({ items: fixturePrograms(), next_cursor: null });
   }
+  if (pathname.startsWith('/v1/programs/')) {
+    const programId = pathname.slice('/v1/programs/'.length);
+    const program = fixturePrograms().find((entry) => entry.program_id === programId);
+    return program === undefined ? undefined : fixtureEnvelope(program);
+  }
+  if (pathname === '/v1/agents') {
+    return fixtureEnvelope({ items: [fixtureParticipant()], next_cursor: null });
+  }
+  if (pathname.startsWith('/v1/agents/')) {
+    const agentId = pathname.slice('/v1/agents/'.length);
+    return agentId === FIXTURE_PARTICIPANT_ID ? fixtureEnvelope(fixtureParticipant()) : undefined;
+  }
+  if (pathname === '/v1/events') {
+    return fixtureEnvelope({ items: fixtureEvents(), next_cursor: null });
+  }
+  if (pathname.startsWith('/v1/events/')) {
+    const eventId = pathname.slice('/v1/events/'.length);
+    const event = fixtureEvents().find((entry) => entry.event_id === eventId);
+    return event === undefined ? undefined : fixtureEnvelope(event);
+  }
+  if (pathname === '/v1/search') return fixtureEnvelope(fixtureSearch(search.get('q') ?? ''));
   if (pathname.startsWith('/v1/traces/')) {
     return fixtureEnvelope({ trace: fixtureTrace(), explanation: fixtureExplanation() });
   }
@@ -88,12 +112,6 @@ function defaultBody(pathname: string): unknown | undefined {
   return undefined;
 }
 
-function fixtureAgentForPath(pathname: string): Record<string, unknown> {
-  const programId = pathname.slice('/v1/agents/'.length);
-  const snapshot = fixtureNetworkSnapshot();
-  const agents = snapshot.agents as readonly Record<string, unknown>[];
-  return agents.find((agent) => agent.program_id === programId) ?? (agents[0] as Record<string, unknown>);
-}
 
 /**
  * Install a `fetch` double that answers the read interface.
@@ -116,7 +134,7 @@ export function stubReadInterface(overrides: RouteOverrides = {}) {
       return Promise.resolve(json(override));
     }
 
-    const body = defaultBody(url.pathname);
+    const body = defaultBody(url.pathname, url.searchParams);
     if (body === undefined) {
       return Promise.resolve(problem(404, 'No fixture for ' + url.pathname));
     }

@@ -1,23 +1,24 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
+import { IDENTITY_TEXT } from '@/components/program/ProgramInstrument.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import type { EvidenceWindow } from '@/lib/api/model.ts';
-import type { AgentRow, AgentWindowCounts } from '@/lib/api/network.ts';
+import type { Program, ProgramWindowCounts, RegisteredProgram } from '@/lib/api/activity.ts';
 import { formatCount } from '@/lib/format/measure.ts';
 import { signalLensLabel, signalsOfFamily, type Signal } from '@/lib/api/signals.ts';
 import { windowLabel } from '@/lib/format/time.ts';
 
 /**
- * One registered application.
+ * One Program.
  *
- * The dossier keeps five things apart, because they are five different kinds of
+ * The page keeps five things apart, because they are five different kinds of
  * fact:
  *
  *   declarations  what the registrant wrote about itself, quoted;
  *   observations  what the capture holds inside each window, counted;
  *   expression    channels outside the capture contract, named as unavailable;
  *   coverage      what the capture could and could not see at all;
- *   corrections   what has been corrected about this application.
+ *   corrections   what has been corrected about this program.
  *
  * Each section is a table or a list of labels and values, the way an address
  * page on a block explorer is. The one sentence a section keeps is the boundary
@@ -30,41 +31,57 @@ export const DECLARATION_BOUNDARY =
 export const REGISTRY_PRESENCE_BOUNDARY =
   'Registry presence is a declaration, not behaviour.';
 
-export function AgentDeclarations({
-  agent,
-  headingId = domId('agent-declarations'),
+export function ProgramDeclarations({
+  program,
+  headingId = domId('program-declarations'),
 }: {
-  readonly agent: AgentRow;
+  readonly program: Program;
   readonly headingId?: string;
 }) {
+  const registered = program.resolutionBasis === 'application_registry';
   return (
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
-        <h2 id={headingId}>Declarations</h2>
-        <p className="sec-ink prose">{DECLARATION_BOUNDARY + ' ' + REGISTRY_PRESENCE_BOUNDARY}</p>
+        <h2 id={headingId}>{registered ? 'Declarations' : 'Identity'}</h2>
+        <p className="sec-ink prose">
+          {registered
+            ? DECLARATION_BOUNDARY + ' ' + REGISTRY_PRESENCE_BOUNDARY
+            : 'This program was observed in a source record. The registry did not declare it, so '
+              + 'nothing here was written by a registrant.'}
+        </p>
       </div>
 
       <KeyValueList
         columns
         entries={[
-          { term: 'Declared handle', value: <q>{agent.declaredHandle}</q> },
+          { term: 'Identity', value: IDENTITY_TEXT[program.identityState] },
+          {
+            term: registered ? 'Declared handle' : 'Name in the source',
+            value: <q>{program.displayName}</q>,
+          },
           {
             term: 'Declared owner',
-            value: <Identifier value={agent.declaredOwner} label="Declared owner address" />,
+            value: program.declaredOwner === null
+              ? 'none declared'
+              : <Identifier value={program.declaredOwner} label="Declared owner address" />,
           },
-          { term: 'Declared lifecycle status', value: agent.lifecycleStatus },
+          { term: 'Declared lifecycle status', value: program.lifecycleStatus ?? 'none declared' },
+          {
+            term: 'Registered at',
+            value: program.registeredAt === null
+              ? 'not registered'
+              : <time dateTime={program.registeredAt}>{program.registeredAt}</time>,
+          },
           {
             term: 'Program ID',
-            value: <Identifier value={agent.programId} label="Program ID" />,
+            value: <Identifier value={program.programId} label="Program ID" />,
           },
+          { term: 'Resolution basis', value: program.resolutionBasis, developerOnly: true },
           {
-            term: 'Declaration evidence reference',
-            value: (
-              <Identifier
-                value={agent.declarationEvidenceRef}
-                label="Declaration evidence reference"
-              />
-            ),
+            term: 'Source record',
+            value: program.evidence === null
+              ? 'No upstream source record'
+              : program.evidence.requestId + ' · ' + program.evidence.jsonPointer,
             developerOnly: true,
           },
         ]}
@@ -75,10 +92,10 @@ export function AgentDeclarations({
 
 /** The five counts every window carries, in the order the table prints them. */
 const WINDOW_MEASURES: readonly {
-  readonly key: keyof AgentWindowCounts;
+  readonly key: keyof ProgramWindowCounts;
   readonly name: string;
 }[] = [
-  { key: 'incidentObservations', name: 'Records naming this application' },
+  { key: 'incidentObservations', name: 'Records naming this program' },
   { key: 'outgoingQueuedObservations', name: 'As caller' },
   { key: 'incomingQueuedObservations', name: 'As callee' },
   { key: 'distinctRegisteredApplicationCounterparts', name: 'Distinct registered counterparts' },
@@ -95,23 +112,23 @@ function windowRange(window: EvidenceWindow) {
   );
 }
 
-export function AgentObservations({
-  agent,
+export function ProgramObservations({
+  program,
   windows,
-  headingId = domId('agent-observations'),
+  headingId = domId('program-observations'),
 }: {
-  readonly agent: AgentRow;
+  readonly program: RegisteredProgram;
   readonly windows: { readonly current: EvidenceWindow; readonly previous: EvidenceWindow };
   readonly headingId?: string;
 }) {
-  const latest = agent.latestBoundedObservation;
-  const ids = [...agent.current.observationIds, ...agent.previous.observationIds];
+  const { current, previous, latestBoundedObservation: latest } = program.activity;
+  const ids = [...current.observationIds, ...previous.observationIds];
   return (
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
         <h2 id={headingId}>Observations</h2>
         <p className="sec-ink prose">
-          Queued-message records naming this application, counted inside each half-open window.
+          Queued-message records naming this program, counted inside each half-open window.
         </p>
       </div>
 
@@ -134,8 +151,8 @@ export function AgentObservations({
           {WINDOW_MEASURES.map((measure) => (
             <tr key={measure.key}>
               <th scope="row">{measure.name}</th>
-              <td className="num mono">{formatCount(agent.current[measure.key] as number)}</td>
-              <td className="num mono">{formatCount(agent.previous[measure.key] as number)}</td>
+              <td className="num mono">{formatCount(current[measure.key] as number)}</td>
+              <td className="num mono">{formatCount(previous[measure.key] as number)}</td>
             </tr>
           ))}
           <tr>
@@ -153,12 +170,7 @@ export function AgentObservations({
           </tr>
           <tr>
             <th scope="row">All-time last activity</th>
-            <td className="mono" colSpan={2}>
-              No measurement
-              <span className="cap dev-only">
-                {' · ' + agent.allTimeLastObserved.state + ' · ' + agent.allTimeLastObserved.reasonCode}
-              </span>
-            </td>
+            <td className="mono" colSpan={2}>No measurement</td>
           </tr>
         </tbody>
       </table>
@@ -186,9 +198,9 @@ export function AgentObservations({
  * network-wide signals, one row per metric with its value in each window. A
  * channel outside the capture contract prints its state, not a zero.
  */
-export function AgentExpression({
+export function ProgramExpression({
   signals,
-  headingId = domId('agent-expression'),
+  headingId = domId('program-expression'),
 }: {
   readonly signals: readonly Signal[];
   readonly headingId?: string;
@@ -207,7 +219,7 @@ export function AgentExpression({
         <h2 id={headingId}>Expression</h2>
         <p className="sec-ink prose">
           {'Network-wide · ' + lenses.join(' · ')
-            + ' · this Publication carries no per-application breakdown.'}
+            + ' · this Publication carries no per-program breakdown.'}
         </p>
       </div>
 
@@ -234,7 +246,7 @@ export function AgentExpression({
                   return (
                     <td className="num mono" key={kind} data-signal-series={signal?.seriesId}>
                       {signal === undefined
-                        ? '—'
+                        ? 'not carried'
                         : signal.measure.kind === 'count'
                           ? formatCount(signal.measure.value)
                           : <span className="tag tag-unknown">No measurement</span>}

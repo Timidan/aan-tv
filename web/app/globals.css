@@ -2931,3 +2931,28 @@ svg.graph .edge[data-edge-class='context'] {
 .strip-monitor:focus-visible .source-state {
   color: var(--aan-bone);
 }
+
+/* ---------- explorer ---------- */
+
+/*
+ * A party to an event: the name it was resolved to, and the word that says
+ * which kind of identity that is. The kind is never inferred from the name.
+ */
+.entity {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.entity-kind {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--aan-bone-3);
+}
+
+/* The second row of the surface list: evidence and method, reachable everywhere. */
+.site-nav-more a {
+  color: var(--aan-bone-3);
+  font-size: 11px;
+}

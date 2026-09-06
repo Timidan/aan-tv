@@ -1,7 +1,8 @@
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import AgentPage from '@/app/agents/[programId]/page.tsx';
+import AgentPage from '@/app/agents/[agentId]/page.tsx';
+import AgentsPage from '@/app/agents/page.tsx';
 import CorrectionsPage from '@/app/corrections/page.tsx';
 import CoveragePage from '@/app/coverage/page.tsx';
 import DevelopersPage from '@/app/developers/page.tsx';
@@ -9,15 +10,20 @@ import DisputePage from '@/app/dispute/page.tsx';
 import EditionPage from '@/app/editions/[slug]/page.tsx';
 import EditionsPage from '@/app/editions/page.tsx';
 import HomePage from '@/app/page.tsx';
-import InteractionPage from '@/app/interactions/[traceId]/page.tsx';
+import InteractionPage from '@/app/interactions/[id]/page.tsx';
+import InteractionsPage from '@/app/interactions/page.tsx';
 import MethodPage from '@/app/method/page.tsx';
 import NetworkPage from '@/app/network/page.tsx';
+import ProgramPage from '@/app/programs/[programId]/page.tsx';
+import ProgramsPage from '@/app/programs/page.tsx';
+import SearchPage from '@/app/search/page.tsx';
 import StatusPage from '@/app/status/page.tsx';
-import TapePage from '@/app/tape/page.tsx';
 import { NAV_PATHS } from '@/components/shell/SiteNav.tsx';
 import { FIXTURE_PUBLICATION_ID } from '@/test/fixtures/publications/envelope.ts';
 import {
   FIXTURE_EDITION_SLUG,
+  FIXTURE_EVENT_ID,
+  FIXTURE_PARTICIPANT_ID,
   FIXTURE_PROGRAM_A,
 } from '@/test/fixtures/publications/records.ts';
 import { stubReadInterface } from '@/test/fixtures/publications/server.ts';
@@ -46,7 +52,9 @@ afterEach(() => {
 /** Every product page template this deployment serves. */
 const FIXED_PATHS = [
   '/',
-  '/tape',
+  '/agents',
+  '/interactions',
+  '/programs',
   '/network',
   '/editions',
   '/method',
@@ -57,7 +65,16 @@ const FIXED_PATHS = [
   '/developers',
 ] as const;
 
-const DYNAMIC_PATHS = ['/editions/[slug]', '/agents/[programId]', '/interactions/[traceId]'] as const;
+/** Search is a surface with no navigation entry: it is reached from the form. */
+const EXTRA_PATHS = ['/search'] as const;
+
+const DYNAMIC_PATHS = [
+  '/editions/[slug]',
+  '/agents/[agentId]',
+  '/programs/[programId]',
+  '/interactions/[id]',
+  '/interactions/[id]#event',
+] as const;
 
 type SearchInput = Readonly<Record<string, string>>;
 
@@ -75,7 +92,16 @@ type Surface = {
 
 const SURFACES: Readonly<Record<string, Surface>> = {
   '/': { path: '/', render: (p) => HomePage({ searchParams: search(p) }) },
-  '/tape': { path: '/tape', render: (p) => TapePage({ searchParams: search(p) }) },
+  '/agents': { path: '/agents', render: (p) => AgentsPage({ searchParams: search(p) }) },
+  '/interactions': {
+    path: '/interactions',
+    render: (p) => InteractionsPage({ searchParams: search(p) }),
+  },
+  '/programs': { path: '/programs', render: (p) => ProgramsPage({ searchParams: search(p) }) },
+  '/search': {
+    path: '/search',
+    render: (p) => SearchPage({ searchParams: search({ q: 'fixture-alpha', ...p }) }),
+  },
   '/network': { path: '/network', render: (p) => NetworkPage({ searchParams: search(p) }) },
   '/editions': { path: '/editions', render: (p) => EditionsPage({ searchParams: search(p) }) },
   '/method': { path: '/method', render: (p) => MethodPage({ searchParams: search(p) }) },
@@ -99,27 +125,45 @@ const SURFACES: Readonly<Record<string, Surface>> = {
         searchParams: search(p),
       }),
   },
-  '/agents/[programId]': {
-    path: '/agents/' + encodeURIComponent(FIXTURE_PROGRAM_A),
-    section: '/network',
+  '/agents/[agentId]': {
+    path: '/agents/' + encodeURIComponent(FIXTURE_PARTICIPANT_ID),
+    section: '/agents',
     render: (p) =>
       AgentPage({
+        params: Promise.resolve({ agentId: FIXTURE_PARTICIPANT_ID }),
+        searchParams: search(p),
+      }),
+  },
+  '/programs/[programId]': {
+    path: '/programs/' + encodeURIComponent(FIXTURE_PROGRAM_A),
+    section: '/programs',
+    render: (p) =>
+      ProgramPage({
         params: Promise.resolve({ programId: FIXTURE_PROGRAM_A }),
         searchParams: search(p),
       }),
   },
-  '/interactions/[traceId]': {
+  '/interactions/[id]': {
     path: '/interactions/' + encodeURIComponent(FIXTURE_TRACE_ID),
-    section: '/tape',
+    section: '/interactions',
     render: (p) =>
       InteractionPage({
-        params: Promise.resolve({ traceId: FIXTURE_TRACE_ID }),
+        params: Promise.resolve({ id: FIXTURE_TRACE_ID }),
+        searchParams: search(p),
+      }),
+  },
+  '/interactions/[id]#event': {
+    path: '/interactions/' + encodeURIComponent(FIXTURE_EVENT_ID),
+    section: '/interactions',
+    render: (p) =>
+      InteractionPage({
+        params: Promise.resolve({ id: FIXTURE_EVENT_ID }),
         searchParams: search(p),
       }),
   },
 };
 
-const ALL_PATHS = [...FIXED_PATHS, ...DYNAMIC_PATHS];
+const ALL_PATHS = [...FIXED_PATHS, ...EXTRA_PATHS, ...DYNAMIC_PATHS];
 
 async function renderPath(key: string, params: SearchInput = {}) {
   const stub = stubReadInterface();
@@ -163,15 +207,16 @@ function queryOf(target: string): URLSearchParams {
 /** Match a runtime path against the route table, including dynamic segments. */
 function matchesRouteTable(path: string): boolean {
   if (FIXED_PATHS.includes(path as (typeof FIXED_PATHS)[number])) return true;
+  if (EXTRA_PATHS.includes(path as (typeof EXTRA_PATHS)[number])) return true;
   const segments = path.split('/').filter((part) => part !== '');
   if (segments.length !== 2) return false;
-  return ['editions', 'agents', 'interactions'].includes(segments[0] ?? '');
+  return ['editions', 'agents', 'interactions', 'programs'].includes(segments[0] ?? '');
 }
 
 describe('the route table', () => {
   it('names every product page template exactly once', () => {
-    expect(ALL_PATHS).toHaveLength(13);
-    expect(new Set(ALL_PATHS).size).toBe(13);
+    expect(ALL_PATHS).toHaveLength(18);
+    expect(new Set(ALL_PATHS).size).toBe(18);
     expect(Object.keys(SURFACES).sort()).toEqual([...ALL_PATHS].sort());
   });
 
@@ -281,10 +326,10 @@ describe('a pinned Publication and a projection survive navigation', () => {
 
 describe('a reading position survives the audience switch', () => {
   const cases: readonly { readonly key: string; readonly params: SearchInput }[] = [
-    { key: '/tape', params: { cursor: 'cursor-2' } },
+    { key: '/interactions', params: { cursor: 'cursor-2' } },
     { key: '/editions', params: { cursor: 'cursor-2' } },
     { key: '/corrections', params: { cursor: 'cursor-2' } },
-    { key: '/network', params: { filter: 'observed', order: 'program_id' } },
+    { key: '/programs', params: { filter: 'observed', order: 'program_id' } },
   ];
 
   it.each(cases)('keeps $params on $key', async ({ key, params }) => {
@@ -315,7 +360,7 @@ describe('a reading position survives the audience switch', () => {
 
 describe('dynamic paths are built from encoded identifiers', () => {
   it('encodes the identifier a row links to', async () => {
-    const { container } = await renderPath('/tape');
+    const { container } = await renderPath('/interactions');
       const targets = internalTargets(container).map(pathOf);
       const traceTargets = targets.filter((path) => path.startsWith('/interactions/'));
       expect(traceTargets.length).toBeGreaterThan(0);
@@ -328,10 +373,22 @@ describe('dynamic paths are built from encoded identifiers', () => {
       }
   });
 
-  it('reaches an agent dossier from the network table', async () => {
-    const { container } = await renderPath('/network');
+  it('reaches a program page from the register', async () => {
+    const { container } = await renderPath('/programs');
       const targets = internalTargets(container).map(pathOf);
-      expect(targets).toContain('/agents/' + encodeURIComponent(FIXTURE_PROGRAM_A));
+      expect(targets).toContain('/programs/' + encodeURIComponent(FIXTURE_PROGRAM_A));
+  });
+
+  it('reaches an agent page from the participant register', async () => {
+    const { container } = await renderPath('/agents');
+      const targets = internalTargets(container).map(pathOf);
+      expect(targets).toContain('/agents/' + encodeURIComponent(FIXTURE_PARTICIPANT_ID));
+  });
+
+  it('opens a search hit on the surface that holds the record', async () => {
+    const { container } = await renderPath('/search');
+      const targets = internalTargets(container).map(pathOf);
+      expect(targets).toContain('/programs/' + encodeURIComponent(FIXTURE_PROGRAM_A));
   });
 
   it('reaches an edition from the editions index', async () => {
@@ -341,7 +398,7 @@ describe('dynamic paths are built from encoded identifiers', () => {
   });
 
   it('builds a dispute link that names the record being disputed', async () => {
-    const { container } = await renderPath('/agents/[programId]');
+    const { container } = await renderPath('/programs/[programId]');
       const disputes = internalTargets(container)
         .filter((target) => pathOf(target) === '/dispute')
         .map((target) => new URLSearchParams(target.split('?')[1] ?? ''));
@@ -357,7 +414,7 @@ describe('dynamic paths are built from encoded identifiers', () => {
     stubReadInterface();
     {
       const element = await InteractionPage({
-        params: Promise.resolve({ traceId: FIXTURE_CLUSTER_ID }),
+        params: Promise.resolve({ id: FIXTURE_CLUSTER_ID }),
         searchParams: search(),
       });
       const { container } = render(element);

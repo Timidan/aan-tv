@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { parseCoverage, parseInputPack, parseMethod, parseSchemaInventory } from '@/lib/api/developer.ts';
 import { evidenceRefHref, parseCorrectionPage, parseEdition } from '@/lib/api/editorial.ts';
-import { hasNoObservations, parseAgentRow, parseNetworkSnapshot } from '@/lib/api/network.ts';
-import { actorHeading, parseObservation, parseTapePage } from '@/lib/api/observation.ts';
+import {
+  isRegisteredProgram,
+  parseEventPage,
+  parseProgram,
+  parseProgramPage,
+  registeredPrograms,
+} from '@/lib/api/activity.ts';
+import { parseNetworkCounts } from '@/lib/api/network.ts';
+import { actorHeading, parseObservation } from '@/lib/api/observation.ts';
 import {
   findSignal,
   signalsOfFamily,
@@ -15,17 +22,18 @@ import {
   FIXTURE_PUBLICATION_ID,
 } from '@/test/fixtures/publications/envelope.ts';
 import {
-  fixtureAgentRow,
   fixtureCorrection,
   fixtureCoverage,
   fixtureEdition,
   fixtureInputPack,
   fixtureMethod,
-  fixtureNetworkSnapshot,
+  fixtureEvents,
+  fixtureNetworkCounts,
   fixtureObservation,
   fixtureRegisteredActor,
   fixtureSchemaInventory,
-  fixtureTapePage,
+  fixturePrograms,
+  fixtureProgram,
   fixtureUnknownActor,
   FIXTURE_OBSERVATION_ID,
   FIXTURE_PROGRAM_A,
@@ -76,35 +84,51 @@ describe('observations', () => {
     expect(() => parseObservation(broken, 'fixture')).toThrow(/state/);
   });
 
-  it('reads a tape page with its cursor', () => {
-    const page = parseTapePage(fixtureTapePage(undefined, 'cursor-2'));
-    expect(page.items).toHaveLength(1);
+  it('reads an event page with its cursor, newest first', () => {
+    const page = parseEventPage({ items: fixtureEvents(), next_cursor: 'cursor-2' });
+    expect(page.items).toHaveLength(2);
     expect(page.nextCursor).toBe('cursor-2');
+    expect(page.items[0]?.actionLabel).toBe('Messaged');
+    expect(page.items[0]?.target).toBeNull();
+    expect(page.items[1]?.target?.displayName).toBe('fixture-beta');
   });
 });
 
-describe('network snapshot', () => {
-  const snapshot = parseNetworkSnapshot(fixtureNetworkSnapshot());
+describe('programs and the network counts', () => {
+  const programs = parseProgramPage({ items: fixturePrograms(), next_cursor: null }).items;
 
-  it('keeps every registered application, including one with no observation', () => {
-    expect(snapshot.agents).toHaveLength(snapshot.registeredApplicationCount);
-    const quiet = snapshot.agents.find((agent) => agent.programId === FIXTURE_PROGRAM_QUIET);
+  it('keeps every registered program, including one with no observation', () => {
+    const registered = registeredPrograms(programs);
+    expect(registered).toHaveLength(3);
+    const quiet = registered.find((program) => program.programId === FIXTURE_PROGRAM_QUIET);
     expect(quiet).toBeDefined();
-    expect(hasNoObservations(quiet as never)).toBe(true);
+    expect(quiet?.activity.current.incidentObservations).toBe(0);
+    expect(quiet?.activity.latestBoundedObservation.state).toBe('none_in_captured_windows');
+  });
+
+  it('keeps an observed program apart from the register: no window record, not a zero', () => {
+    const canonical = programs.find((program) => program.identityState === 'canonical_network_program');
+    expect(canonical).toBeDefined();
+    expect(isRegisteredProgram(canonical as never)).toBe(false);
+    expect(canonical?.activity).toBeNull();
+    expect(canonical?.declaredOwner).toBeNull();
+    expect(canonical?.lifecycleStatus).toBeNull();
+    expect(canonical?.evidence).toBeNull();
   });
 
   it('separates a measured zero from an absent measurement', () => {
-    const quiet = parseAgentRow(fixtureAgentRow(FIXTURE_PROGRAM_QUIET, 'fixture-quiet', 0), 'f');
-    expect(quiet.current.incidentObservations).toBe(0);
-    expect(quiet.latestBoundedObservation.state).toBe('none_in_captured_windows');
-    expect(quiet.allTimeLastObserved.state).toBe('unavailable');
-    expect(quiet.allTimeLastObserved.reasonCode)
-      .toBe('per_agent_all_time_history_not_captured');
+    const quiet = parseProgram(fixtureProgram(FIXTURE_PROGRAM_QUIET, 'fixture-quiet', 0), 'f');
+    expect(quiet.activity?.current.incidentObservations).toBe(0);
+    expect(quiet.activity?.latestBoundedObservation.state).toBe('none_in_captured_windows');
   });
 
-  it('marks the historical projection as ineligible for counting', () => {
-    expect(snapshot.historicalLatestInteraction.state).toBe('unavailable');
-    expect(snapshot.historicalLatestInteraction.scope).toBe('network_global');
+  it('reads two counts that are never one, and marks the historical projection as ineligible', () => {
+    const counts = parseNetworkCounts(fixtureNetworkCounts());
+    expect(counts.registeredProgramCount).toBe(3);
+    expect(counts.registeredParticipantCount).toBe(1);
+    expect(counts.historicalLatestInteraction.state).toBe('unavailable');
+    expect(counts.historicalLatestInteraction.scope).toBe('network_global');
+    expect(counts.digests).toHaveLength(8);
   });
 });
 

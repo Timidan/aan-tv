@@ -137,7 +137,7 @@ describe('generated routes', () => {
   });
 
   it('lets every evidence route be pinned to one publication', () => {
-    for (const id of ['getMethod', 'getCoverage', 'getNetwork', 'getTape'] as const) {
+    for (const id of ['getMethod', 'getCoverage', 'getNetwork', 'listEvents', 'listPrograms', 'searchPublication'] as const) {
       expect(ROUTES[id].queryParams).toContain('publication');
     }
   });

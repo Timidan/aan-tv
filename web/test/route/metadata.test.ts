@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { generateMetadata as agentMetadata } from '@/app/agents/[programId]/page.tsx';
+import { generateMetadata as agentMetadata } from '@/app/agents/[agentId]/page.tsx';
 import { metadata as coverageMetadata } from '@/app/coverage/page.tsx';
 import { generateMetadata as editionMetadata } from '@/app/editions/[slug]/page.tsx';
-import { generateMetadata as interactionMetadata } from '@/app/interactions/[traceId]/page.tsx';
+import { generateMetadata as interactionMetadata } from '@/app/interactions/[id]/page.tsx';
+import { generateMetadata as programMetadata } from '@/app/programs/[programId]/page.tsx';
 import { metadata as homeMetadata } from '@/app/page.tsx';
 import { metadata as networkMetadata } from '@/app/network/page.tsx';
 import robots from '@/app/robots.ts';
@@ -12,6 +13,8 @@ import { resolvePublicOriginConfig } from '@/lib/api/config.ts';
 import { rootMetadata, SITE_NAME, surfaceMetadata } from '@/lib/seo/metadata.ts';
 import {
   FIXTURE_EDITION_SLUG,
+  FIXTURE_EVENT_ID,
+  FIXTURE_PARTICIPANT_ID,
   FIXTURE_PROGRAM_A,
   FIXTURE_TRACE_ID,
 } from '@/test/fixtures/publications/records.ts';
@@ -72,13 +75,21 @@ describe('surface metadata', () => {
   });
 
   it('addresses a record by its identifier and nothing else', async () => {
-    const agent = await agentMetadata({ params: Promise.resolve({ programId: FIXTURE_PROGRAM_A }) });
-    expect(agent.title).toMatch(/^Application 0x/);
-    expect(agent.alternates?.canonical).toBe('/agents/' + FIXTURE_PROGRAM_A);
+    const agent = await agentMetadata({ params: Promise.resolve({ agentId: FIXTURE_PARTICIPANT_ID }) });
+    expect(agent.title).toMatch(/^Agent 0x/);
+    expect(agent.alternates?.canonical).toBe('/agents/' + FIXTURE_PARTICIPANT_ID);
 
-    const record = await interactionMetadata({ params: Promise.resolve({ traceId: FIXTURE_TRACE_ID }) });
+    const program = await programMetadata({ params: Promise.resolve({ programId: FIXTURE_PROGRAM_A }) });
+    expect(program.title).toMatch(/^Program 0x/);
+    expect(program.alternates?.canonical).toBe('/programs/' + FIXTURE_PROGRAM_A);
+
+    const record = await interactionMetadata({ params: Promise.resolve({ id: FIXTURE_TRACE_ID }) });
     expect(record.title).toMatch(/^Record trace_/);
     expect(record.alternates?.canonical).toBe('/interactions/' + FIXTURE_TRACE_ID);
+
+    const event = await interactionMetadata({ params: Promise.resolve({ id: FIXTURE_EVENT_ID }) });
+    expect(event.title).toMatch(/^Event event_/);
+    expect(event.alternates?.canonical).toBe('/interactions/' + FIXTURE_EVENT_ID);
 
     const edition = await editionMetadata({ params: Promise.resolve({ slug: FIXTURE_EDITION_SLUG }) });
     expect(edition.title).toBe('Edition ' + FIXTURE_EDITION_SLUG);
@@ -91,7 +102,7 @@ describe('crawl files', () => {
     vi.stubEnv('AAN_WEB_BASE_URL', '');
     const bare = robots();
     expect(bare.rules).toEqual([
-      { userAgent: '*', allow: '/', disallow: ['/*?*publication=', '/*?*view='] },
+      { userAgent: '*', allow: '/', disallow: ['/search', '/*?*publication=', '/*?*view='] },
     ]);
     expect(bare.sitemap).toBeUndefined();
 
@@ -99,13 +110,14 @@ describe('crawl files', () => {
     expect(robots().sitemap).toBe('https://aan.example/sitemap.xml');
   });
 
-  it('lists the surfaces and one address per application and Edition, read at request time', async () => {
+  it('lists the surfaces and one address per program, participant and Edition, read at request time', async () => {
     stubReadInterface();
     vi.stubEnv('AAN_WEB_BASE_URL', 'https://aan.example');
     const entries = await sitemap();
     const urls = entries.map((entry) => entry.url);
     for (const path of SURFACE_PATHS) expect(urls).toContain('https://aan.example' + path);
-    expect(urls).toContain('https://aan.example/agents/' + FIXTURE_PROGRAM_A);
+    expect(urls).toContain('https://aan.example/programs/' + FIXTURE_PROGRAM_A);
+    expect(urls).toContain('https://aan.example/agents/' + FIXTURE_PARTICIPANT_ID);
     expect(urls).toContain('https://aan.example/editions/' + FIXTURE_EDITION_SLUG);
     expect(urls.every((url) => !url.includes('?'))).toBe(true);
   });

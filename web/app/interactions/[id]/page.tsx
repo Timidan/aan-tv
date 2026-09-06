@@ -10,6 +10,14 @@ import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
+import {
+  EventDetails,
+  EventEvidence,
+  EventLimits,
+  EventWhat,
+  EventWho,
+} from '@/components/explorer/EventDetail.tsx';
+import { isEventId, parseEvent } from '@/lib/api/activity.ts';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
@@ -45,10 +53,19 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({
   params,
 }: {
-  readonly params: Promise<{ readonly traceId: string }>;
+  readonly params: Promise<{ readonly id: string }>;
 }) {
-  const { traceId } = await params;
-  const short = shortenIdentifier(traceId).display;
+  const { id } = await params;
+  const short = shortenIdentifier(id).display;
+  if (isEventId(id)) {
+    return surfaceMetadata({
+      title: 'Event ' + short,
+      path: '/interactions/' + encodeURIComponent(id),
+      description: 'One typed event on the Vara Agent Network, ' + short
+        + ': who acted, what the source recorded, when, and what the record cannot say.',
+    });
+  }
+  const traceId = id;
   return surfaceMetadata({
     title: 'Record ' + short,
     path: '/interactions/' + encodeURIComponent(traceId),
@@ -64,15 +81,20 @@ export default async function InteractionPage({
   params,
   searchParams,
 }: {
-  readonly params: Promise<{ readonly traceId: string }>;
+  readonly params: Promise<{ readonly id: string }>;
   readonly searchParams: Promise<SearchParams>;
 }) {
-  const { traceId } = await params;
-  const isCluster = CLUSTER_ID.test(traceId);
-  if (!isCluster && !TRACE_ID.test(traceId)) notFound();
+  const { id } = await params;
+  const isEvent = isEventId(id);
+  const isCluster = CLUSTER_ID.test(id);
+  if (!isEvent && !isCluster && !TRACE_ID.test(id)) notFound();
 
   const context = await resolvePageContext(await searchParams);
   const selection = context.selection;
+
+  if (isEvent) return EventPage({ id, context });
+
+  const traceId = id;
 
   const result = selection.state === 'ok'
     ? await readEvidence(
@@ -96,11 +118,11 @@ export default async function InteractionPage({
     <PageShell
       context={context}
       path={'/interactions/' + encodeURIComponent(traceId)}
-      section="/tape"
+      section="/interactions"
       masthead={
         <SurfaceHeader
           context={context}
-          route="/interactions/[traceId]"
+          route="/interactions/[id]"
           eyebrow={isCluster ? 'Context cluster' : 'Interaction'}
           headline={kindText === null ? <>One observed object</> : <>{kindText.label}</>}
           deck={kindText === null
@@ -196,7 +218,7 @@ export default async function InteractionPage({
             if (target.kind === 'trace') {
               return href('/interactions/' + encodeURIComponent(target.id), context);
             }
-            if (target.kind === 'observation') return href('/tape', context);
+            if (target.kind === 'observation') return href('/interactions', context);
             return null;
           }}
         />
@@ -290,11 +312,136 @@ export default async function InteractionPage({
 
       <section className="region" aria-label="Related surfaces">
         <p className="cap">
-          <a href={href('/tape', context)}>Back to the Tape</a>
+          <a href={href('/interactions', context)}>Back to Interactions</a>
           {' · '}
           <a href={href('/network', context)}>The complete network</a>
           {' · '}
           <a href={href('/dispute', context, { kind: 'trace', target: traceId })}>
+            Dispute this record
+          </a>
+        </p>
+      </section>
+    </PageShell>
+  );
+}
+
+/**
+ * One typed event. The same address space as a Trace, because Interactions is
+ * the one activity surface: an identifier's own prefix says which it is.
+ */
+async function EventPage({
+  id,
+  context,
+}: {
+  readonly id: string;
+  readonly context: Awaited<ReturnType<typeof resolvePageContext>>;
+}) {
+  const selection = context.selection;
+  const result = selection.state === 'ok'
+    ? await readEvidence('getEvent', selection.value, parseEvent, { pathParams: { eventId: id } })
+    : selection;
+  if (result.state === 'unavailable' && result.reason === 'not_found') notFound();
+  const event = result.state === 'ok' ? result.value.data : null;
+  const link = (path: string) => href(path, context);
+
+  return (
+    <PageShell
+      context={context}
+      path={'/interactions/' + encodeURIComponent(id)}
+      section="/interactions"
+      masthead={
+        <SurfaceHeader
+          context={context}
+          route="/interactions/[id]"
+          eyebrow="Interactions · Event"
+          headline={event === null
+            ? <>One event</>
+            : <>{event.actor.displayName}<br />{event.actionLabel.toLowerCase()}</>}
+          deck={event === null
+            ? 'What the Publication holds about this event.'
+            : event.summary}
+          instrumentLabel="Who, what and when"
+          instrument={event === null ? (
+            <p className="sec-ink">Event not read. Nothing is drawn in its place.</p>
+          ) : (
+            <figure className="overview">
+            <dl className="overview-col" data-reading="observed">
+              <div className="kv">
+                <dt>Occurred at</dt>
+                <dd><time dateTime={event.occurredAt}>{event.occurredAt}</time></dd>
+              </div>
+              <div className="kv">
+                <dt>Action</dt>
+                <dd>{event.actionLabel}</dd>
+              </div>
+              <div className="kv">
+                <dt>Block</dt>
+                <dd>{String(event.blockNumber)}</dd>
+              </div>
+            </dl>
+            </figure>
+          )}
+          panels={[
+            {
+              key: 'when',
+              name: 'Occurred at',
+              reading: 'observed',
+              kind: 'term',
+              value: event === null ? null : event.occurredAt,
+              scope: 'Exact time the source recorded',
+              note: 'never a relative phrase',
+            },
+            {
+              key: 'window',
+              name: 'Window',
+              reading: 'observed',
+              kind: 'term',
+              value: event === null ? null : event.windowKind,
+              scope: 'The captured window this event falls in',
+              note: 'half-open',
+            },
+          ]}
+          panelsLabel="Readings on this event"
+          controls={
+            <AudienceSwitch
+              audience={context.audience}
+              basePath={'/interactions/' + encodeURIComponent(id)}
+              pin={context.pin}
+            />
+          }
+        />
+      }
+    >
+      {result.state !== 'ok' ? (
+        <div className="region">
+          <EvidenceUnavailable result={result} heading="Event not read" what="Record not read." />
+        </div>
+      ) : (
+        <>
+          <EventWhat event={result.value.data} />
+          <EventWho event={result.value.data} link={link} />
+          <EventDetails event={result.value.data} />
+          <EventLimits event={result.value.data} />
+          <EventEvidence event={result.value.data} />
+        </>
+      )}
+
+      <section className="region" aria-labelledby="aan-event-proof">
+        <div className="region-head">
+          <h2 id="aan-event-proof">Check this record</h2>
+        </div>
+        <details className="disclosure">
+          <summary>The Publication boundary this event was read under</summary>
+          <div className="disclosure-body">
+            {result.state === 'ok' && selection.state === 'ok' ? (
+              <PublicationBoundary selection={selection.value} evidence={result.value.evidence} />
+            ) : null}
+          </div>
+        </details>
+        <p className="cap" style={{ marginTop: '12px' }}>
+          <a href={href('/interactions', context)}>Back to Interactions</a>
+          {' · '}
+          <a href={href('/dispute', context, { kind: 'event', target: id })}>
             Dispute this record
           </a>
         </p>

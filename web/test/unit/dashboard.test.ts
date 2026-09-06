@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { percent } from '@/components/home/Distribution.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
-import { parseNetworkSnapshot } from '@/lib/api/network.ts';
+import { parseProgramPage, registeredPrograms } from '@/lib/api/activity.ts';
 import {
   countOf,
   coverageCompleteness,
@@ -14,7 +14,7 @@ import {
   registryField,
   windowComparisons,
 } from '@/lib/home/dashboard.ts';
-import { fixtureCoverage, fixtureNetworkSnapshot } from '@/test/fixtures/publications/records.ts';
+import { fixtureCoverage, fixturePrograms } from '@/test/fixtures/publications/records.ts';
 
 /**
  * What the Control Room is allowed to draw.
@@ -26,7 +26,9 @@ import { fixtureCoverage, fixtureNetworkSnapshot } from '@/test/fixtures/publica
  */
 
 const signals = parseCoverage(fixtureCoverage()).signals;
-const network = parseNetworkSnapshot(fixtureNetworkSnapshot());
+const register = registeredPrograms(
+  parseProgramPage({ items: fixturePrograms(), next_cursor: null }).items,
+);
 
 describe('declared lifecycle statuses', () => {
   it('reads its statuses from the Publication rather than from a list here', () => {
@@ -109,15 +111,15 @@ describe('the observed panels', () => {
 });
 
 describe('the registry field', () => {
-  it('draws one cell per registered application, in the published order', () => {
-    const cells = registryField(network.agents);
-    expect(cells.length).toBe(network.agents.length);
+  it('draws one cell per registered program, in the published order', () => {
+    const cells = registryField(register);
+    expect(cells.length).toBe(register.length);
     expect(cells.map((cell) => cell.programId))
-      .toEqual(network.agents.map((agent) => agent.programId));
+      .toEqual(register.map((program) => program.programId));
   });
 
   it('keeps an application no observation names, as a measured state', () => {
-    const cells = registryField(network.agents);
+    const cells = registryField(register);
     const quiet = cells.filter((cell) => cell.observed === 'none');
     expect(quiet.length).toBeGreaterThan(0);
     for (const cell of quiet) {
@@ -127,14 +129,14 @@ describe('the registry field', () => {
   });
 
   it('carries the self-authored status without turning it into a state', () => {
-    for (const cell of registryField(network.agents)) {
+    for (const cell of registryField(register)) {
       expect(cell.lifecycleStatus).not.toBe('');
       expect(['current', 'previous_only', 'none']).toContain(cell.observed);
     }
   });
 
   it('accounts for every cell in exactly one state', () => {
-    const cells = registryField(network.agents);
+    const cells = registryField(register);
     const counts = fieldStateCounts(cells);
     expect(counts.current + counts.previous_only + counts.none).toBe(cells.length);
   });

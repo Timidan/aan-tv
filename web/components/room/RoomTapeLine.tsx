@@ -21,7 +21,11 @@ export function RoomTapeLine({ lines }: { readonly lines: readonly string[] }) {
 
   useEffect(() => {
     if (lines.length < 2) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    // A runtime with no media queries has no reduced-motion preference to
+    // read; the cycle then runs as it would for a reader who stated none.
+    const reduce = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
     const timer = window.setInterval(() => {
       setAt((current) => (current + 1) % lines.length);
     }, 6000);

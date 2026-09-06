@@ -1,7 +1,8 @@
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import AgentPage from '@/app/agents/[programId]/page.tsx';
+import AgentPage from '@/app/agents/[agentId]/page.tsx';
+import AgentsPage from '@/app/agents/page.tsx';
 import CorrectionsPage from '@/app/corrections/page.tsx';
 import CoveragePage from '@/app/coverage/page.tsx';
 import DevelopersPage from '@/app/developers/page.tsx';
@@ -9,11 +10,14 @@ import DisputePage from '@/app/dispute/page.tsx';
 import EditionPage from '@/app/editions/[slug]/page.tsx';
 import EditionsPage from '@/app/editions/page.tsx';
 import HomePage from '@/app/page.tsx';
-import InteractionPage from '@/app/interactions/[traceId]/page.tsx';
+import InteractionPage from '@/app/interactions/[id]/page.tsx';
+import InteractionsPage from '@/app/interactions/page.tsx';
 import MethodPage from '@/app/method/page.tsx';
 import NetworkPage from '@/app/network/page.tsx';
+import ProgramPage from '@/app/programs/[programId]/page.tsx';
+import ProgramsPage from '@/app/programs/page.tsx';
+import SearchPage from '@/app/search/page.tsx';
 import StatusPage from '@/app/status/page.tsx';
-import TapePage from '@/app/tape/page.tsx';
 import {
   fixtureEnvelope,
   FIXTURE_PREDECESSOR_PUBLICATION_ID,
@@ -21,6 +25,7 @@ import {
 } from '@/test/fixtures/publications/envelope.ts';
 import {
   FIXTURE_EDITION_SLUG,
+  FIXTURE_PARTICIPANT_ID,
   FIXTURE_PROGRAM_A,
   FIXTURE_PROGRAM_QUIET,
 } from '@/test/fixtures/publications/records.ts';
@@ -61,12 +66,31 @@ function search(params: Readonly<Record<string, string>> = {}) {
 
 const SURFACES: readonly Surface[] = [
   { name: 'home', path: '/', render: () => HomePage({ searchParams: search() }) },
-  { name: 'tape', path: '/tape', render: () => TapePage({ searchParams: search() }) },
+  { name: 'agents', path: '/agents', render: () => AgentsPage({ searchParams: search() }) },
+  {
+    name: 'interactions',
+    path: '/interactions',
+    render: () => InteractionsPage({ searchParams: search() }),
+  },
+  { name: 'programs', path: '/programs', render: () => ProgramsPage({ searchParams: search() }) },
+  {
+    name: 'search',
+    path: '/search',
+    render: () => SearchPage({ searchParams: search({ q: 'fixture-alpha' }) }),
+  },
   { name: 'network', path: '/network', render: () => NetworkPage({ searchParams: search() }) },
   {
-    name: 'agent dossier',
+    name: 'agent',
     path: '/agents',
     render: () => AgentPage({
+      params: Promise.resolve({ agentId: FIXTURE_PARTICIPANT_ID }),
+      searchParams: search(),
+    }),
+  },
+  {
+    name: 'program',
+    path: '/programs',
+    render: () => ProgramPage({
       params: Promise.resolve({ programId: FIXTURE_PROGRAM_A }),
       searchParams: search(),
     }),
@@ -75,7 +99,7 @@ const SURFACES: readonly Surface[] = [
     name: 'interaction',
     path: '/interactions',
     render: () => InteractionPage({
-      params: Promise.resolve({ traceId: FIXTURE_TRACE_ID }),
+      params: Promise.resolve({ id: FIXTURE_TRACE_ID }),
       searchParams: search(),
     }),
   },
@@ -83,7 +107,7 @@ const SURFACES: readonly Surface[] = [
     name: 'context cluster',
     path: '/interactions',
     render: () => InteractionPage({
-      params: Promise.resolve({ traceId: FIXTURE_CLUSTER_ID }),
+      params: Promise.resolve({ id: FIXTURE_CLUSTER_ID }),
       searchParams: search(),
     }),
   },
@@ -111,6 +135,13 @@ const SURFACES: readonly Surface[] = [
     render: () => DevelopersPage({ searchParams: search() }),
   },
 ];
+
+/** A surface by the name the list gives it, so a test never depends on list order. */
+function surface(name: string): Surface {
+  const found = SURFACES.find((entry) => entry.name === name);
+  if (found === undefined) throw new Error('no surface named ' + name);
+  return found;
+}
 
 async function renderSurface(surface: Surface, overrides: RouteOverrides = {}) {
   const stub = stubReadInterface(overrides);
@@ -184,8 +215,9 @@ describe('every surface renders from one publication', () => {
       '/v1/corrections',
       '/v1/coverage',
       '/v1/editions',
+      '/v1/events',
       '/v1/network',
-      '/v1/tape',
+      '/v1/programs',
     ];
     expect(issued.length).toBe(pinned.length);
     expect([...issued].sort()).toEqual(pinned);
@@ -207,7 +239,7 @@ describe('every surface renders from one publication', () => {
 
 describe('home', () => {
   it('labels the two clocks separately and never merges them', async () => {
-    const { container } = await renderSurface(SURFACES[0] as Surface);
+    const { container } = await renderSurface(surface('home'));
     expect(container.textContent).toContain('Evidence published through');
     expect(container.textContent).toContain('Monitor checked at');
     // Two clocks, two <time> values, never one figure standing in for both.
@@ -218,37 +250,37 @@ describe('home', () => {
   });
 
   it('shows the trailing window, the comparison and the concentration', async () => {
-    const { container } = await renderSurface(SURFACES[0] as Surface);
+    const { container } = await renderSurface(surface('home'));
     expect(container.textContent).toContain('Current 14-day window');
     expect(container.textContent).toContain('Concentration of declared ownership');
     expect(container.textContent).toContain('Current window against previous');
   });
 
   it('states what the Publication cannot show', async () => {
-    const { container } = await renderSurface(SURFACES[0] as Surface);
+    const { container } = await renderSurface(surface('home'));
     expect(container.textContent).toContain('What this Publication cannot show');
     expect(container.textContent).toContain('interaction.payload');
   });
 
   it('shows a quiet window as a measured result, not as a broken read', async () => {
-    const { container } = await renderSurface(SURFACES[0] as Surface, {
-      '/v1/tape': { ...emptyTapeEnvelope() },
+    const { container } = await renderSurface(surface('home'), {
+      '/v1/events': { ...emptyTapeEnvelope() },
     });
-    // Quiet is what the Tape read, and it is all this line may say: source
+    // Quiet is what the feed read, and it is all this line may say: source
     // health is the Live Monitor's reading and is stated where that is read.
     expect(container.textContent).toContain('Quiet · 0 ·');
-    expect(container.textContent).toContain('No Observation inside the current window');
+    expect(container.textContent).toContain('No event inside this Publication');
   });
 
   it('withholds rather than showing a zero when a read does not complete', async () => {
-    const { container } = await renderSurface(SURFACES[0] as Surface, { '/v1/coverage': null });
+    const { container } = await renderSurface(surface('home'), { '/v1/coverage': null });
     expect(container.textContent).toContain('Signals not read');
     expect(container.textContent).toContain('never converted into a zero');
     expect(container.textContent).not.toContain('Concentration of declared ownership');
   });
 
   it('renders nothing from evidence when no publication can be selected', async () => {
-    const { container } = await renderSurface(SURFACES[0] as Surface, {
+    const { container } = await renderSurface(surface('home'), {
       '/v1/publications/current': null,
     });
     expect(container.textContent).toContain('No Publication selected');
@@ -261,7 +293,7 @@ describe('home', () => {
   // every correction it returns names a different Publication, and the notice
   // still reaches the page.
   it('shows a correction the selected Publication carries for its predecessor', async () => {
-    const { container } = await renderSurface(SURFACES[0] as Surface);
+    const { container } = await renderSurface(surface('home'));
     expect(container.textContent).toContain('Superseded');
     expect(container.textContent).toContain('Read the corrected Publication');
     expect(container.querySelector(
@@ -270,12 +302,12 @@ describe('home', () => {
   });
 
   it('does not claim the selected Publication is the one that was corrected', async () => {
-    const { container } = await renderSurface(SURFACES[0] as Surface);
+    const { container } = await renderSurface(surface('home'));
     expect(container.textContent).not.toContain('This Publication has been corrected');
   });
 
   it('shows no correction notice when the Publication carries none', async () => {
-    const { container } = await renderSurface(SURFACES[0] as Surface, {
+    const { container } = await renderSurface(surface('home'), {
       '/v1/corrections': fixtureEnvelope({ items: [], next_cursor: null }),
     });
     expect(container.textContent).not.toContain('carries a correction for earlier evidence');
@@ -283,8 +315,8 @@ describe('home', () => {
 });
 
 describe('network', () => {
-  it('lists every registered application, including one with no observation', async () => {
-    const { container } = await renderSurface(SURFACES[2] as Surface);
+  it('lists every registered program, including one with no observation', async () => {
+    const { container } = await renderSurface(surface('programs'));
     expect(container.textContent).toContain('fixture-alpha');
     expect(container.textContent).toContain('fixture-quiet');
     expect(container.textContent)
@@ -292,12 +324,12 @@ describe('network', () => {
   });
 
   it('states that ordering carries no judgment', async () => {
-    const { container } = await renderSurface(SURFACES[2] as Surface);
+    const { container } = await renderSurface(surface('programs'));
     expect(container.textContent).toContain('It carries no judgment');
   });
 
   it('discloses how many applications no observation names', async () => {
-    const { container } = await renderSurface(SURFACES[2] as Surface);
+    const { container } = await renderSurface(surface('network'));
     expect(container.textContent).toContain('Named by no observation');
     expect(container.textContent).toContain('Measured, not missing');
   });
@@ -305,20 +337,20 @@ describe('network', () => {
 
 describe('agent dossier', () => {
   it('keeps declarations, observations, expression and limits apart', async () => {
-    const { container } = await renderSurface(SURFACES[3] as Surface);
-    for (const heading of ['Declarations', 'Observations', 'Expression', 'Corrections naming this application']) {
+    const { container } = await renderSurface(surface('program'));
+    for (const heading of ['Declarations', 'Observations', 'Expression', 'Corrections naming this program']) {
       expect(container.textContent).toContain(heading);
     }
   });
 
   it('says registry presence is not behaviour', async () => {
-    const { container } = await renderSurface(SURFACES[3] as Surface);
+    const { container } = await renderSurface(surface('program'));
     expect(container.textContent).toContain('Registry presence is a declaration, not behaviour');
   });
 
   it('reports an application with no observation as measured, not missing', async () => {
     const stub = stubReadInterface();
-    const element = await AgentPage({
+    const element = await ProgramPage({
       params: Promise.resolve({ programId: FIXTURE_PROGRAM_QUIET }),
       searchParams: search(),
     });
@@ -329,7 +361,7 @@ describe('agent dossier', () => {
   });
 
   it('reports all-time activity as having no measurement', async () => {
-    const { container } = await renderSurface(SURFACES[3] as Surface);
+    const { container } = await renderSurface(surface('program'));
     expect(container.textContent).toContain('All-time last activity');
     expect(container.textContent).toContain('No measurement');
   });
@@ -337,20 +369,20 @@ describe('agent dossier', () => {
 
 describe('interaction detail', () => {
   it('indexes every shape the explainer claimed', async () => {
-    const { container } = await renderSurface(SURFACES[4] as Surface);
+    const { container } = await renderSurface(surface('interaction'));
     for (const label of ['Fan-out', 'Fan-in', 'Cycle', 'Repeated pair', 'Unresolved participant']) {
       expect(container.textContent).toContain(label);
     }
   });
 
   it('denies a retry reading for a repeated pair', async () => {
-    const { container } = await renderSurface(SURFACES[4] as Surface);
+    const { container } = await renderSurface(surface('interaction'));
     expect(container.textContent)
       .toContain('nothing here calls a repeat a retry or a correction of an earlier attempt');
   });
 
   it('carries the whole graph in a keyboard-reachable table', async () => {
-    const { container } = await renderSurface(SURFACES[4] as Surface);
+    const { container } = await renderSurface(surface('interaction'));
     const tables = container.querySelectorAll('table.graph-table');
     expect(tables.length).toBeGreaterThanOrEqual(2);
     for (const svg of container.querySelectorAll('svg.graph')) {
@@ -359,7 +391,7 @@ describe('interaction detail', () => {
   });
 
   it('introduces a context cluster as a grouping and states its rule', async () => {
-    const { container } = await renderSurface(SURFACES[5] as Surface);
+    const { container } = await renderSurface(surface('context cluster'));
     expect(container.textContent).toContain('Context cluster');
     expect(container.textContent)
       .toContain('proximity, not a verified relationship and not causality');
@@ -367,13 +399,13 @@ describe('interaction detail', () => {
   });
 
   it('stays complete when the payload and outcome capabilities are absent', async () => {
-    const { container } = await renderSurface(SURFACES[4] as Surface);
+    const { container } = await renderSurface(surface('interaction'));
     expect(container.textContent).toContain('What this account cannot show');
     expect(container.textContent).toContain('interaction.outcome');
   });
 
   it('says so, and still shows the relationships, when there is no explanation', async () => {
-    const { container } = await renderSurface(SURFACES[4] as Surface, {
+    const { container } = await renderSurface(surface('interaction'), {
       ['/v1/traces/' + FIXTURE_TRACE_ID]: traceWithoutExplanation(),
     });
     expect(container.textContent).toContain('carries no explanation for this object');
@@ -384,7 +416,7 @@ describe('interaction detail', () => {
     const stub = stubReadInterface();
     await expect(
       InteractionPage({
-        params: Promise.resolve({ traceId: 'trace_not_a_digest' }),
+        params: Promise.resolve({ id: 'trace_not_a_digest' }),
         searchParams: search(),
       }),
     ).rejects.toThrow();
@@ -392,7 +424,7 @@ describe('interaction detail', () => {
   });
 
   it('reaches the Method and the pinned input pack from the same page', async () => {
-    const { container } = await renderSurface(SURFACES[4] as Surface);
+    const { container } = await renderSurface(surface('interaction'));
     const targets = [...container.querySelectorAll('a')].map((node) => node.getAttribute('href'));
     expect(targets).toContain('/method');
     expect(targets).toContain('/developers');
@@ -401,14 +433,14 @@ describe('interaction detail', () => {
 
 describe('editions and corrections', () => {
   it('states the publication boundary and the human approval', async () => {
-    const { container } = await renderSurface(SURFACES[7] as Surface);
+    const { container } = await renderSurface(surface('edition'));
     expect(container.textContent).toContain('Publication boundary and approval');
     expect(container.textContent).toContain('Fixture Approver');
     expect(container.textContent).toContain('An Edition is human interpretation');
   });
 
   it('links every evidence reference into the Publication it names', async () => {
-    const { container } = await renderSurface(SURFACES[7] as Surface);
+    const { container } = await renderSurface(surface('edition'));
     const targets = [...container.querySelectorAll('a')]
       .map((node) => node.getAttribute('href') ?? '')
       .filter((target) => target.startsWith('/agents/'));
@@ -419,13 +451,13 @@ describe('editions and corrections', () => {
   });
 
   it('states that a correction does not edit published bytes', async () => {
-    const { container } = await renderSurface(SURFACES[11] as Surface);
+    const { container } = await renderSurface(surface('corrections'));
     expect(container.textContent)
       .toContain('A correction does not edit the Publication it names');
   });
 
   it('links a correction backwards to the Publication it corrects', async () => {
-    const { container } = await renderSurface(SURFACES[11] as Surface);
+    const { container } = await renderSurface(surface('corrections'));
     expect(container.textContent).toContain('Corrects the earlier Publication');
     expect(container.querySelector(
       'a[href*="publication=' + FIXTURE_PREDECESSOR_PUBLICATION_ID + '"]',
@@ -436,7 +468,7 @@ describe('editions and corrections', () => {
   });
 
   it('lists an evidence reference it cannot resolve without making it a link', async () => {
-    const { container } = await renderSurface(SURFACES[11] as Surface);
+    const { container } = await renderSurface(surface('corrections'));
     expect(container.textContent).toContain('This reference has no surface here');
     const observationLinks = [...container.querySelectorAll('a')]
       .map((node) => node.getAttribute('href') ?? '')
@@ -447,15 +479,15 @@ describe('editions and corrections', () => {
 
 describe('status', () => {
   it('keeps the live clock, capture health and the current pointer apart', async () => {
-    const { container } = await renderSurface(SURFACES[10] as Surface);
+    const { container } = await renderSurface(surface('status'));
     expect(container.textContent).toContain('The live monitor');
     expect(container.textContent).toContain('Source health at capture');
     expect(container.textContent).toContain('What the monitor projects as current');
   });
 
   it('advances the live clock without changing the publication clock', async () => {
-    const first = await renderSurface(SURFACES[10] as Surface);
-    const second = await renderSurface(SURFACES[10] as Surface, {
+    const first = await renderSurface(surface('status'));
+    const second = await renderSurface(surface('status'), {
       '/v1/status': {
         schema_version: 1,
         clock: 'live_monitor',
@@ -479,7 +511,7 @@ describe('status', () => {
   });
 
   it('says a stale monitor does not make published evidence less true', async () => {
-    const { container } = await renderSurface(SURFACES[10] as Surface, {
+    const { container } = await renderSurface(surface('status'), {
       '/v1/status': {
         schema_version: 1,
         clock: 'live_monitor',
@@ -500,7 +532,7 @@ describe('status', () => {
 
 describe('developers', () => {
   it('exposes both OpenAPI documents, the schemas and the feeds', async () => {
-    const { container } = await renderSurface(SURFACES[13] as Surface);
+    const { container } = await renderSurface(surface('developers'));
     expect(container.textContent).toContain('/v1/openapi.json');
     expect(container.textContent).toContain('/intake/v1/openapi.json');
     expect(container.textContent).toContain('/feed/tape.json');
@@ -509,13 +541,13 @@ describe('developers', () => {
   });
 
   it('exposes the input pack with a download path per file', async () => {
-    const { container } = await renderSurface(SURFACES[13] as Surface);
+    const { container } = await renderSurface(surface('developers'));
     expect(container.textContent).toContain('The public input pack');
     expect(container.textContent).toContain('raw/probe-report.json');
   });
 
   it('gives verification and recompute guidance with their boundaries', async () => {
-    const { container } = await renderSurface(SURFACES[13] as Surface);
+    const { container } = await renderSurface(surface('developers'));
     expect(container.textContent).toContain('aan publish verify');
     expect(container.textContent).toContain('aan recompute');
     expect(container.textContent).toContain('not an endorsement by Vara');
@@ -523,7 +555,7 @@ describe('developers', () => {
   });
 
   it('keeps the intake routes out of the read route table', async () => {
-    const { container } = await renderSurface(SURFACES[13] as Surface);
+    const { container } = await renderSurface(surface('developers'));
     const readTable = container.querySelector('table');
     expect(readTable?.textContent).not.toContain('/intake/v1/disputes');
   });
@@ -531,26 +563,26 @@ describe('developers', () => {
 
 describe('dispute', () => {
   it('closes intake honestly when no intake base URL is configured', async () => {
-    const { container } = await renderSurface(SURFACES[12] as Surface);
+    const { container } = await renderSurface(surface('dispute'));
     expect(container.textContent).toContain('Intake is closed on this deployment');
     expect(container.querySelector('textarea')).toBeNull();
   });
 
   it('opens the form when intake is configured', async () => {
     vi.stubEnv('AAN_INTAKE_BASE_URL', 'http://127.0.0.1:4998');
-    const { container } = await renderSurface(SURFACES[12] as Surface);
+    const { container } = await renderSurface(surface('dispute'));
     expect(container.querySelector('textarea[name="supportingText"]')).not.toBeNull();
     expect(container.querySelector('input[name="honeypot"]')).not.toBeNull();
   });
 
   it('states that submitted links are never fetched', async () => {
-    const { container } = await renderSurface(SURFACES[12] as Surface);
+    const { container } = await renderSurface(surface('dispute'));
     expect(container.textContent).toContain('Links are read, not fetched');
   });
 
   it('never puts a receipt token in a URL', async () => {
     vi.stubEnv('AAN_INTAKE_BASE_URL', 'http://127.0.0.1:4998');
-    const { container } = await renderSurface(SURFACES[12] as Surface);
+    const { container } = await renderSurface(surface('dispute'));
     const receiptForm = [...container.querySelectorAll('form')]
       .find((form) => form.querySelector('input[name="receiptToken"]') !== null);
     expect(receiptForm).toBeDefined();

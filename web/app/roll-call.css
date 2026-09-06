@@ -1626,3 +1626,51 @@ body:has(.roll-call) {
   font-size: 14px;
   line-height: 1.5;
 }
+
+/* ---------- universal search on the stage ---------- */
+
+/*
+ * The one action the landing invites. It sits under the standfirst in the
+ * arrival frame, one line, with the scope spoken to a screen reader rather
+ * than printed over the photograph.
+ */
+.rc-lead .search-form {
+  margin-top: 6px;
+  max-width: 46ch;
+}
+
+.rc-lead .lookup-row {
+  display: flex;
+  gap: 8px;
+}
+
+.rc-lead input[type='search'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--rc-ink);
+  background: rgb(10 10 10 / 70%);
+  border: 1px solid var(--rc-ink-3);
+  padding: 10px 12px;
+}
+
+.rc-lead input[type='search']::placeholder {
+  color: var(--rc-ink-3);
+}
+
+.rc-lead .btn {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rc-ink);
+  background: transparent;
+  border: 1px solid var(--rc-ink-2);
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.rc-lead .btn:hover {
+  border-color: var(--rc-ink);
+}

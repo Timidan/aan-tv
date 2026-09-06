@@ -9,7 +9,7 @@ import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx
 import { ClockPair } from '@/components/status/ClockPair.tsx';
 import { monitorStateMeaning } from '@/components/status/MonitorStateBadge.tsx';
 import { StatusInstrument } from '@/components/status/StatusInstrument.tsx';
-import { parseNetworkSnapshot } from '@/lib/api/network.ts';
+import { parseNetworkCounts } from '@/lib/api/network.ts';
 import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
 import { monitorFreshness } from '@/lib/format/time.ts';
@@ -49,7 +49,7 @@ export default async function StatusPage({
   const { monitor, selection } = context;
 
   const network = selection.state === 'ok'
-    ? await readEvidence('getNetwork', selection.value, parseNetworkSnapshot)
+    ? await readEvidence('getNetwork', selection.value, parseNetworkCounts)
     : selection;
 
   const freshness = monitor.state === 'ok'
@@ -239,23 +239,23 @@ export default async function StatusPage({
               columns
               entries={[
                 { term: 'Capture state', value: network.value.source.captureState },
-                { term: 'Source', value: network.value.data.sourceId },
+                { term: 'Source', value: network.value.evidence.sourceId },
                 {
                   term: 'Observed at',
                   value: (
-                    <time dateTime={network.value.data.evidenceObservedAt}>
-                      {network.value.data.evidenceObservedAt}
+                    <time dateTime={network.value.evidence.observedAt}>
+                      {network.value.evidence.observedAt}
                     </time>
                   ),
                 },
                 {
                   term: 'Evidence cutoff block',
-                  value: String(network.value.data.evidenceCutoffBlock),
+                  value: String(network.value.evidence.cutoffBlock),
                 },
                 {
                   term: 'Capture attempt',
                   value: (
-                    <Identifier value={network.value.data.attemptId} label="Capture attempt" />
+                    <Identifier value={network.value.evidence.attemptId} label="Capture attempt" />
                   ),
                   developerOnly: true,
                 },

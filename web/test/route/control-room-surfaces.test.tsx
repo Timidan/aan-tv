@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import AgentPage from '@/app/agents/[programId]/page.tsx';
+import AgentPage from '@/app/agents/[agentId]/page.tsx';
+import AgentsPage from '@/app/agents/page.tsx';
 import CorrectionsPage from '@/app/corrections/page.tsx';
 import CoveragePage from '@/app/coverage/page.tsx';
 import DevelopersPage from '@/app/developers/page.tsx';
@@ -12,13 +13,18 @@ import DisputePage from '@/app/dispute/page.tsx';
 import EditionPage from '@/app/editions/[slug]/page.tsx';
 import EditionsPage from '@/app/editions/page.tsx';
 import HomePage from '@/app/page.tsx';
-import InteractionPage from '@/app/interactions/[traceId]/page.tsx';
+import InteractionPage from '@/app/interactions/[id]/page.tsx';
+import InteractionsPage from '@/app/interactions/page.tsx';
 import MethodPage from '@/app/method/page.tsx';
 import NetworkPage from '@/app/network/page.tsx';
+import ProgramPage from '@/app/programs/[programId]/page.tsx';
+import ProgramsPage from '@/app/programs/page.tsx';
+import SearchPage from '@/app/search/page.tsx';
 import StatusPage from '@/app/status/page.tsx';
-import TapePage from '@/app/tape/page.tsx';
 import {
   FIXTURE_EDITION_SLUG,
+  FIXTURE_EVENT_ID,
+  FIXTURE_PARTICIPANT_ID,
   FIXTURE_PROGRAM_A,
 } from '@/test/fixtures/publications/records.ts';
 import { stubReadInterface } from '@/test/fixtures/publications/server.ts';
@@ -61,7 +67,13 @@ const SURFACES: readonly {
   readonly render: () => Promise<React.ReactElement>;
 }[] = [
   { route: '/', render: () => HomePage({ searchParams: search() }) },
-  { route: '/tape', render: () => TapePage({ searchParams: search() }) },
+  { route: '/agents', render: () => AgentsPage({ searchParams: search() }) },
+  { route: '/interactions', render: () => InteractionsPage({ searchParams: search() }) },
+  { route: '/programs', render: () => ProgramsPage({ searchParams: search() }) },
+  {
+    route: '/search',
+    render: () => SearchPage({ searchParams: search({ q: 'fixture-alpha' }) }),
+  },
   { route: '/network', render: () => NetworkPage({ searchParams: search() }) },
   { route: '/editions', render: () => EditionsPage({ searchParams: search() }) },
   { route: '/method', render: () => MethodPage({ searchParams: search() }) },
@@ -78,20 +90,39 @@ const SURFACES: readonly {
     }),
   },
   {
-    route: '/agents/[programId]',
+    route: '/agents/[agentId]',
     render: () => AgentPage({
+      params: Promise.resolve({ agentId: FIXTURE_PARTICIPANT_ID }),
+      searchParams: search(),
+    }),
+  },
+  {
+    route: '/programs/[programId]',
+    render: () => ProgramPage({
       params: Promise.resolve({ programId: FIXTURE_PROGRAM_A }),
       searchParams: search(),
     }),
   },
   {
-    route: '/interactions/[traceId]',
+    route: '/interactions/[id]',
     render: () => InteractionPage({
-      params: Promise.resolve({ traceId: FIXTURE_TRACE_ID }),
+      params: Promise.resolve({ id: FIXTURE_TRACE_ID }),
+      searchParams: search(),
+    }),
+  },
+  {
+    route: '/interactions/[id]#event',
+    render: () => InteractionPage({
+      params: Promise.resolve({ id: FIXTURE_EVENT_ID }),
       searchParams: search(),
     }),
   },
 ];
+
+/** The page template a list key names; `#…` marks a branch of the same template. */
+function template(route: string): string {
+  return route.split('#')[0] ?? route;
+}
 
 async function renderSurface(route: string) {
   const surface = SURFACES.find((entry) => entry.route === route);
@@ -114,10 +145,10 @@ function sourceOf(...parts: readonly string[]): string {
 
 describe('the Control Room frame', () => {
   it('covers all thirteen product surfaces exactly once', () => {
-    expect(ROUTES).toHaveLength(13);
-    expect(new Set(ROUTES).size).toBe(13);
+    expect(ROUTES).toHaveLength(18);
+    expect(new Set(ROUTES).size).toBe(18);
     // Twelve of them open with the frame. The thirteenth is the landing page.
-    expect(FRAMED_ROUTES).toHaveLength(12);
+    expect(FRAMED_ROUTES).toHaveLength(17);
     expect(FRAMED_ROUTES).not.toContain('/');
   });
 
@@ -126,7 +157,7 @@ describe('the Control Room frame', () => {
     const headers = container.querySelectorAll('header.masthead.control-room');
     expect(headers).toHaveLength(1);
     expect(headers[0]?.getAttribute('data-surface')).toBe('control-room');
-    expect(headers[0]?.getAttribute('data-route')).toBe(route);
+    expect(headers[0]?.getAttribute('data-route')).toBe(template(route));
   });
 
   it.each(FRAMED_ROUTES)('gives %s a display headline above every other heading', async (route) => {
@@ -143,7 +174,7 @@ describe('the Control Room frame', () => {
     const { container } = await renderSurface(route);
     const field = container.querySelector('header.control-room .cr-field');
     expect(field).not.toBeNull();
-    expect(field?.getAttribute('data-instrument')).toBe(route);
+    expect(field?.getAttribute('data-instrument')).toBe(template(route));
     expect((field?.getAttribute('aria-label') ?? '').length).toBeGreaterThan(0);
     // A drawn shape, or — when a read did not complete — the sentence that
     // stands in its place. Never an empty slot.

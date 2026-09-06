@@ -3,16 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { readEditionBlocks } from '@/components/edition/EditionBody.tsx';
 import { structureOf } from '@/components/interaction/StructureIndex.tsx';
 import {
-  filterAgents,
-  orderAgents,
-  type NetworkOrder,
-} from '@/components/network/NetworkTable.tsx';
+  filterPrograms,
+  orderPrograms,
+  type ProgramOrder,
+} from '@/components/program/ProgramTable.tsx';
+import { parseProgramPage, registeredPrograms } from '@/lib/api/activity.ts';
 import { href, param } from '@/lib/api/page-context.ts';
-import { parseNetworkSnapshot } from '@/lib/api/network.ts';
 import { parseExplanation } from '@/lib/explanation/parse.ts';
 import { FIXTURE_PUBLICATION_ID } from '@/test/fixtures/publications/envelope.ts';
 import {
-  fixtureNetworkSnapshot,
+  fixturePrograms,
   FIXTURE_PROGRAM_QUIET,
 } from '@/test/fixtures/publications/records.ts';
 import { fixtureExplanation } from '@/test/fixtures/publications/trace.ts';
@@ -25,38 +25,40 @@ import { fixtureExplanation } from '@/test/fixtures/publications/trace.ts';
  */
 
 describe('network ordering and filtering', () => {
-  const agents = parseNetworkSnapshot(fixtureNetworkSnapshot()).agents;
+  const agents = registeredPrograms(
+    parseProgramPage({ items: fixturePrograms(), next_cursor: null }).items,
+  );
 
   it('is deterministic for every order', () => {
-    for (const order of ['declared_handle', 'program_id', 'current_observations'] as NetworkOrder[]) {
-      const once = orderAgents(agents, order).map((agent) => agent.programId);
-      const twice = orderAgents(agents, order).map((agent) => agent.programId);
+    for (const order of ['declared_handle', 'program_id', 'current_observations'] as ProgramOrder[]) {
+      const once = orderPrograms(agents, order).map((agent) => agent.programId);
+      const twice = orderPrograms(agents, order).map((agent) => agent.programId);
       expect(once).toEqual(twice);
     }
   });
 
   it('never drops an application from any order', () => {
-    for (const order of ['declared_handle', 'program_id', 'current_observations'] as NetworkOrder[]) {
-      expect(orderAgents(agents, order)).toHaveLength(agents.length);
+    for (const order of ['declared_handle', 'program_id', 'current_observations'] as ProgramOrder[]) {
+      expect(orderPrograms(agents, order)).toHaveLength(agents.length);
     }
   });
 
   it('keeps applications with no observation in the unfiltered list', () => {
-    const ordered = orderAgents(agents, 'current_observations');
+    const ordered = orderPrograms(agents, 'current_observations');
     expect(ordered.map((agent) => agent.programId)).toContain(FIXTURE_PROGRAM_QUIET);
   });
 
   it('breaks ties by program identifier rather than by input order', () => {
-    const reversed = orderAgents([...agents].reverse(), 'declared_handle');
-    const forward = orderAgents(agents, 'declared_handle');
+    const reversed = orderPrograms([...agents].reverse(), 'declared_handle');
+    const forward = orderPrograms(agents, 'declared_handle');
     expect(reversed.map((a) => a.programId)).toEqual(forward.map((a) => a.programId));
   });
 
   it('splits the registry into observed and not-observed without losing a row', () => {
-    const observed = filterAgents(agents, 'observed');
-    const quiet = filterAgents(agents, 'no_observations');
+    const observed = filterPrograms(agents, 'observed');
+    const quiet = filterPrograms(agents, 'no_observations');
     expect(observed.length + quiet.length).toBe(agents.length);
-    expect(filterAgents(agents, 'all')).toHaveLength(agents.length);
+    expect(filterPrograms(agents, 'all')).toHaveLength(agents.length);
   });
 });
 
@@ -64,7 +66,7 @@ describe('link building', () => {
   const context = { pin: undefined, audience: 'normal_user' } as const;
 
   it('adds nothing when there is no pin and the default projection', () => {
-    expect(href('/tape', context)).toBe('/tape');
+    expect(href('/interactions', context)).toBe('/interactions');
   });
 
   it('carries a pinned Publication across every link', () => {
@@ -78,7 +80,7 @@ describe('link building', () => {
 
   it('keeps extra parameters beside the pin rather than replacing it', () => {
     const target = href(
-      '/tape',
+      '/interactions',
       { pin: FIXTURE_PUBLICATION_ID, audience: 'developer' },
       { cursor: 'abc' },
     );

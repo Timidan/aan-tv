@@ -11,7 +11,7 @@ import {
   HOME_OVERVIEW_FAMILIES,
   HOME_OVERVIEW_SELECTION,
 } from '@/lib/home/overview.ts';
-import { fixtureCoverage, fixtureNetworkSnapshot } from '@/test/fixtures/publications/records.ts';
+import { fixtureCoverage, fixtureNetworkCounts } from '@/test/fixtures/publications/records.ts';
 import { stubReadInterface } from '@/test/fixtures/publications/server.ts';
 
 /**
@@ -66,10 +66,10 @@ const concentrationSeries = CONCENTRATION_METRICS
     }))
   .map((signal) => signal?.seriesId ?? '');
 
-/** The registered-application total the fixture Publication carries. */
+/** The registered-program total the fixture Publication carries. */
 const FIXTURE_REGISTERED_COUNT = String(
-  (fixtureNetworkSnapshot() as { readonly registered_application_count: number })
-    .registered_application_count,
+  (fixtureNetworkCounts() as { readonly registered_program_count: number })
+    .registered_program_count,
 );
 
 async function renderHome(params: Readonly<Record<string, string>> = {}) {

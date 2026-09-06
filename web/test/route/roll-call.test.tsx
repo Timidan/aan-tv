@@ -4,10 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import HomePage from '@/app/page.tsx';
 import {
   fixtureCorrection,
-  fixtureNetworkSnapshot,
-  fixtureObservation,
-  fixtureTapePage,
-  FIXTURE_TRACE_ID,
+  fixtureEvent,
+  fixtureNetworkCounts,
+  fixtureProgram,
 } from '@/test/fixtures/publications/records.ts';
 import { fixtureEnvelope } from '@/test/fixtures/publications/envelope.ts';
 import { stubReadInterface } from '@/test/fixtures/publications/server.ts';
@@ -47,21 +46,18 @@ function search(params: Readonly<Record<string, string>> = {}) {
  */
 const QUIET_REGISTER_SIZE = 97;
 
-function quietRegisterEnvelope(): unknown {
-  const snapshot = fixtureNetworkSnapshot();
-  const template = (snapshot.agents as readonly Record<string, unknown>[])[2];
-  const agents = Array.from({ length: QUIET_REGISTER_SIZE }, (_unused, index) => {
+function quietRegisterPrograms(): unknown {
+  const programs = Array.from({ length: QUIET_REGISTER_SIZE }, (_unused, index) => {
     const programId = '0x' + String(index + 1).padStart(64, '0');
-    return {
-      ...template,
-      program_id: programId,
-      declared_handle: 'register-' + String(index + 1).padStart(2, '0'),
-    };
+    return fixtureProgram(programId, 'register-' + String(index + 1).padStart(2, '0'), 0);
   });
+  return fixtureEnvelope({ items: programs, next_cursor: null });
+}
+
+function quietRegisterCounts(): unknown {
   return fixtureEnvelope({
-    ...snapshot,
-    registered_application_count: QUIET_REGISTER_SIZE,
-    agents,
+    ...fixtureNetworkCounts(),
+    registered_program_count: QUIET_REGISTER_SIZE,
   });
 }
 
@@ -71,7 +67,12 @@ async function renderHome(overrides: Record<string, unknown> = {}) {
 }
 
 async function renderQuietRegister(extra: Record<string, unknown> = {}) {
-  return renderHome({ '/v1/network': quietRegisterEnvelope(), ...extra });
+  return renderHome({
+    '/v1/network': quietRegisterCounts(),
+    '/v1/programs': quietRegisterPrograms(),
+    '/v1/events': fixtureEnvelope({ items: [], next_cursor: null }),
+    ...extra,
+  });
 }
 
 describe('the page the prototype specifies', () => {
@@ -171,7 +172,7 @@ describe('the readings on it are read', () => {
     const quiet = container.querySelector('.rc-four .rc-quiet');
     expect(quiet).not.toBeNull();
     expect(quiet?.querySelector('.rc-zero')?.textContent).toBe('0');
-    expect(quiet?.textContent).toContain('no Observation names a registered application');
+    expect(quiet?.textContent).toContain('no Observation names a registered program');
     expect(container.querySelector('.rc-card')).toBeNull();
   });
 
@@ -248,8 +249,9 @@ describe('the readings on it are read', () => {
 
 describe('a read that produced nothing', () => {
   it('says which read it was rather than printing a zero', async () => {
-    const { container } = await renderHome({ '/v1/network': null });
-    expect(container.textContent).toContain('Network snapshot not read');
+    const { container } = await renderHome({ '/v1/network': null, '/v1/programs': null });
+    expect(container.textContent).toContain('Network counts not read');
+    expect(container.textContent).toContain('Programs not read');
     // A register that was not read says so where the count would stand. A
     // dash is not a reading, and it is not the same fact as a measured zero.
     expect(container.querySelector('.rc-register-n')?.textContent).toBe('not read');
@@ -267,28 +269,27 @@ describe('a read that produced nothing', () => {
     expect(container.querySelector('.rc-band pre')).toBeNull();
   });
 
-  it('states a quiet Tape on the arena instead of an invented event', async () => {
+  it('states a quiet feed on the arena instead of an invented event', async () => {
     const { container } = await renderHome({
-      '/v1/tape': fixtureEnvelope({ items: [], next_cursor: null }),
+      '/v1/events': fixtureEnvelope({ items: [], next_cursor: null }),
     });
     expect(container.querySelector('[data-layer="tape"]')?.textContent)
-      .toContain('No Observation inside the current window');
-  });
-
-  it('does not present a previous-window Tape row as current', async () => {
-    const { container } = await renderHome({
-      '/v1/tape': fixtureEnvelope(fixtureTapePage([
-        {
-          trace_id: FIXTURE_TRACE_ID,
-          observation: fixtureObservation({ window_kind: 'previous' }),
-        },
-      ])),
-    });
+      .toContain('No event inside this Publication');
     expect(container.querySelector('.rc-latest table')).toBeNull();
     expect(container.querySelector('.rc-latest')?.textContent)
-      .toContain('No observation in the current window');
-    expect(container.querySelector('[data-layer="tape"]')?.textContent)
-      .toContain('Quiet · 0 · No Observation inside the current window');
+      .toContain('No event in this Publication');
+  });
+
+  it('puts the newest real event on the arena with its own exact time', async () => {
+    const event = fixtureEvent();
+    const { container } = await renderHome({
+      '/v1/events': fixtureEnvelope({ items: [event], next_cursor: null }),
+    });
+    const line = container.querySelector('[data-layer="tape"]')?.textContent ?? '';
+    expect(line).toContain(String(event.occurred_at));
+    expect(line).toContain('Messaged');
+    expect(line).not.toMatch(/ago|live|just now/i);
+    expect(container.querySelector('.rc-latest table')).not.toBeNull();
   });
 });
 
