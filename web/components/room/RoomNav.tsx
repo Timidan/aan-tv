@@ -20,20 +20,32 @@ import { monitorStateLabel } from '@/components/status/MonitorStateBadge.tsx';
  * phone sees the state and the cutoff; a screen reader still hears what they
  * are. Neither the state nor the cutoff is ever dropped.
  *
- * The three links are the prototype's, and they move a reader down this page.
- * The complete list of surfaces is in the foot, where a reader goes after the
- * picture rather than before it.
+ * The links in the right corner are the primary sections of the explorer. The
+ * prototype put three in-page anchors here, which moved a reader down this
+ * page rather than into the record; they named a fold and one of them named a
+ * surface that is no longer primary. The corner keeps its shape and its count
+ * of one short word each, and each word now goes where it says.
+ *
+ * The evidence and method surfaces are not here. The complete list is in the
+ * foot, where a reader goes after the picture rather than before it.
  */
 export function RoomNav({
   monitor,
   cutoffBlock,
   homeHref,
+  sections,
 }: {
   /** The monitor's own state, or null when that read did not complete. */
   readonly monitor: MonitorState | null;
   /** The evidence cutoff of the selected Publication, already formatted. */
   readonly cutoffBlock: string | null;
   readonly homeHref: string;
+  /**
+   * The primary sections, already addressed. Each href carries the pinned
+   * Publication and the projection, so leaving the landing never moves a
+   * reader to whichever Publication happens to be current.
+   */
+  readonly sections: readonly { readonly href: string; readonly label: string }[];
 }) {
   const state = monitor ?? 'unread';
   return (
@@ -62,9 +74,9 @@ export function RoomNav({
             </>
           )}
         </span>
-        <a href="#standard">Standard</a>
-        <a href="#edition">Editions</a>
-        <a href="#feed">Interface</a>
+        {sections.map((section) => (
+          <a key={section.href} href={section.href}>{section.label}</a>
+        ))}
       </div>
     </nav>
   );

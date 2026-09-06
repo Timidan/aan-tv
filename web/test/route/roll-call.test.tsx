@@ -109,8 +109,11 @@ describe('the page the prototype specifies', () => {
     const { container } = await renderHome();
     const bar = container.querySelector('nav.rc-nav');
     expect(bar).not.toBeNull();
+    // The wordmark is Home; beside it stand the four primary sections and
+    // nothing else. They address the record rather than scrolling this page,
+    // and no evidence or method surface is named up here.
     expect([...bar!.querySelectorAll('a')].map((a) => a.getAttribute('href')))
-      .toEqual(['/', '#standard', '#edition', '#feed']);
+      .toEqual(['/', '/agents', '/interactions', '/programs', '/network']);
     // The complete list of surfaces is in the foot, not in the opening screen.
     expect(container.querySelector('header.masthead')).toBeNull();
     expect(container.querySelector('footer.rc-foot .site-nav')).not.toBeNull();

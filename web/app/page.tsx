@@ -11,7 +11,7 @@ import { RoomStage } from '@/components/room/RoomStage.tsx';
 import { RoomStates, type RoomStateRow } from '@/components/room/RoomStates.tsx';
 import { RoomStrip } from '@/components/room/RoomStrip.tsx';
 import { RoomTapeLine } from '@/components/room/RoomTapeLine.tsx';
-import { NAV_PATHS } from '@/components/shell/SiteNav.tsx';
+import { NAV_PATHS, PRIMARY_PATHS } from '@/components/shell/SiteNav.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { parseCorrectionPage, parseEditionPage, CORRECTION_REASON_TEXT } from '@/lib/api/editorial.ts';
 import { parseEventPage, registeredPrograms } from '@/lib/api/activity.ts';
@@ -255,6 +255,12 @@ export default async function HomePage({
     },
   ].filter((notice): notice is RoomNotice => notice !== null);
 
+  // The masthead's right corner. Home is already the wordmark in the left
+  // corner, so it is not repeated as a word beside the other four.
+  const mastheadSections = PRIMARY_PATHS
+    .filter((entry) => entry.path !== '/')
+    .map((entry) => ({ href: href(entry.path, context), label: entry.label }));
+
   const navEntries = NAV_PATHS.map((entry) => ({
     href: href(entry.path, context),
     label: entry.label,
@@ -268,6 +274,7 @@ export default async function HomePage({
         monitor={monitor.state === 'ok' ? monitor.value.state : null}
         cutoffBlock={network.state === 'ok' ? formatCount(network.value.evidence.cutoffBlock) : null}
         homeHref={href('/', context)}
+        sections={mastheadSections}
       />
 
       <main id="main">
