@@ -10,6 +10,7 @@ import {
 } from '@/test/fixtures/publications/records.ts';
 import { fixtureEnvelope } from '@/test/fixtures/publications/envelope.ts';
 import { stubReadInterface } from '@/test/fixtures/publications/server.ts';
+import { readableInstant } from '@/lib/format/time.ts';
 
 /**
  * Home is the roll call, and it is the prototype.
@@ -289,10 +290,28 @@ describe('a read that produced nothing', () => {
       '/v1/events': fixtureEnvelope({ items: [event], next_cursor: null }),
     });
     const line = container.querySelector('[data-layer="tape"]')?.textContent ?? '';
-    expect(line).toContain(String(event.occurred_at));
+    // The instant is set for reading, and it stays absolute: a Publication is
+    // immutable, so a phrase that ages would drift away from the evidence.
+    expect(line).toContain(readableInstant(String(event.occurred_at)));
     expect(line).toContain('Messaged');
     expect(line).not.toMatch(/ago|live|just now/i);
     expect(container.querySelector('.rc-latest table')).not.toBeNull();
+  });
+
+  it('names the newest event in the opening screen, before any scroll', async () => {
+    const event = fixtureEvent();
+    const { container } = await renderHome({
+      '/v1/events': fixtureEnvelope({ items: [event], next_cursor: null }),
+    });
+    // The first moderated reader needed about three scrolls to reach an event.
+    // The newest one is now a link in the layer that is drawn on arrival.
+    const lead = container.querySelector('[data-layer="headline"] a.rc-newest');
+    expect(lead).not.toBeNull();
+    expect(lead?.getAttribute('href')).toBe('/interactions/' + String(event.event_id));
+    expect(lead?.textContent).toContain(readableInstant(String(event.occurred_at)));
+    // The exact ISO value stays in the machine-readable attribute.
+    expect(lead?.querySelector('time')?.getAttribute('datetime'))
+      .toBe(String(event.occurred_at));
   });
 });
 

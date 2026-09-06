@@ -30,6 +30,23 @@ export type FlowStage = {
   readonly caption: string;
   /** Which rail this stage belongs to. Never carried by colour alone. */
   readonly lane?: 'evidence' | 'private' | 'operational';
+  /**
+   * An optional mark above the label, for a flow a reader meets before they
+   * have read anything else. It is decoration over the words: the label and
+   * the caption carry the stage, the mark is `aria-hidden`, and a stage
+   * without one is drawn exactly as before.
+   */
+  readonly icon?: FlowIcon;
+};
+
+/** The marks a stage may carry. Each one is drawn from the shared icon set. */
+export type FlowIcon = 'send' | 'record' | 'receive';
+
+const ICON_PATHS: Readonly<Record<FlowIcon, string>> = {
+  // Phosphor Light: paper-plane-tilt, note, tray-arrow-down.
+  send: 'M227.32 28.68a16 16 0 0 0-15.66-4.08l-.15.05L19.57 82.84a16 16 0 0 0-2.49 29.8L102 154l41.3 84.87A15.86 15.86 0 0 0 157.74 248q.69 0 1.38-.06a15.88 15.88 0 0 0 14-11.51l58.2-192.15v-.15a16 16 0 0 0-4-15.45ZM157.83 231.85l-.05.14v-.07l-40.6-83.48 48-48a8 8 0 0 0-11.31-11.31l-48 48-83.61-40.68h-.07l.14-.05Z',
+  record: 'M208 32H48a16 16 0 0 0-16 16v160a16 16 0 0 0 16 16h160a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16Zm0 176H48V48h160v160ZM88 96a8 8 0 0 1 8-8h64a8 8 0 0 1 0 16H96a8 8 0 0 1-8-8Zm0 32a8 8 0 0 1 8-8h64a8 8 0 0 1 0 16H96a8 8 0 0 1-8-8Zm0 32a8 8 0 0 1 8-8h32a8 8 0 0 1 0 16H96a8 8 0 0 1-8-8Z',
+  receive: 'M208 32H48a16 16 0 0 0-16 16v160a16 16 0 0 0 16 16h160a16 16 0 0 0 16-16V48a16 16 0 0 0-16-16Zm0 16v104h-28.7a16 16 0 0 0-11.3 4.7L148.7 176h-41.4l-19.3-19.3a16 16 0 0 0-11.3-4.7H48V48ZM48 208v-40h28.7l19.3 19.3a16 16 0 0 0 11.3 4.7h41.4a16 16 0 0 0 11.3-4.7l19.3-19.3H208v40Zm74.3-73.7a8 8 0 0 0 11.4 0l32-32a8 8 0 0 0-11.4-11.3L136 108.7V64a8 8 0 0 0-16 0v44.7L101.7 91a8 8 0 0 0-11.4 11.3Z',
 };
 
 const LANE_TEXT: Readonly<Record<NonNullable<FlowStage['lane']>, string>> = {
@@ -57,6 +74,17 @@ export function FlowDiagram({
             <span className="flow-index mono" aria-hidden="true">
               {String(index + 1)}
             </span>
+            {stage.icon === undefined ? null : (
+              <svg
+                className="flow-icon"
+                viewBox="0 0 256 256"
+                fill="currentColor"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d={ICON_PATHS[stage.icon]} />
+              </svg>
+            )}
             <span className="flow-label">{stage.label}</span>
             <span className="flow-caption">{stage.caption}</span>
             {stage.lane === undefined ? null : (

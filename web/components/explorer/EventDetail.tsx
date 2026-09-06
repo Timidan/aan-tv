@@ -1,6 +1,7 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList, type KeyValueEntry } from '@/components/evidence/KeyValueList.tsx';
 import { EntityName } from '@/components/explorer/EntityName.tsx';
+import { Instant } from '@/components/evidence/Instant.tsx';
 import { EVENT_BOUNDARY } from '@/components/explorer/EventTable.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import { ENTITY_KIND_TEXT, type ActivityEvent, type EvidenceLocator } from '@/lib/api/activity.ts';
@@ -32,7 +33,7 @@ export function EventWhat({
           { term: 'Action', value: event.actionLabel },
           {
             term: 'Occurred at',
-            value: <time dateTime={event.occurredAt}>{event.occurredAt}</time>,
+            value: <Instant value={event.occurredAt} />,
           },
           { term: 'Block', value: formatCount(event.blockNumber) },
           { term: 'Window', value: event.windowKind },

@@ -238,6 +238,48 @@ body:has(.roll-call) {
   text-wrap: pretty;
 }
 
+/*
+ * The newest event, in the arrival frame.
+ *
+ * One line under the search, in the bar's own mono at caption size, so the
+ * opening screen answers "what just happened" without a scroll. It is the
+ * stage's existing type and rule; nothing is added to the composition but a
+ * row.
+ */
+.rc-newest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--rc-rule);
+  max-width: 46ch;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink-2);
+}
+
+.rc-newest .rc-ic {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.rc-newest-k {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--rc-ink-3);
+}
+
+a.rc-newest .rc-newest-v {
+  color: var(--rc-ink);
+}
+
+a.rc-newest:hover .rc-newest-v,
+a.rc-newest:focus-visible .rc-newest-v {
+  color: var(--rc-accent);
+}
+
 .rc-h1 {
   font-family: var(--font-display);
   font-size: clamp(3.4rem, 9.5vw, 8.2rem);

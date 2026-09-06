@@ -1,4 +1,5 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
+import { Instant } from '@/components/evidence/Instant.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { IDENTITY_TEXT } from '@/components/program/ProgramInstrument.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
@@ -70,7 +71,7 @@ export function ProgramDeclarations({
             term: 'Registered at',
             value: program.registeredAt === null
               ? 'not registered'
-              : <time dateTime={program.registeredAt}>{program.registeredAt}</time>,
+              : <Instant value={program.registeredAt} />,
           },
           {
             term: 'Program ID',
@@ -160,7 +161,7 @@ export function ProgramObservations({
             <td className="mono" colSpan={2}>
               {latest.state === 'observed_in_captured_windows' ? (
                 <>
-                  <time dateTime={latest.observedAt}>{latest.observedAt}</time>
+                  <Instant value={latest.observedAt} />
                   {' · ' + latest.windowKind + ' window'}
                 </>
               ) : (

@@ -1,4 +1,5 @@
 import { IconArrowRight } from '@/components/room/Marks.tsx';
+import { Instant } from '@/components/evidence/Instant.tsx';
 import type { RegisteredProgram } from '@/lib/api/activity.ts';
 import { formatCount } from '@/lib/format/measure.ts';
 import { shortenIdentifier } from '@/lib/format/identifier.ts';
@@ -103,9 +104,7 @@ export function RoomChannels({
                 </td>
                 <td className="rc-mono">
                   {agent.activity.latestBoundedObservation.state === 'observed_in_captured_windows' ? (
-                    <time dateTime={agent.activity.latestBoundedObservation.observedAt}>
-                      {agent.activity.latestBoundedObservation.observedAt}
-                    </time>
+                    <Instant value={agent.activity.latestBoundedObservation.observedAt} />
                   ) : (
                     <span>
                       None in either window

@@ -13,6 +13,7 @@ import { EvidenceRefList } from '@/components/edition/EvidenceRefList.tsx';
 import { MeasureTile, RatioTile, UnavailableMeasureTile } from '@/components/evidence/Measure.tsx';
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
 import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
+import { QueuedMessageFlow } from '@/components/interaction/QueuedMessageFlow.tsx';
 import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
 import { ProgramTable } from '@/components/program/ProgramTable.tsx';
 import { ReceiptPanel } from '@/components/dispute/ReceiptPanel.tsx';
@@ -22,7 +23,7 @@ import { parseCoverage } from '@/lib/api/developer.ts';
 import { parseCorrectionPage, parseEdition } from '@/lib/api/editorial.ts';
 import { parseProgramPage, registeredPrograms } from '@/lib/api/activity.ts';
 import { parseObservation, parseTapePage } from '@/lib/api/observation.ts';
-import { parseExplanation } from '@/lib/explanation/parse.ts';
+import { parseExplanation, parseTraceResponseData } from '@/lib/explanation/parse.ts';
 import { fixtureEnvelope, fixtureWindows } from '@/test/fixtures/publications/envelope.ts';
 import { parseEvidenceEnvelope } from '@/lib/api/parse.ts';
 import {
@@ -33,7 +34,7 @@ import {
   fixtureObservation,
   fixtureTapePage,
 } from '@/test/fixtures/publications/records.ts';
-import { fixtureExplanation } from '@/test/fixtures/publications/trace.ts';
+import { fixtureExplanation, fixtureTrace } from '@/test/fixtures/publications/trace.ts';
 
 /**
  * Components of the product surfaces.
@@ -273,6 +274,42 @@ describe('interaction structure', () => {
     const bare = { ...explanation, claims: [] };
     const { container } = render(<StructureIndex explanation={bare} />);
     expect(container.textContent).toContain('carries no structured claim');
+  });
+});
+
+describe('a queued message, said before it is tabulated', () => {
+  const graph = parseTraceResponseData(
+    { trace: fixtureTrace(), explanation: null },
+    'response.data',
+  ).trace;
+
+  it('states the sender, the record and the addressee in three steps', () => {
+    const { container } = render(<QueuedMessageFlow graph={graph} />);
+    const stages = [...container.querySelectorAll('.flow-stage')];
+    expect(stages).toHaveLength(3);
+    // Read off the object, not written: the first edge into a queued-message
+    // record names the sender, and the first edge out of one names where it
+    // was addressed.
+    expect(stages[0]?.textContent).toContain('Declared fixture-alpha');
+    expect(stages[1]?.textContent).toContain('queued-message records');
+    expect(stages[2]?.textContent).toContain('Declared fixture-beta');
+    // Each step is icon-led, and the mark never carries the meaning alone.
+    for (const stage of stages) {
+      expect(stage.querySelector('svg.flow-icon')?.getAttribute('aria-hidden')).toBe('true');
+    }
+  });
+
+  it('says what the record does not prove, in the same block', () => {
+    const { container } = render(<QueuedMessageFlow graph={graph} />);
+    expect(container.textContent)
+      .toContain('It is not a reply, an outcome, a payment or a completed action');
+    expect(container.textContent).toContain('does not record that it arrived');
+  });
+
+  it('draws nothing when the object is not a queued-message shape', () => {
+    const empty = { ...graph, nodes: [], edges: [] };
+    const { container } = render(<QueuedMessageFlow graph={empty} />);
+    expect(container.querySelector('.flow-stage')).toBeNull();
   });
 });
 

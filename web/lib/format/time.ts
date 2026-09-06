@@ -20,6 +20,39 @@ export function evidenceTimestamp(value: string): string {
   return value;
 }
 
+const MONTHS: readonly string[] = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/**
+ * The same instant, set for reading rather than for parsing.
+ *
+ * An exact UTC instant is set as `28 Aug 2026 · 14:25:42 UTC` rather than in
+ * the interface's ISO shape. A reader in the first moderated session read the
+ * ISO form as noise and reported only the clock time out of it, which is a
+ * smaller fact than the record carries.
+ *
+ * Three properties are deliberate. It loses nothing: the same date, the same
+ * seconds, the same zone. It is absolute: a signed Publication is immutable, so
+ * a relative phrase would age away from the evidence while the evidence stayed
+ * still. And it is computed from the string's own fields rather than through a
+ * locale or a local zone, so every reader and every render agree.
+ *
+ * The ISO value stays in the `datetime` attribute and in the developer
+ * projection; this is presentation over it, never a replacement for it. A value
+ * that is not the exact UTC shape is returned unchanged rather than guessed at.
+ */
+export function readableInstant(value: string): string {
+  const parsed = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/.exec(value);
+  if (parsed === null) return value;
+  const [, year, month, day, hour, minute, second] = parsed;
+  const name = MONTHS[Number(month) - 1];
+  if (name === undefined) return value;
+  return String(Number(day)) + ' ' + name + ' ' + year
+    + ' · ' + hour + ':' + minute + ':' + second + ' UTC';
+}
+
 /**
  * Compare a Live Monitor `observed_at` with a reference instant.
  *

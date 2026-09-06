@@ -1,11 +1,15 @@
 import { notFound } from 'next/navigation';
 
 import { Identifier } from '@/components/evidence/Identifier.tsx';
+import { Instant } from '@/components/evidence/Instant.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { ExplanationPanel } from '@/components/explanation/ExplanationPanel.tsx';
+import { RelationshipLegend } from '@/components/graph/RelationshipLegend.tsx';
 import { TraceDiagram } from '@/components/graph/TraceDiagram.tsx';
+import { TraceTable } from '@/components/graph/TraceTable.tsx';
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
 import { DecodingState } from '@/components/interaction/DecodingState.tsx';
+import { QueuedMessageFlow } from '@/components/interaction/QueuedMessageFlow.tsx';
 import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
@@ -25,6 +29,7 @@ import { readEvidence } from '@/lib/api/read.ts';
 import { parseTraceResponseData } from '@/lib/explanation/parse.ts';
 import { TRACE_KIND_TEXT } from '@/lib/provenance/edge-class.ts';
 import { shortenIdentifier } from '@/lib/format/identifier.ts';
+import { readableInstant } from '@/lib/format/time.ts';
 import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 /**
@@ -136,7 +141,7 @@ export default async function InteractionPage({
                 + 'Nothing is drawn in its place.'}
             </p>
           ) : (
-            <TraceDiagram graph={trace} />
+            <TraceDiagram graph={trace} detail={false} />
           )}
           panels={[
             {
@@ -193,6 +198,22 @@ export default async function InteractionPage({
             what="Nothing about this object is shown, because it could not be read from this Publication."
           />
         </div>
+      )}
+
+      {trace === null ? null : <QueuedMessageFlow graph={trace} />}
+
+      {trace === null ? null : (
+        <section className="region" aria-labelledby="aan-object-relationships">
+          <div className="region-head">
+            <h2 id="aan-object-relationships">Every relationship in this object</h2>
+            <p className="sec-ink prose">
+              {'The same object as a table: one row per relationship, each labelled with the '
+                + 'class it belongs to.'}
+            </p>
+          </div>
+          <TraceTable graph={trace} captionId="aan-object-relationships-table" />
+          <RelationshipLegend />
+        </section>
       )}
 
       {explanation === null ? null : <StructureIndex explanation={explanation} />}
@@ -368,7 +389,7 @@ async function EventPage({
             <dl className="overview-col" data-reading="observed">
               <div className="kv">
                 <dt>Occurred at</dt>
-                <dd><time dateTime={event.occurredAt}>{event.occurredAt}</time></dd>
+                <dd><Instant value={event.occurredAt} /></dd>
               </div>
               <div className="kv">
                 <dt>Action</dt>
@@ -387,7 +408,7 @@ async function EventPage({
               name: 'Occurred at',
               reading: 'observed',
               kind: 'term',
-              value: event === null ? null : event.occurredAt,
+              value: event === null ? null : readableInstant(event.occurredAt),
               scope: 'Exact time the source recorded',
               note: 'never a relative phrase',
             },

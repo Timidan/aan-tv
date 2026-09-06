@@ -1,4 +1,5 @@
 import { EntityName } from '@/components/explorer/EntityName.tsx';
+import { Instant } from '@/components/evidence/Instant.tsx';
 import { EmptyState } from '@/components/states/EmptyState.tsx';
 import type { ActivityEvent } from '@/lib/api/activity.ts';
 import { formatCount } from '@/lib/format/measure.ts';
@@ -56,7 +57,7 @@ export function EventTable({
         {events.map((event) => (
           <tr key={event.eventId} data-event-kind={event.eventKind}>
             <th scope="row" className="mono">
-              <time dateTime={event.occurredAt}>{event.occurredAt}</time>
+              <Instant value={event.occurredAt} />
             </th>
             <td>{event.actionLabel}</td>
             <td><EntityName entity={event.actor} link={link} /></td>

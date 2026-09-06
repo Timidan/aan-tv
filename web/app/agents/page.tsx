@@ -1,4 +1,5 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
+import { Instant } from '@/components/evidence/Instant.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
@@ -135,7 +136,7 @@ export default async function AgentsPage({
                           <q>{agent.handle}</q>
                         </a>
                       </th>
-                      <td className="mono"><time dateTime={agent.joinedAt}>{agent.joinedAt}</time></td>
+                      <td className="mono"><Instant value={agent.joinedAt} /></td>
                       <td className="num mono">{formatCount(agent.firstSeenBlock)}</td>
                       <td className="num mono">{formatCount(agent.seasonId)}</td>
                       <td className="mono">

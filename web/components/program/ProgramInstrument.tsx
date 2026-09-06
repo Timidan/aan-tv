@@ -1,4 +1,5 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
+import { Instant } from '@/components/evidence/Instant.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import type { Program } from '@/lib/api/activity.ts';
 
@@ -13,6 +14,14 @@ import type { Program } from '@/lib/api/activity.ts';
  * A program the registry never declared has no observed record. Its right
  * column says so, because "not applicable" and "none observed" are different
  * facts and only one of them is a measurement.
+ *
+ * Each column names itself. The first moderated non-technical reader read this
+ * block together with the monitor chip above it and described the page as
+ * "monitor not reporting 4 hours, observed 1 watches inside the selected
+ * observation": the declaration, the operational clock and the counted window
+ * arrived as one sentence. The headings separate the two kinds of fact, and the
+ * observed column says in words that its figure was counted in this
+ * Publication and is not the live monitor.
  */
 export function ProgramInstrument({
   program,
@@ -32,7 +41,12 @@ export function ProgramInstrument({
     <figure className="overview" aria-labelledby={headingId}>
       <figcaption className="sr-only" id={headingId}>Overview</figcaption>
 
-      <dl className="overview-col" data-reading="declared">
+      <div className="overview-col" data-reading="declared">
+        <div className="overview-head">
+          <span className="cap">Declared</span>
+          <span className="overview-head-why">written by the registrant, not measured</span>
+        </div>
+        <dl>
         <div className="kv">
           <dt>Identity</dt>
           <dd>{IDENTITY_TEXT[program.identityState]}</dd>
@@ -53,9 +67,20 @@ export function ProgramInstrument({
           <dt>Program ID</dt>
           <dd><Identifier value={program.programId} label="Program ID" /></dd>
         </div>
-      </dl>
+        </dl>
+      </div>
 
-      <dl className="overview-col" data-reading="observed">
+      <div className="overview-col" data-reading="observed">
+        <div className="overview-head">
+          <span className="cap">Observed</span>
+          <span className="overview-head-why">
+            {windowDays === null
+              ? 'counted in this Publication, not the live monitor'
+              : 'counted in this Publication over ' + String(windowDays)
+                + ' days, not the live monitor'}
+          </span>
+        </div>
+        <dl>
         {activity === null ? (
           <div className="kv">
             <dt>Observed record</dt>
@@ -77,13 +102,9 @@ export function ProgramInstrument({
             <div className="kv">
               <dt>Last observed</dt>
               <dd>
-                {activity.latestBoundedObservation.state === 'observed_in_captured_windows' ? (
-                  <time dateTime={activity.latestBoundedObservation.observedAt}>
-                    {activity.latestBoundedObservation.observedAt}
-                  </time>
-                ) : (
-                  'none in captured windows'
-                )}
+                {activity.latestBoundedObservation.state === 'observed_in_captured_windows'
+                  ? <Instant value={activity.latestBoundedObservation.observedAt} />
+                  : 'none in captured windows'}
               </dd>
             </div>
             <div className="kv">
@@ -92,7 +113,8 @@ export function ProgramInstrument({
             </div>
           </>
         )}
-      </dl>
+        </dl>
+      </div>
     </figure>
   );
 }

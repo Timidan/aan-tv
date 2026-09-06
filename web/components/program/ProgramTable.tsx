@@ -1,4 +1,5 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
+import { Instant } from '@/components/evidence/Instant.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import type { RegisteredProgram } from '@/lib/api/activity.ts';
 import { formatCount } from '@/lib/format/measure.ts';
@@ -200,9 +201,7 @@ export function ProgramTable({
             <td className="mono">
               {agent.activity.latestBoundedObservation.state === 'observed_in_captured_windows'
                 ? (
-                  <time dateTime={agent.activity.latestBoundedObservation.observedAt}>
-                    {agent.activity.latestBoundedObservation.observedAt}
-                  </time>
+                  <Instant value={agent.activity.latestBoundedObservation.observedAt} />
                 )
                 : (
                   <span>

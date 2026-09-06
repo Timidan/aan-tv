@@ -1,4 +1,5 @@
 import { IconArrowRight } from '@/components/room/Marks.tsx';
+import { Instant } from '@/components/evidence/Instant.tsx';
 import { LastActivity } from '@/components/evidence/LastActivity.tsx';
 import { EmptyState } from '@/components/states/EmptyState.tsx';
 import type { ActivityEvent } from '@/lib/api/activity.ts';
@@ -87,7 +88,7 @@ export function RoomLatest({
             ) : events.map((event) => (
               <tr key={event.eventId} data-event-kind={event.eventKind}>
                 <th scope="row" className="rc-mono">
-                  <time dateTime={event.occurredAt}>{event.occurredAt}</time>
+                  <Instant value={event.occurredAt} />
                 </th>
                 <td>{event.actionLabel}</td>
                 <td><Party entity={event.actor} link={link} /></td>

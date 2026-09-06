@@ -2956,3 +2956,72 @@ svg.graph .edge[data-edge-class='context'] {
   color: var(--aan-bone-3);
   font-size: 11px;
 }
+
+/*
+ * The mark on a flow stage.
+ *
+ * It sits above the label on a flow a reader meets before they have read
+ * anything else. It carries no meaning of its own — the label and the caption
+ * carry the stage — so it is sized as ink beside them and never scaled up into
+ * an illustration.
+ */
+.flow-icon {
+  display: block;
+  width: 22px;
+  height: 22px;
+  color: var(--aan-bone-2);
+}
+
+/*
+ * The heading on each column of a two-reading overview.
+ *
+ * Declared and observed sit side by side on a Program page. Without a heading
+ * on each, the pair reads as one block, and a reader who has just met the
+ * monitor chip in the frame above carries the operational state into the
+ * counted figure. The heading names the reading, and the line under it says
+ * what kind of fact the column holds.
+ */
+.overview-head {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--aan-rule);
+}
+
+.overview-head-why {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--aan-bone-3);
+}
+
+/* The two readings keep a visible gutter rather than sharing one field. */
+.overview {
+  column-gap: 0;
+}
+
+.overview-col {
+  padding: 0 22px;
+}
+
+.overview-col:first-child {
+  padding-left: 0;
+}
+
+.overview-col + .overview-col {
+  border-left: 1px solid var(--aan-rule);
+}
+
+@media (width <= 719px) {
+  .overview-col {
+    padding: 0;
+  }
+
+  .overview-col + .overview-col {
+    border-left: 0;
+    border-top: 1px solid var(--aan-rule);
+    padding-top: 18px;
+    margin-top: 18px;
+  }
+}

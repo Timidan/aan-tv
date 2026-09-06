@@ -13,12 +13,22 @@ import { TraceTable } from './TraceTable.tsx';
  * depends on reading a picture. Layout is deterministic and static: no motion
  * draws a path between participants, because an animated path reads as a
  * sequence of cause and effect that the source does not prove.
+ *
+ * `detail` decides whether the relationship table and the legend are drawn
+ * here. The interaction surface draws the picture in its frame and the table
+ * lower down, after the object has been said in words: the first moderated
+ * non-technical reader met the table before any sentence and was lost by it.
+ * The table is never dropped, only moved, and the picture states where it
+ * went.
  */
 export function TraceDiagram({
   graph,
+  detail = true,
   headingId = domId('trace', graph.traceId),
 }: {
   readonly graph: TraceGraph;
+  /** Draw the relationship table and the legend beside the picture. */
+  readonly detail?: boolean;
   readonly headingId?: string;
 }) {
   const layout = layoutTrace(graph);
@@ -68,16 +78,17 @@ export function TraceDiagram({
       </svg>
 
       <p className="cap">
-        {'Diagram is a static illustration of the table below. '
+        {'Diagram is a static illustration of the relationship table'
+          + (detail ? ' below. ' : ' further down this page. ')
           + String(layout.nodes.length)
           + ' participants, '
           + String(layout.edges.length)
           + ' relationships.'}
       </p>
 
-      <TraceTable graph={graph} captionId={tableId} />
+      {detail ? <TraceTable graph={graph} captionId={tableId} /> : null}
 
-      <RelationshipLegend />
+      {detail ? <RelationshipLegend /> : null}
 
       {graph.contextRule === null ? null : (
         <div className="proof-block">

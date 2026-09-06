@@ -22,6 +22,8 @@ import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-cont
 import { readEvidence } from '@/lib/api/read.ts';
 import { formatCount } from '@/lib/format/measure.ts';
 import { shortenIdentifier } from '@/lib/format/identifier.ts';
+import { readableInstant } from '@/lib/format/time.ts';
+import { IconArrowRight } from '@/components/room/Marks.tsx';
 import { fieldStateCounts, registryField } from '@/lib/home/dashboard.ts';
 import { homeMetrics } from '@/lib/home/metrics.ts';
 import { roomMarks } from '@/lib/room/marks.ts';
@@ -159,10 +161,18 @@ export default async function HomePage({
   // line under the photograph is the newest one; it is never presented as live.
   const latestEvents = events.state === 'ok' ? events.value.data.items : [];
   const tapeLines = latestEvents.map((event) =>
-      event.occurredAt + ' · ' + event.actor.displayName + ' · ' + event.actionLabel
+      readableInstant(event.occurredAt) + ' · ' + event.actor.displayName + ' · ' + event.actionLabel
       + (event.target === null ? '' : ' · ' + event.target.displayName)
       + ' · block ' + formatCount(event.blockNumber)
       + ' · ' + shortenIdentifier(event.eventId).display);
+  // The newest event, in the arrival frame.
+  //
+  // It used to be reachable only from the tape line, which the scrub reveals
+  // near the end of the stage, and from the fold below it. The first moderated
+  // reader needed about three scrolls to find it. It is now one line under the
+  // search, in the layer that is drawn on arrival, and it says who and when
+  // before a reader has moved at all.
+  const newest = latestEvents[0];
   // A feed that read cleanly and held nothing is a measured zero, and it is
   // labelled as one rather than left to look like a read that did not complete.
   const quietLine = events.state === 'ok'
@@ -301,6 +311,31 @@ export default async function HomePage({
                   + 'registered agents and programs. Not an official Vara product.'}
               </p>
               <SearchForm context={context} compact id="rc-search" />
+              {newest === undefined ? (
+                <p className="rc-newest" data-read={events.state === 'ok' ? 'yes' : 'no'}>
+                  <span className="rc-newest-k">Newest event</span>
+                  <span className="rc-newest-v">
+                    {events.state === 'ok'
+                      ? 'None inside this Publication'
+                      : 'Events not read'}
+                  </span>
+                </p>
+              ) : (
+                <a
+                  className="rc-newest"
+                  data-read="yes"
+                  href={href('/interactions/' + encodeURIComponent(newest.eventId), context)}
+                >
+                  <span className="rc-newest-k">Newest event</span>
+                  <span className="rc-newest-v">
+                    {newest.actor.displayName + ' · ' + newest.actionLabel}
+                  </span>
+                  <time className="rc-newest-t" dateTime={newest.occurredAt}>
+                    {readableInstant(newest.occurredAt)}
+                  </time>
+                  <IconArrowRight />
+                </a>
+              )}
             </div>
             <p className="rc-dek rc-t" data-layer="deck">
               {registered === null ? 'The register could not be read. ' : null}
