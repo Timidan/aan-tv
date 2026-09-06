@@ -19,10 +19,16 @@ import type { Program } from '@/lib/api/activity.ts';
  * block together with the monitor chip above it and described the page as
  * "monitor not reporting 4 hours, observed 1 watches inside the selected
  * observation": the declaration, the operational clock and the counted window
- * arrived as one sentence. The three are now three columns with three headings
- * and three reading marks, the operational one among them, so the clock that
- * belongs to the interface is visibly not one of the two that belong to the
- * program.
+ * arrived as one sentence.
+ *
+ * Naming the operational reading was not enough. A browser review found the
+ * monitor still standing beside the two program readings at the width the
+ * session was run at, where a column is read as a third fact about the
+ * program. The normal projection now leads with the two readings that are
+ * about the program — what the registrant declared, and what this Publication
+ * counted over the window — and the monitor column is carried in the developer
+ * projection, which is where the interface's own clock belongs. Nothing is
+ * deleted, and the Status surface states the same clock in either projection.
  */
 export function ProgramInstrument({
   program,
@@ -120,7 +126,7 @@ export function ProgramInstrument({
         </dl>
       </div>
 
-      <div className="overview-col" data-reading="operational">
+      <div className="overview-col dev-only" data-reading="operational">
         <div className="overview-head">
           <span className="cap">Monitor</span>
           <span className="overview-head-why">the interface’s own clock, not this program</span>

@@ -3203,8 +3203,22 @@ svg.graph .edge[data-edge-class='context'] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+/*
+ * The operational column is developer-only, so the normal projection is two
+ * readings and must be laid out as two. A third track with nothing in it would
+ * leave the two program readings crowded into two thirds of the width and a
+ * blank slot where a reader has just been told a reading lives.
+ */
+[data-audience='normal_user'] .overview[data-cols='3'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 @media (width <= 719px) {
   .overview[data-cols='3'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-audience='normal_user'] .overview[data-cols='3'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }

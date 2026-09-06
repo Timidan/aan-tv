@@ -1,6 +1,7 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList, type KeyValueEntry } from '@/components/evidence/KeyValueList.tsx';
 import { EntityName } from '@/components/explorer/EntityName.tsx';
+import { EVENT_BOUNDARY } from '@/components/explorer/EventTable.tsx';
 import { RecordMark } from '@/components/interaction/RecordMark.tsx';
 import { Instant } from '@/components/evidence/Instant.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
@@ -152,6 +153,12 @@ export function EventLimits({
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
         <h2 id={headingId}>What this event cannot say</h2>
+        {/*
+          * The bound the story used to print inside the frame. It belongs to
+          * this section, which is the one that states what the record does not
+          * carry, and it is read after the path rather than over it.
+          */}
+        <p className="sec-ink prose">{EVENT_BOUNDARY}</p>
       </div>
       {unavailable.length === 0 ? (
         <RecordMark

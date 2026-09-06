@@ -28,13 +28,26 @@ import { describeDuration, monitorFreshness } from '@/lib/format/time.ts';
  * The monitor reading links to Status, where the two clocks are drawn apart and
  * the state is explained. It is the one claim on every surface that a reader
  * has no other way to interrogate from where they are standing.
+ *
+ * Both readings are operational: they describe the interface's own clock and
+ * the boundary the page was read under, and neither is evidence about the
+ * network. The first moderated non-technical reader met them at the top of a
+ * detail surface and read `Monitor not reporting` as the program's own
+ * activity, so the strip is carried in the developer projection only. Nothing
+ * is deleted: the same two readings are one link away in the Developer view,
+ * the Status surface draws the clocks apart in either projection, and Home
+ * states source health in its own words.
  */
 export function StatusStrip({ context }: { readonly context: PageContext }) {
   const freshness = context.monitor.state === 'ok'
     ? monitorFreshness(context.monitor.value.observedAt, context.now, context.monitorMaxAgeMs)
     : null;
   return (
-    <div className="strip" role="group" aria-label="Source state and publication boundary">
+    <div
+      className="strip dev-only"
+      role="group"
+      aria-label="Source state and publication boundary"
+    >
       <a className="strip-monitor" href={href('/status', context)}>
       {context.monitor.state === 'ok' ? (
         freshness?.state === 'stale' ? (

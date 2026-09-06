@@ -309,11 +309,9 @@ describe('a queued message, said before it is tabulated', () => {
     expect(container.querySelector('.record-mark[data-state="observed"]')).not.toBeNull();
     const absent = container.querySelector('.record-mark[data-state="not_recorded"]');
     expect(absent).not.toBeNull();
-    // Contents, called method and outcome are three separate absences, and the
-    // mark names each of them rather than claiming anything was decoded.
-    expect(absent?.textContent).toContain('Message contents not recorded');
-    expect(absent?.textContent).toContain('Called method not recorded');
-    expect(absent?.textContent).toContain('Outcome not recorded');
+    // Contents, method and outcome are three separate absences, and the mark
+    // names each of them rather than claiming anything was decoded.
+    expect(absent?.textContent).toContain('Contents, method, and outcome not recorded');
     expect(container.querySelectorAll('p:not(.record-mark-note)')).toHaveLength(0);
 
     const bound = render(<QueuedMessageBound />).container;

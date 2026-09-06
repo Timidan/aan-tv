@@ -21,6 +21,11 @@ import { EDGE_CLASSES } from '@/lib/provenance/edge-class.ts';
  * names each absence as the source leaves it — contents, called method and
  * outcome are three separate things the capture does not hold.
  *
+ * The two marks are one short line each. They carried the same sentences the
+ * disclosure under the frame carries, and at 390px that prose, not the path,
+ * was the opening screen. The three absences are still three words, and the
+ * wording that bounds them is directly under the frame.
+ *
  * Nothing here is derived beyond what the object already carries. The stages
  * are read off the object's own nodes and edges; when the object is not that
  * shape the path is not drawn at all, because a three-step account of a
@@ -142,8 +147,7 @@ export function QueuedMessageFlow({
     <div className="story" id={headingId}>
       <RecordMark
         state="observed"
-        note={'The source recorded that a message was put on the queue, and the two addresses '
-          + 'it named.'}
+        note="Queued message recorded, with its source and its destination."
       />
 
       <FlowDiagram
@@ -154,8 +158,7 @@ export function QueuedMessageFlow({
 
       <RecordMark
         state="not_recorded"
-        note={'Message contents not recorded. Called method not recorded. Outcome not '
-          + 'recorded. Nothing is written in place of any of them.'}
+        note="Contents, method, and outcome not recorded."
       />
     </div>
   );

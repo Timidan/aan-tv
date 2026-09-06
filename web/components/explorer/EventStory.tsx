@@ -1,9 +1,9 @@
 import { entityPath } from '@/components/explorer/EntityName.tsx';
-import { EVENT_BOUNDARY } from '@/components/explorer/EventTable.tsx';
 import { FlowDiagram, type FlowStage } from '@/components/instrument/FlowDiagram.tsx';
 import { RecordMark } from '@/components/interaction/RecordMark.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import type { ActivityEvent, EntityRef } from '@/lib/api/activity.ts';
+import { readableInstant } from '@/lib/format/time.ts';
 
 /**
  * One typed event, said as a picture before it is said as a table.
@@ -29,6 +29,17 @@ import type { ActivityEvent, EntityRef } from '@/lib/api/activity.ts';
  * open in the frame, which pushed the path itself off a 390px screen. The mark
  * over it says the capture holds that text and nothing more. It is not a
  * summary, because no summary of it is recorded and this page writes none.
+ *
+ * The middle stage now says when, not where. It carried the block number, which
+ * is where the source keeps the row and means nothing to a reader who has not
+ * been told what a block is, while the one fact they were asked for — the exact
+ * time — sat in the rail below the fold. The block is unchanged as a rail
+ * reading and in the field list, both of them under the frame.
+ *
+ * The marks are one short line each. They carried the full boundary wording and
+ * a sentence of methodology, which at 390px was most of the opening screen and
+ * left the path itself below it. The bound they used to print is stated under
+ * the mark that carries it, on the section that says what the event cannot say.
  */
 
 /** The other party, and how the record names it. */
@@ -69,8 +80,8 @@ export function EventStory({
     {
       key: 'action',
       label: event.actionLabel,
-      caption: 'is what the source called the action, at block '
-        + String(event.blockNumber) + '.',
+      caption: 'is what the source called the action, at '
+        + readableInstant(event.occurredAt) + '.',
       icon: 'record',
     },
     other === null
@@ -91,7 +102,7 @@ export function EventStory({
 
   return (
     <div className="story">
-      <RecordMark state="observed" note={EVENT_BOUNDARY} />
+      <RecordMark state="observed" note="Typed event recorded by the source." />
 
       <FlowDiagram
         stages={stages}
@@ -102,14 +113,12 @@ export function EventStory({
       {event.details.content === null ? (
         <RecordMark
           state="not_recorded"
-          note={'Message contents not recorded. The capture holds none for this record, '
-            + 'and nothing is written in its place.'}
+          note="Message contents not recorded; nothing is written in their place."
         />
       ) : (
         <RecordMark
           state="recorded"
-          note={'The capture holds the original message this record carried. It is the source '
-            + 'text as written. What it means was not recorded, and none is written here.'}
+          note="Original message recorded; meaning not decoded."
         >
           <details className="disclosure">
             <summary>Read original message</summary>
