@@ -2685,6 +2685,17 @@ svg.graph .edge[data-edge-class='context'] {
     grid-column: 2;
     grid-row: 3;
   }
+
+  /*
+   * The lane note is placed with the rest of the text. Without a column it
+   * auto-placed into the icon's `auto` track, which then widened to fit
+   * "Private, never published" and left the label breaking mid-word in what
+   * was left of the row.
+   */
+  .flow-lane {
+    grid-column: 2;
+    grid-row: 4;
+  }
 }
 
 /* A three-reading overview: declared, observed, and the interface's own clock. */
