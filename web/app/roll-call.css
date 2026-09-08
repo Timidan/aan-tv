@@ -1,4 +1,7 @@
 .roll-call {
+  --rc-ink-3: var(--aan-bone-3);
+  --rc-ink-2: var(--aan-bone-2);
+  --rc-ground-2: var(--aan-ground-2);
   --rc-ground: var(--aan-black);
   --rc-ink: #f2efe8;
   --rc-rule: var(--aan-rule);
