@@ -132,20 +132,6 @@ describe('home is the roll call, and it accounts for what it leaves out', () => 
     for (const count of counts) expect(count).not.toBe('Not read');
   });
 
-  it('states the same readings to a normal reader and a developer', async () => {
-    const normal = await renderHome();
-    const developer = await renderHome({ view: 'developer' });
-    // The register, the three observed states and the declared total.
-    const readings = (container: HTMLElement) => [
-      container.querySelector('.rc-register-n')?.textContent ?? '',
-      ...[...container.querySelectorAll('.rc-st .rc-n b')].map((node) => node.textContent ?? ''),
-    ];
-    expect(readings(normal.container)).toEqual(readings(developer.container));
-    expect(readings(normal.container)[0]).not.toBe('');
-    // And every series the page does resolve, in the same order for both.
-    expect(seriesIds(normal.container)).toEqual(seriesIds(developer.container));
-    expect(seriesIds(normal.container).length).toBeGreaterThan(0);
-  });
 
   it('states no series the declared selections did not name', async () => {
     const { container } = await renderHome();
@@ -209,12 +195,6 @@ describe('coverage stays the complete record', () => {
     expect(container.querySelectorAll('li.measure').length).toBe(fixtureSignals.length);
   });
 
-  it('renders the same complete record for a normal reader and a developer', async () => {
-    const normal = await renderCoverage();
-    const developer = await renderCoverage({ view: 'developer' });
-    expect(seriesIds(normal.container).length).toBe(fixtureSignals.length);
-    expect(seriesIds(normal.container)).toEqual(seriesIds(developer.container));
-  });
 
   it('renders narrower lenses Home does not show', async () => {
     const { container } = await renderCoverage();

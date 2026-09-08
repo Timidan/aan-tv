@@ -40,9 +40,7 @@ export function DecodingState({
             {decoded ? 'Decoded' : 'Undecoded'}
           </span>
           {payload === undefined ? null : (
-            <span className="cap dev-only">
-              {payload.key + ' · ' + payload.state + ' · ' + payload.reasonCode}
-            </span>
+            <span className="cap">{payload.key + ' · ' + payload.state + ' · ' + payload.reasonCode}</span>
           )}
         </div>
 

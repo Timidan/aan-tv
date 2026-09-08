@@ -10,7 +10,6 @@ import {
   ProgramObservations,
 } from '@/components/program/ProgramDossier.tsx';
 import { IDENTITY_TEXT, ProgramInstrument } from '@/components/program/ProgramInstrument.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -21,44 +20,15 @@ import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-cont
 import { readEvidence } from '@/lib/api/read.ts';
 import { formatCount } from '@/lib/format/measure.ts';
 import { shortenIdentifier } from '@/lib/format/identifier.ts';
-import { describeDuration, monitorFreshness, windowDays, windowLabel } from '@/lib/format/time.ts';
+import { windowDays, windowLabel } from '@/lib/format/time.ts';
 import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
-/**
- * One Program.
- *
- * A registered program carries what its registrant declared and what the
- * capture observed inside two windows. An observed program the registry never
- * declared carries its identity and the events that name it, and says that no
- * window record exists for it rather than drawing zeros.
- */
+/** One Program: what its registrant declared, what the capture observed, and the events that name it. */
 
 export const dynamic = 'force-dynamic';
 
 const PROGRAM_ID = /^0x[a-f0-9]{64}$/;
 const EVENT_PAGE = 25;
-
-/**
- * What the live monitor last reported about itself, in one line.
- *
- * The first moderated reader carried the monitor chip in the shell into the
- * counted window and read the two as one sentence. The reading is repeated here
- * on purpose, in its own marked column beside the two that belong to the
- * program, because the way to stop a reader merging three facts is to show
- * them as three, not to hide one of them.
- */
-function monitorState(context: Awaited<ReturnType<typeof resolvePageContext>>): string | null {
-  if (context.monitor.state !== 'ok') return null;
-  const freshness = monitorFreshness(
-    context.monitor.value.observedAt,
-    context.now,
-    context.monitorMaxAgeMs,
-  );
-  if (freshness.state === 'stale') {
-    return 'Not reporting · last check ' + describeDuration(freshness.ageMs) + ' ago';
-  }
-  return context.monitor.value.state.split('_').join(' ');
-}
 
 export async function generateMetadata({
   params,
@@ -119,7 +89,6 @@ export default async function ProgramPage({
       || event.relatedEntities.some((entity) => entity.entityId === programId))
     : [];
   const link = (path: string) => href(path, context);
-  const monitorReading = monitorState(context);
 
   return (
     <PageShell
@@ -130,7 +99,6 @@ export default async function ProgramPage({
       section="/programs"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/programs/[programId]"
           eyebrow="Programs · Program"
           headline={record === null ? <>One program</> : <>“{record.displayName}”</>}
@@ -149,7 +117,6 @@ export default async function ProgramPage({
               windowDays={program.state === 'ok'
                 ? windowDays(program.value.evidence.windows.current)
                 : null}
-              monitor={monitorReading}
             />
           )}
           panels={[
@@ -176,13 +143,6 @@ export default async function ProgramPage({
             },
           ]}
           panelsLabel="Readings on this program"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath={'/programs/' + encodeURIComponent(programId)}
-              pin={context.pin}
-            />
-          }
         />
       }
     >
@@ -246,7 +206,7 @@ export default async function ProgramPage({
           emptySentence="None in this Publication."
           publicationHref={(publicationId) =>
             href('/', { ...context, pin: publicationId })}
-          audience={context.audience}
+          audience="normal_user"
         />
       ) : (
         <div className="region">

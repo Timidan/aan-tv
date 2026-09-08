@@ -1,7 +1,5 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
 import { CapabilityMatrix } from '@/components/coverage/CapabilityMatrix.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -70,7 +68,6 @@ export default async function CoveragePage({
       path="/coverage"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/coverage"
           eyebrow="Coverage"
           headline={<>What the capture<br />can and cannot<br />answer</>}
@@ -119,9 +116,6 @@ export default async function CoveragePage({
             },
           ]}
           panelsLabel="Readings on the capability contract"
-          controls={
-            <AudienceSwitch audience={context.audience} basePath="/coverage" pin={context.pin} />
-          }
         />
       }
     >
@@ -150,7 +144,6 @@ export default async function CoveragePage({
                       <th scope="col">Capability</th>
                       <th scope="col">State</th>
                       <th scope="col">What that means</th>
-                      <th scope="col" className="dev-only">Reason code</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -170,32 +163,11 @@ export default async function CoveragePage({
                           {CAPABILITY_STATE_TEXT[capability.state]
                             ?? 'State recorded by the probe.'}
                         </td>
-                        <td className="dev-only">{capability.reasonCode}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
 
-                <div className="proof-block dev-only" style={{ marginTop: '14px' }}>
-                  <span className="cap">Source schema · SHA-256</span>
-                  <Identifier
-                    value={coverage.value.data.schemaSha256}
-                    label="Source schema hash"
-                    kind="proof"
-                  />
-                  <span className="cap">Probe query set · SHA-256</span>
-                  <Identifier
-                    value={coverage.value.data.querySetSha256}
-                    label="Query set hash"
-                    kind="proof"
-                  />
-                  <span className="cap">Coverage contract · SHA-256</span>
-                  <Identifier
-                    value={coverage.value.data.coverageContractSha256}
-                    label="Coverage contract hash"
-                    kind="proof"
-                  />
-                </div>
               </div>
             </details>
           </section>

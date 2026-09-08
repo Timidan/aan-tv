@@ -29,7 +29,6 @@ export default function NotFound() {
   return (
     <div data-audience="normal_user">
       <SurfaceHeader
-        context={null}
         route="/not-found"
         eyebrow="Not found"
         headline={<>No such record</>}

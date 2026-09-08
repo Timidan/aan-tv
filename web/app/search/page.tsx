@@ -1,6 +1,5 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { SearchForm, SEARCH_SCOPE_SENTENCE } from '@/components/explorer/SearchForm.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -58,7 +57,6 @@ export default async function SearchPage({
       path="/search"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/search"
           eyebrow="Search"
           headline={query === '' ? <>Find a record</> : <>Results for<br />“{query}”</>}
@@ -91,14 +89,6 @@ export default async function SearchPage({
             },
           ]}
           panelsLabel="Search readings"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath="/search"
-              pin={context.pin}
-              keep={query === '' ? {} : { q: query }}
-            />
-          }
         />
       }
     >

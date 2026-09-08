@@ -276,7 +276,7 @@ export default async function HomePage({
   }));
 
   return (
-    <div className="roll-call" data-audience={context.audience}>
+    <div className="roll-call">
       <RoomNav
         monitor={monitor.state === 'ok' ? monitor.value.state : null}
         cutoffBlock={network.state === 'ok' ? formatCount(network.value.evidence.cutoffBlock) : null}

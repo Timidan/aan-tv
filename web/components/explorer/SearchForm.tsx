@@ -18,7 +18,7 @@ export function SearchForm({
   id = 'aan-search',
   compact = false,
 }: {
-  readonly context: Pick<PageContext, 'pin' | 'audience'>;
+  readonly context: Pick<PageContext, 'pin'>;
   readonly query?: string;
   readonly id?: string;
   /** The landing's form: one line, the scope spoken rather than printed. */
@@ -29,9 +29,6 @@ export function SearchForm({
       {context.pin === undefined
         ? null
         : <input type="hidden" name="publication" value={context.pin} />}
-      {context.audience === 'developer'
-        ? <input type="hidden" name="view" value="developer" />
-        : null}
       <label className={compact ? 'sr-only' : 'cap'} htmlFor={id}>
         {compact ? 'Search this Publication. ' + SEARCH_SCOPE_SENTENCE : 'Search this Publication'}
       </label>

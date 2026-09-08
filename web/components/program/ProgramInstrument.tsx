@@ -1,4 +1,3 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { Instant } from '@/components/evidence/Instant.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import type { Program } from '@/lib/api/activity.ts';
@@ -33,14 +32,11 @@ import type { Program } from '@/lib/api/activity.ts';
 export function ProgramInstrument({
   program,
   windowDays,
-  monitor,
   headingId = domId('program-instrument'),
 }: {
   readonly program: Program | null;
   /** Whole days in the current window, read from the Publication. */
   readonly windowDays: number | null;
-  /** What the live monitor last reported about itself. Never about a program. */
-  readonly monitor: string | null;
   readonly headingId?: string;
 }) {
   if (program === null) {
@@ -64,18 +60,6 @@ export function ProgramInstrument({
         <div className="kv">
           <dt>Declared status</dt>
           <dd>{program.lifecycleStatus ?? 'none declared'}</dd>
-        </div>
-        <div className="kv dev-only">
-          <dt>Declared owner</dt>
-          <dd>
-            {program.declaredOwner === null
-              ? 'none declared'
-              : <Identifier value={program.declaredOwner} label="Declared owner address" />}
-          </dd>
-        </div>
-        <div className="kv dev-only">
-          <dt>Program ID</dt>
-          <dd><Identifier value={program.programId} label="Program ID" /></dd>
         </div>
         </dl>
       </div>
@@ -126,22 +110,6 @@ export function ProgramInstrument({
         </dl>
       </div>
 
-      <div className="overview-col dev-only" data-reading="operational">
-        <div className="overview-head">
-          <span className="cap">Monitor</span>
-          <span className="overview-head-why">the interface’s own clock, not this program</span>
-        </div>
-        <dl>
-        <div className="kv">
-          <dt>Last reported</dt>
-          <dd>{monitor ?? 'Monitor state not read'}</dd>
-        </div>
-        <div className="kv">
-          <dt>What it measures</dt>
-          <dd>Whether AAN-TV is still checking the source. No figure beside it.</dd>
-        </div>
-        </dl>
-      </div>
     </figure>
   );
 }

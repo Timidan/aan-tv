@@ -1,7 +1,6 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { LastActivity } from '@/components/evidence/LastActivity.tsx';
 import { RegistryField } from '@/components/home/RegistryField.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -62,7 +61,6 @@ export default async function NetworkPage({
       path="/network"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/network"
           eyebrow="Network"
           headline={<>The whole<br />register</>}
@@ -112,9 +110,6 @@ export default async function NetworkPage({
             },
           ]}
           panelsLabel="Readings on the captured registry"
-          controls={
-            <AudienceSwitch audience={context.audience} basePath="/network" pin={context.pin} />
-          }
         />
       }
     >
@@ -183,32 +178,6 @@ export default async function NetworkPage({
             </p>
           </section>
 
-          <section className="region" aria-labelledby="aan-network-proof">
-            <div className="region-head">
-              <h2 id="aan-network-proof">Check this snapshot</h2>
-            </div>
-            <details className="disclosure">
-              <summary>The Publication boundary and the snapshot inputs</summary>
-              <div className="disclosure-body">
-                {network.state === 'ok' ? (
-                  <dl className="dev-only">
-                    {network.value.data.digests.map((digest) => (
-                      <div className="kv" key={digest.name}>
-                        <dt>{digest.name}</dt>
-                        <dd>
-                          <Identifier
-                            value={digest.sha256}
-                            label={digest.name + ' hash'}
-                            kind="proof"
-                          />
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : null}
-              </div>
-            </details>
-          </section>
         </>
       ) : (
         <div className="region">

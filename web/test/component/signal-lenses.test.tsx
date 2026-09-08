@@ -59,14 +59,6 @@ describe('signal family panel', () => {
     expect(totals).toEqual([...totals].sort());
   });
 
-  it('lists every signal in the family with its lens at developer density', () => {
-    const { container } = render(
-      <SignalFamilyPanel family="activity" signals={coverage.signals} scopeLabel="Current window" />,
-    );
-    const breakdown = container.querySelector('.proof-block.dev-only');
-    expect(breakdown?.textContent).toContain('Every observation in the window');
-    expect(breakdown?.textContent).toContain('Upstream origin wallet initiated');
-  });
 });
 
 describe('unavailable signal copy', () => {

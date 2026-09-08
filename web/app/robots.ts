@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 export default function robots(): MetadataRoute.Robots {
   const origin = resolvePublicOriginConfig();
   return {
-    rules: [{ userAgent: '*', allow: '/', disallow: ['/search', '/*?*publication=', '/*?*view='] }],
+    rules: [{ userAgent: '*', allow: '/', disallow: ['/search', '/*?*publication='] }],
     ...(origin.configured ? { sitemap: origin.origin + '/sitemap.xml' } : {}),
   };
 }

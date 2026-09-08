@@ -29,7 +29,7 @@ export function EvidenceUnavailable({
   readonly what: string;
 }) {
   if (result.reason === 'evidence_withheld') {
-    return <WithheldState detail={result.detail} />;
+    return <WithheldState />;
   }
   return <UnavailableState result={result} heading={heading} what={what} />;
 }

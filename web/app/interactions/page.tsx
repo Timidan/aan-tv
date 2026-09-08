@@ -1,5 +1,4 @@
 import { EventTable } from '@/components/explorer/EventTable.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -53,7 +52,6 @@ export default async function InteractionsPage({
       path="/interactions"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/interactions"
           eyebrow="Interactions"
           headline={<>What happened,<br />and who did it</>}
@@ -95,14 +93,6 @@ export default async function InteractionsPage({
             },
           ]}
           panelsLabel="Readings on the event feed"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath="/interactions"
-              pin={context.pin}
-              keep={cursor === undefined ? {} : { cursor }}
-            />
-          }
         />
       }
     >

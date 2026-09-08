@@ -181,7 +181,6 @@ export function EventLimits({
                     <span className="cap">{record.name}</span>
                     <span>
                       {record.state.split('_').join(' ')}
-                      <span className="cap dev-only">{' · ' + record.reasonCode}</span>
                     </span>
                   </li>
                 ))}

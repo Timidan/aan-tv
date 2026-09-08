@@ -316,73 +316,22 @@ describe('navigation marks where a reader is', () => {
 });
 
 describe('a pinned Publication and a projection survive navigation', () => {
-  const pinned = { publication: FIXTURE_PUBLICATION_ID, view: 'developer' } as const;
+  const pinned = { publication: FIXTURE_PUBLICATION_ID } as const;
 
-  it.each(ALL_PATHS)('carries both across every internal link on %s', async (key) => {
+  it.each(ALL_PATHS)('carries the pin across every internal link on %s', async (key) => {
     const { container } = await renderPath(key, pinned);
-    // The audience switch is the one control whose job is to change the
-    // projection, so it is the one place a `view` may differ. It must still
-    // carry the pin, which is checked with every other link below.
-    const switching = new Set(
-      Array.from(container.querySelectorAll('.audience-switch a[href]'))
-        .map((a) => a.getAttribute('href') ?? ''),
-    );
-    // Exactly one link is allowed to drop the pin: the exit from a pinned
-    // reading back to the current Publication. It is marked so that a link
-    // that drops the pin by accident still fails this test.
     const leaving = new Set(
       Array.from(container.querySelectorAll('a[data-drops-pin="true"][href]'))
         .map((a) => a.getAttribute('href') ?? ''),
     );
     const droppedPin: string[] = [];
-    const droppedView: string[] = [];
     for (const target of internalTargets(container)) {
-      const query = queryOf(target);
-      // Every link states a Publication. A link that pins a different one is
-      // choosing it on purpose: a correction notice points at what it corrects.
-      if (query.get('publication') === null && !leaving.has(target)) droppedPin.push(target);
-      if (!switching.has(target) && query.get('view') !== 'developer') {
-        droppedView.push(target);
-      }
+      if (queryOf(target).get('publication') === null && !leaving.has(target)) droppedPin.push(target);
     }
     expect(droppedPin).toEqual([]);
-    expect(droppedView).toEqual([]);
   });
 });
 
-describe('a reading position survives the audience switch', () => {
-  const cases: readonly { readonly key: string; readonly params: SearchInput }[] = [
-    { key: '/interactions', params: { cursor: 'cursor-2' } },
-    { key: '/editions', params: { cursor: 'cursor-2' } },
-    { key: '/corrections', params: { cursor: 'cursor-2' } },
-    { key: '/programs', params: { filter: 'observed', order: 'program_id' } },
-  ];
-
-  it.each(cases)('keeps $params on $key', async ({ key, params }) => {
-    const { container } = await renderPath(key, params);
-      const switchLinks = Array.from(
-        container.querySelectorAll('.audience-switch a[href]'),
-      ).map((a) => a.getAttribute('href') ?? '');
-      expect(switchLinks.length).toBeGreaterThan(0);
-      for (const target of switchLinks) {
-        const query = queryOf(target);
-        for (const [name, value] of Object.entries(params)) {
-          // Changing projection is a density choice. It must not also return a
-          // reader to the first page or to a list they did not ask for.
-          expect(query.get(name)).toBe(value);
-        }
-      }
-  });
-
-  it.each(DYNAMIC_PATHS)('points the audience switch at %s itself', async (key) => {
-    const { container } = await renderPath(key);
-      const switchLinks = Array.from(
-        container.querySelectorAll('.audience-switch a[href]'),
-      ).map((a) => pathOf(a.getAttribute('href') ?? ''));
-      expect(switchLinks.length).toBeGreaterThan(0);
-      for (const target of switchLinks) expect(target).toBe(SURFACES[key]!.path);
-  });
-});
 
 describe('dynamic paths are built from encoded identifiers', () => {
   it('encodes the identifier a row links to', async () => {

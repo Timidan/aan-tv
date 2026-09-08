@@ -1,6 +1,5 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { Instant } from '@/components/evidence/Instant.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EmptyState } from '@/components/states/EmptyState.tsx';
@@ -65,7 +64,6 @@ export default async function AgentsPage({
       path="/agents"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/agents"
           eyebrow="Agents"
           headline={<>Every registered<br />participant</>}
@@ -99,14 +97,6 @@ export default async function AgentsPage({
             },
           ]}
           panelsLabel="Readings on the participant register"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath="/agents"
-              pin={context.pin}
-              keep={cursor === undefined ? {} : { cursor }}
-            />
-          }
         />
       }
     >

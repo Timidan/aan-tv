@@ -282,7 +282,7 @@ describe('structure every surface must hold', () => {
 
   it('names each control group and marks the active link as the current page', async () => {
     stubReadInterface();
-    const { container } = render(await NetworkPage({ searchParams: search() }));
+    const { container } = render(await ProgramsPage({ searchParams: search() }));
     const groups = [...container.querySelectorAll('nav.control-group')];
     expect(groups.length).toBeGreaterThan(0);
     for (const group of groups) {

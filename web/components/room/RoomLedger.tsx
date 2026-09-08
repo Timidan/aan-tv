@@ -183,11 +183,6 @@ function ConcentrationLine({
               ? formatCount(measure.numerator) + ' of ' + formatCount(measure.denominator)
               : 'no measurement'}
       </span>
-      {signal === null ? null : (
-        <span className="cap dev-only">
-          {signal.state + ' · registry snapshot · ' + signal.derivation.ruleName}
-        </span>
-      )}
     </li>
   );
 }

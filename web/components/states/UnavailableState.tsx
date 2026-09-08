@@ -37,10 +37,6 @@ export function UnavailableState({
         No count, window or claim is shown in its place. A read that did not produce evidence is
         never converted into a zero.
       </p>
-      <p className="cap dev-only">{'reason ' + result.reason}</p>
-      <p className="sec-ink dev-only" style={{ fontSize: '13px' }}>
-        {result.detail}
-      </p>
     </StateBlock>
   );
 }
@@ -54,18 +50,15 @@ export function UnavailableState({
 export function UnavailableMeasure({
   name,
   reason,
-  reasonCode,
 }: {
   readonly name: string;
   readonly reason: string;
-  readonly reasonCode: string;
 }) {
   return (
     <li className="measure">
       <span className="name">{name}</span>
       <span className="tag tag-unknown">Unavailable</span>
       <span className="why">{reason}</span>
-      <span className="cap dev-only">{'reason_code ' + reasonCode}</span>
     </li>
   );
 }

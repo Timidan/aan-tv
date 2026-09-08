@@ -140,10 +140,9 @@ export function SignalFamilyPanel({
             {'This family also carries ' + formatCount(narrower.length) + ' '}
             {narrower.length === 1 ? 'narrower lens' : 'narrower lenses'}
             {'. Each one counts a named part of the same window, so it is listed under the set '
-              + 'it counted rather than under the metric alone. They are shown at developer '
-              + 'density, and none of them is the total above.'}
+              + 'it counted rather than under the metric alone. None of them is the total above.'}
           </p>
-          <div className="dev-only">
+          <div>
             <MeasureGrid>
               {narrower.map((signal) => (
                 <SignalTile key={signal.observationId} signal={signal} scopeLabel={scopeLabel} />
@@ -153,7 +152,9 @@ export function SignalFamilyPanel({
         </>
       )}
 
-      <div className="proof-block dev-only">
+      <details className="disclosure">
+        <summary>{overview ? 'The signals shown above, with their lens' : 'Every signal in this family, with its lens'}</summary>
+        <div className="proof-block">
         <span className="cap">
           {overview
             ? 'The signals shown above, with their lens'
@@ -179,6 +180,7 @@ export function SignalFamilyPanel({
           ))}
         </dl>
       </div>
+      </details>
     </section>
   );
 }
@@ -222,7 +224,6 @@ export function SignalTile({
         name={name}
         scope={scope}
         reason={unavailableReason(signal)}
-        reasonCode={signal.reasonCodes.join(', ')}
         series={signal.seriesId}
       />
     );
@@ -280,13 +281,6 @@ function ComparisonTile({
       <span className="name">{signalTileName(signal)}</span>
       <span className="scope">{scope}</span>
       <span className="why">{comparisonSentence(measure)}</span>
-      {measure.membershipChange === null ? null : (
-        <span className="why dev-only">
-          {'Membership: ' + formatCount(measure.membershipChange.entered) + ' entered, '
-            + formatCount(measure.membershipChange.retained) + ' retained, '
-            + formatCount(measure.membershipChange.exited) + ' exited.'}
-        </span>
-      )}
     </li>
   );
 }

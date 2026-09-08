@@ -1,4 +1,3 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { evidenceRefHref, type EditorialEvidenceRef } from '@/lib/api/editorial.ts';
 import type { AudienceKind } from '@/lib/explanation/model.ts';
 
@@ -46,11 +45,6 @@ export function EvidenceRefList({
                   This reference has no surface here. It is quoted by its identifier.
                 </span>
               ) : null}
-              <span className="cap dev-only">
-                <Identifier value={ref.id} label={ref.kind + ' identifier'} head={8} tail={8} />
-                {' in '}
-                <Identifier value={ref.publicationId} label="Publication" kind="proof" />
-              </span>
             </li>
           );
         })}

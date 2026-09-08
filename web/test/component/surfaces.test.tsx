@@ -62,7 +62,6 @@ describe('measures', () => {
       <UnavailableMeasureTile
         name="Chat messages"
         reason="This channel is outside the capture contract."
-        reasonCode="expression_source_not_captured"
       />,
     );
     expect(screen.getByText('No measurement')).toBeDefined();

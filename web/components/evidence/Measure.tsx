@@ -48,13 +48,11 @@ export function MeasureTile({
 export function UnavailableMeasureTile({
   name,
   reason,
-  reasonCode,
   scope,
   series,
 }: {
   readonly name: string;
   readonly reason: string;
-  readonly reasonCode: string;
   readonly scope?: string;
   readonly series?: string | undefined;
 }) {
@@ -68,7 +66,6 @@ export function UnavailableMeasureTile({
       <span className="name">{name}</span>
       {scope === undefined ? null : <span className="scope">{scope}</span>}
       <span className="why">{reason}</span>
-      <span className="cap dev-only">{'reason_code ' + reasonCode}</span>
     </li>
   );
 }

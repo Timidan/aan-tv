@@ -102,7 +102,7 @@ describe('crawl files', () => {
     vi.stubEnv('AAN_WEB_BASE_URL', '');
     const bare = robots();
     expect(bare.rules).toEqual([
-      { userAgent: '*', allow: '/', disallow: ['/search', '/*?*publication=', '/*?*view='] },
+      { userAgent: '*', allow: '/', disallow: ['/search', '/*?*publication='] },
     ]);
     expect(bare.sitemap).toBeUndefined();
 

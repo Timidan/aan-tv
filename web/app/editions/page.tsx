@@ -1,6 +1,5 @@
 import { EDITION_BOUNDARY_BRIEF } from '@/components/edition/EditionHeader.tsx';
 import { EditionIndex, EditionLead } from '@/components/edition/EditionIndex.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -52,7 +51,6 @@ export default async function EditionsPage({
       path="/editions"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/editions"
           eyebrow="Editions"
           headline={<>What a person<br />concluded, and<br />from what</>}
@@ -89,14 +87,6 @@ export default async function EditionsPage({
             },
           ]}
           panelsLabel="Readings on this page of Editions"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath="/editions"
-              pin={context.pin}
-              keep={{ cursor }}
-            />
-          }
         />
       }
     >

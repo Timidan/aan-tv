@@ -1,7 +1,6 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { StaleMonitorState } from '@/components/states/StaleMonitorState.tsx';
@@ -62,7 +61,6 @@ export default async function StatusPage({
       path="/status"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/status"
           eyebrow="Status"
           headline={<>Live monitor,<br />and published<br />evidence</>}
@@ -114,9 +112,6 @@ export default async function StatusPage({
             },
           ]}
           panelsLabel="Operational readings and the sealed capture state"
-          controls={
-            <AudienceSwitch audience={context.audience} basePath="/status" pin={context.pin} />
-          }
         />
       }
     >

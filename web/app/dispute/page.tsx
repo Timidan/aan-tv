@@ -2,7 +2,6 @@ import { lookUpReceiptAction, submitDisputeAction } from '@/app/dispute/actions.
 import { DisputeForm } from '@/components/dispute/DisputeForm.tsx';
 import { ReceiptLookup } from '@/components/dispute/ReceiptLookup.tsx';
 import { IntakeFlow } from '@/components/dispute/IntakeFlow.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { StateBlock } from '@/components/states/StateBlock.tsx';
@@ -63,7 +62,6 @@ export default async function DisputePage({
       path="/dispute"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/dispute"
           eyebrow="Dispute"
           headline={<>Something here<br />is wrong</>}
@@ -99,18 +97,6 @@ export default async function DisputePage({
             },
           ]}
           panelsLabel="What this deployment accepts"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath="/dispute"
-              pin={context.pin}
-              keep={{
-                case: caseId,
-                kind: param(params, 'kind'),
-                target: param(params, 'target'),
-              }}
-            />
-          }
         />
       }
     >

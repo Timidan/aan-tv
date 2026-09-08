@@ -1,4 +1,3 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { monitorStateMeaning } from '@/components/status/MonitorStateBadge.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import type { EvidenceClock, LiveMonitorClock } from '@/lib/api/model.ts';
@@ -69,16 +68,6 @@ export function ClockPair({
           )}
           {evidence === null ? null : (
             <>
-              <span className="cap dev-only">
-                {'manifest.core.json · evidence.observed_at'}
-              </span>
-              <span className="cap dev-only">
-                {'evidence.cutoff_block ' + String(evidence.cutoffBlock)}
-              </span>
-              <span className="cap dev-only">
-                {'evidence.attempt_id '}
-                <Identifier value={evidence.attemptId} label="Attempt" />
-              </span>
             </>
           )}
         </li>
@@ -129,15 +118,6 @@ function MonitorAge({
         </span>
       ) : null}
       {compact ? null : <span className="why">{monitorStateMeaning(monitor.state)}</span>}
-      <span className="cap dev-only">
-        {'operational status · state ' + monitor.state}
-      </span>
-      {monitor.reasonCodes.length > 0 ? (
-        <span className="cap dev-only">{'reason_codes ' + monitor.reasonCodes.join(', ')}</span>
-      ) : null}
-      <span className="cap dev-only">
-        {'projected: current_publication_id · publication_evidence_cutoff_block'}
-      </span>
     </>
   );
 }

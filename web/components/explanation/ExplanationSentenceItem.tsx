@@ -1,4 +1,3 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
 import type {
   EvidenceCatalogEntry,
   ExplanationLimitation,
@@ -49,10 +48,6 @@ export function ExplanationSentenceItem({
   return (
     <li className="claim" id={elementId}>
       <div className="claim-head">
-        <span className="claim-id dev-only">
-          <Identifier value={sentence.claimId} label="Claim" head={6} tail={6} />
-        </span>
-        <span className="cap dev-only">{sentence.templateId}</span>
       </div>
 
       <p>{sentence.text}</p>
@@ -100,7 +95,6 @@ export function ExplanationSentenceItem({
               {sentence.evidenceRefIds.map((refId) => (
                 <EvidenceReference
                   key={refId}
-                  refId={refId}
                   entry={catalog?.get(refId)}
                   evidenceHref={evidenceHref}
                 />
@@ -108,10 +102,6 @@ export function ExplanationSentenceItem({
             </ul>
           </div>
 
-          <div className="dev-only">
-            <span className="cap">Sentence</span>
-            <Identifier value={sentence.sentenceId} label="Sentence ID" head={8} tail={8} />
-          </div>
         </div>
       </details>
     </li>
@@ -119,11 +109,9 @@ export function ExplanationSentenceItem({
 }
 
 function EvidenceReference({
-  refId,
   entry,
   evidenceHref,
 }: {
-  readonly refId: string;
   readonly entry: EvidenceCatalogEntry | undefined;
   readonly evidenceHref?:
     | ((target: { readonly kind: string; readonly id: string }) => string | null)
@@ -137,9 +125,6 @@ function EvidenceReference({
           {'This reference is not in the explanation’s own catalog, so nothing is described '
             + 'for it here.'}
         </span>
-        <span className="cap dev-only">
-          <Identifier value={refId} label="Evidence reference" head={8} tail={8} />
-        </span>
       </li>
     );
   }
@@ -152,17 +137,6 @@ function EvidenceReference({
     <li>
       <span className="cap">{entry.kind.split('_').join(' ')}</span>
       <span>{target === null ? entry.description : <a href={target}>{entry.description}</a>}</span>
-      {entry.locator === null ? null : (
-        <span className="cap dev-only">{entry.locator}</span>
-      )}
-      {entry.digest === null ? null : (
-        <span className="cap dev-only">
-          <Identifier value={entry.digest} label="Evidence digest" kind="proof" />
-        </span>
-      )}
-      <span className="cap dev-only">
-        <Identifier value={entry.evidenceRefId} label="Evidence reference" head={8} tail={8} />
-      </span>
     </li>
   );
 }

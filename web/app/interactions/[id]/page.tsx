@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation';
 
-import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { ExplanationPanel } from '@/components/explanation/ExplanationPanel.tsx';
 import { TraceDiagram } from '@/components/graph/TraceDiagram.tsx';
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
@@ -12,7 +11,6 @@ import {
   type ResolvedActor,
 } from '@/components/interaction/QueuedMessageFlow.tsx';
 import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EventStory } from '@/components/explorer/EventStory.tsx';
@@ -189,7 +187,6 @@ export default async function InteractionPage({
       section="/interactions"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/interactions/[id]"
           eyebrow={isCluster ? 'Context cluster' : 'Interaction'}
           headline={kindText === null ? <>One observed object</> : <>{kindText.label}</>}
@@ -228,13 +225,6 @@ export default async function InteractionPage({
             },
           ]}
           panelsLabel="Readings on this object"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath={'/interactions/' + encodeURIComponent(traceId)}
-              pin={context.pin}
-            />
-          }
         />
       }
     >
@@ -279,7 +269,7 @@ export default async function InteractionPage({
       ) : (
         <ExplanationPanel
           explanation={explanation}
-          audience={context.audience}
+          audience="normal_user"
           evidenceHref={(target) => {
             if (target.kind === 'agent') {
               return href('/agents/' + encodeURIComponent(target.id), context);
@@ -316,58 +306,6 @@ export default async function InteractionPage({
           <div className="region-head">
             <h2 id="aan-object-provenance">Check this object</h2>
           </div>
-          <dl className="kv-columns dev-only">
-            <div className="kv">
-              <dt>Object ID</dt>
-              <dd><Identifier value={trace.traceId} label="Object identifier" /></dd>
-            </div>
-            <div className="kv">
-              <dt>Object · SHA-256</dt>
-              <dd>
-                <Identifier value={trace.traceSha256} label="Object hash" kind="proof" />
-              </dd>
-            </div>
-            <div className="kv">
-              <dt>Observations in this object</dt>
-              <dd>{String(trace.observationCount)}</dd>
-            </div>
-            <div className="kv">
-              <dt>Window</dt>
-              <dd>{trace.windowKind}</dd>
-            </div>
-            {explanation === null ? null : (
-              <div className="kv">
-                <dt>Explanation · SHA-256</dt>
-                <dd>
-                  <Identifier
-                    value={explanation.explanationSha256}
-                    label="Explanation hash"
-                    kind="proof"
-                  />
-                </dd>
-              </div>
-            )}
-            <div className="kv">
-              <dt>Pinned input pack · SHA-256</dt>
-              <dd>
-                <Identifier
-                  value={result.value.provenance.inputPackSha256}
-                  label="Input pack hash"
-                  kind="proof"
-                />
-              </dd>
-            </div>
-            <div className="kv">
-              <dt>Method release · SHA-256</dt>
-              <dd>
-                <Identifier
-                  value={result.value.provenance.methodReleaseSha256}
-                  label="Method release hash"
-                  kind="proof"
-                />
-              </dd>
-            </div>
-          </dl>
           <p className="cap" style={{ marginTop: '12px' }}>
             <a href={href('/method', context)}>The Method that built this</a>
             {' · '}
@@ -418,7 +356,6 @@ async function EventPage({
       section="/interactions"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/interactions/[id]"
           eyebrow="Interactions · Event"
           headline={event === null
@@ -453,13 +390,6 @@ async function EventPage({
             },
           ]}
           panelsLabel="Readings on this event"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath={'/interactions/' + encodeURIComponent(id)}
-              pin={context.pin}
-            />
-          }
         />
       }
     >

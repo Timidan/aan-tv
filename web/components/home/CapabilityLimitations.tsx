@@ -74,10 +74,6 @@ export function CapabilityLimitations({
                 {CAPABILITY_SENTENCES[capability.key]
                   ?? 'The captured source does not provide this, so nothing derived from it appears here.'}
               </span>
-              <span className="cap dev-only">
-                {capability.state + ' · ' + capability.reasonCode + ' · '
-                  + String(capability.evidenceRefs.length) + ' evidence references'}
-              </span>
             </li>
           ))}
         </ul>

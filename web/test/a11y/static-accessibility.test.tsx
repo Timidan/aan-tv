@@ -6,7 +6,6 @@ import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.t
 import { ExplanationPanel } from '@/components/explanation/ExplanationPanel.tsx';
 import { RelationshipLegend } from '@/components/graph/RelationshipLegend.tsx';
 import { TraceDiagram } from '@/components/graph/TraceDiagram.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SiteFooter } from '@/components/shell/SiteFooter.tsx';
 import {
   EmptyState,
@@ -97,10 +96,6 @@ const cases: readonly { name: string; render: () => HTMLElement }[] = [
   {
     name: 'relationship legend',
     render: () => render(<RelationshipLegend />).container,
-  },
-  {
-    name: 'audience switch',
-    render: () => render(<AudienceSwitch audience="normal_user" basePath="/" />).container,
   },
   {
     // Every shared state, rendered together. Each one is reachable from a real

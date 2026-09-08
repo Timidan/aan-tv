@@ -4,7 +4,6 @@ import { CorrectionList } from '@/components/correction/CorrectionList.tsx';
 import { EditionBody } from '@/components/edition/EditionBody.tsx';
 import { EditionHeader } from '@/components/edition/EditionHeader.tsx';
 import { EvidenceRefList } from '@/components/edition/EvidenceRefList.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -79,7 +78,6 @@ export default async function EditionPage({
       section="/editions"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/editions/[slug]"
           eyebrow="Edition"
           headline={edition.state === 'ok' ? edition.value.data.title : 'Edition'}
@@ -132,13 +130,6 @@ export default async function EditionPage({
             },
           ]}
           panelsLabel="Readings on this Edition"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath={'/editions/' + encodeURIComponent(slug)}
-              pin={context.pin}
-            />
-          }
         />
       }
     >
@@ -165,7 +156,7 @@ export default async function EditionPage({
             <EvidenceRefList
               refs={edition.value.data.evidenceRefs}
               heading="References"
-              audience={context.audience}
+              audience="normal_user"
             />
           </section>
         </>
@@ -185,7 +176,7 @@ export default async function EditionPage({
           heading="Corrections to this Edition's evidence"
           emptySentence="No correction names the Publication this Edition was approved against."
           publicationHref={(publicationId) => href('/', { ...context, pin: publicationId })}
-          audience={context.audience}
+          audience="normal_user"
         />
       ) : null}
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 export type KeyValueEntry = {
   readonly term: string;
   readonly value: ReactNode;
-  /** Renders only in the developer projection. */
+  /** ponytail: an entry marked for developers is not drawn; the raw record is on /developers. */
   readonly developerOnly?: boolean;
 };
 
@@ -20,8 +20,8 @@ export function KeyValueList({
 }) {
   return (
     <dl className={columns ? 'kv-columns' : undefined}>
-      {entries.map((entry) => (
-        <div className={'kv' + (entry.developerOnly === true ? ' dev-only' : '')} key={entry.term}>
+      {entries.filter((entry) => entry.developerOnly !== true).map((entry) => (
+        <div className="kv" key={entry.term}>
           <dt>{entry.term}</dt>
           <dd>{entry.value}</dd>
         </div>

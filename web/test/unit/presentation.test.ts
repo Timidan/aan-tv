@@ -63,29 +63,25 @@ describe('network ordering and filtering', () => {
 });
 
 describe('link building', () => {
-  const context = { pin: undefined, audience: 'normal_user' } as const;
+  const context = { pin: undefined } as const;
 
   it('adds nothing when there is no pin and the default projection', () => {
     expect(href('/interactions', context)).toBe('/interactions');
   });
 
   it('carries a pinned Publication across every link', () => {
-    const pinned = { pin: FIXTURE_PUBLICATION_ID, audience: 'normal_user' } as const;
+    const pinned = { pin: FIXTURE_PUBLICATION_ID } as const;
     expect(href('/network', pinned)).toContain('publication=' + FIXTURE_PUBLICATION_ID);
   });
 
-  it('carries the developer projection across every link', () => {
-    expect(href('/network', { pin: undefined, audience: 'developer' })).toContain('view=developer');
-  });
 
   it('keeps extra parameters beside the pin rather than replacing it', () => {
     const target = href(
       '/interactions',
-      { pin: FIXTURE_PUBLICATION_ID, audience: 'developer' },
+      { pin: FIXTURE_PUBLICATION_ID },
       { cursor: 'abc' },
     );
     expect(target).toContain('publication=' + FIXTURE_PUBLICATION_ID);
-    expect(target).toContain('view=developer');
     expect(target).toContain('cursor=abc');
   });
 

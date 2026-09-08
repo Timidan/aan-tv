@@ -170,7 +170,6 @@ export function ProgramTable({
             Last observed
             <span className="th-sub">in either window</span>
           </th>
-          <th scope="col" className="dev-only">Program ID</th>
         </tr>
       </thead>
       <tbody>
@@ -212,9 +211,6 @@ export function ProgramTable({
                     </span>
                   </span>
                 )}
-            </td>
-            <td className="dev-only mono">
-              <Identifier value={agent.programId} label="Program ID" />
             </td>
           </tr>
         ))}

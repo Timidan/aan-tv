@@ -17,10 +17,8 @@ import { INTEGRITY_LANGUAGE } from '@/lib/provenance/integrity.ts';
  */
 export function WithheldState({
   heading = 'Evidence could not be verified',
-  detail,
 }: {
   readonly heading?: string;
-  readonly detail?: string;
 }) {
   return (
     <StateBlock
@@ -30,14 +28,6 @@ export function WithheldState({
     >
       <p>{INTEGRITY_LANGUAGE.withheld}</p>
       <p className="cap">No publication ID · no window · no claims</p>
-      <p className="sec-ink dev-only" style={{ fontSize: '13px' }}>
-        {INTEGRITY_LANGUAGE.serverSide}
-      </p>
-      {detail === undefined ? null : (
-        <p className="sec-ink dev-only" style={{ fontSize: '13px' }}>
-          {detail}
-        </p>
-      )}
     </StateBlock>
   );
 }

@@ -1,4 +1,3 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import type { Edition } from '@/lib/api/editorial.ts';
 
@@ -47,15 +46,6 @@ export function EditionIndex({
           <p className="edition-cover-summary">{edition.summary}</p>
           <p className="cap edition-cover-approval">
             {'Approved by ' + edition.approval.approvedBy}
-          </p>
-          <p className="cap dev-only">
-            {'Bound to '}
-            <Identifier
-              value={edition.evidencePublicationId}
-              label="Evidence Publication"
-              kind="proof"
-            />
-            {' · ' + String(edition.evidenceRefs.length) + ' evidence references'}
           </p>
         </li>
       ))}

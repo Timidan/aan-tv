@@ -1,6 +1,5 @@
 import 'server-only';
 
-import { audienceFromQuery, type AudienceKind } from '@/lib/explanation/model.ts';
 
 import { resolveReadInterfaceConfig } from './config.ts';
 import type { LiveMonitorClock, PublicationSelection } from './model.ts';
@@ -22,7 +21,6 @@ import type { ReadResult } from './result.ts';
 export type SearchParams = Readonly<Record<string, string | string[] | undefined>>;
 
 export type PageContext = {
-  readonly audience: AudienceKind;
   /** The Publication a caller pinned through `?publication=`, if any. */
   readonly pin: string | undefined;
   /** Reference instant for monitor age only. Never applied to evidence. */
@@ -49,7 +47,6 @@ export async function resolvePageContext(params: SearchParams): Promise<PageCont
   const selection = await selectPublication(pin);
   const monitor = await readLiveMonitor();
   return {
-    audience: audienceFromQuery(param(params, 'view')),
     pin,
     now: new Date(),
     monitorMaxAgeMs: config.configured ? config.monitorMaxAgeMs : 0,
@@ -59,15 +56,14 @@ export async function resolvePageContext(params: SearchParams): Promise<PageCont
 }
 
 /**
- * Carry the current Publication and audience across a link.
+ * Carry the current Publication across a link.
  *
  * Navigating between surfaces must not silently move a reader from a pinned
  * Publication to whatever is current, so a pin travels with every internal
- * link. The audience travels too, so a projection survives navigation.
  */
 export function href(
   path: string,
-  context: Pick<PageContext, 'pin' | 'audience'>,
+  context: Pick<PageContext, 'pin'>,
   extra: Readonly<Record<string, string>> = {},
   /**
    * A place inside the target surface, without the `#`. It is appended after
@@ -78,7 +74,6 @@ export function href(
 ): string {
   const query = new URLSearchParams();
   if (context.pin !== undefined) query.set('publication', context.pin);
-  if (context.audience === 'developer') query.set('view', 'developer');
   for (const [name, value] of Object.entries(extra)) query.set(name, value);
   const search = query.toString();
   const address = search === '' ? path : path + '?' + search;

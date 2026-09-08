@@ -2,8 +2,6 @@ import type { ReactNode } from 'react';
 
 import { Wordmark } from '@/components/brand/Wordmark.tsx';
 import { PanelRail, type RailPanel } from '@/components/shell/PanelRail.tsx';
-import { StatusStrip } from '@/components/shell/StatusStrip.tsx';
-import type { PageContext } from '@/lib/api/page-context.ts';
 
 /**
  * The Control Room shell every surface opens with.
@@ -26,7 +24,6 @@ import type { PageContext } from '@/lib/api/page-context.ts';
  * than before it.
  */
 export function SurfaceHeader({
-  context,
   route,
   eyebrow,
   headline,
@@ -47,7 +44,6 @@ export function SurfaceHeader({
    * read no evidence at all, which is why they show no state strip: there is no
    * Publication and no monitor reading to state.
    */
-  readonly context: PageContext | null;
   /** Stable key for this surface's instrument, used by tests and by CSS. */
   readonly route: string;
   readonly eyebrow: string;
@@ -110,7 +106,6 @@ export function SurfaceHeader({
             <h1 className="display">{headline}</h1>
             {lede === undefined ? null : lede}
             {deck === undefined ? null : <p className="deck">{deck}</p>}
-            {context === null ? null : <StatusStrip context={context} />}
             {controls === undefined ? null : <div className="controls">{controls}</div>}
           </div>
 

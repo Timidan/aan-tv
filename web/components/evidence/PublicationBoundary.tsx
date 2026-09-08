@@ -109,21 +109,6 @@ export function PublicationBoundary({
             </span>
           )}
         </div>
-        <p className="normal-only sec-ink" style={{ fontSize: '13.5px' }}>
-          The short form is for reading and comparing at a glance. The whole value is in the
-          accessible name and the tooltip.
-        </p>
-        <p className="dev-only sec-ink" style={{ fontSize: '13.5px' }}>
-          {'publication_id is the literal prefix pub_ followed by the SHA-256 of the exact '
-            + 'canonical manifest.core.json bytes. Truncation is display only; it is never an '
-            + 'identifier.'}
-        </p>
-        {selection.promotedAt === null ? null : (
-          <p className="cap dev-only">
-            {'current.index.json · promoted_at '}
-            <time dateTime={selection.promotedAt}>{selection.promotedAt}</time>
-          </p>
-        )}
       </div>
 
       <KeyValueList entries={entries} columns />

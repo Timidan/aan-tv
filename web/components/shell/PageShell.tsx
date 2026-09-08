@@ -42,7 +42,7 @@ export function PageShell({
   const pinned = context.selection.state === 'ok' && context.selection.value.pinned;
 
   return (
-    <div data-audience={context.audience}>
+    <div>
       <SiteNav entries={entries} label="Sections" />
       {masthead}
       {pinned ? (
@@ -52,7 +52,7 @@ export function PageShell({
           {' '}
           <a
             data-drops-pin="true"
-            href={href(path, { pin: undefined, audience: context.audience })}
+            href={href(path, { pin: undefined })}
           >
             Read the current Publication
           </a>

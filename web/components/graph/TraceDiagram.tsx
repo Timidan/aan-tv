@@ -105,11 +105,6 @@ export function TraceDiagram({
               + ' records. Grouping under this rule is proximity, not a verified relationship '
               + 'and not causality.'}
           </p>
-          <p className="cap dev-only">
-            {'context method ' + graph.contextRule.methodVersion
-              + ' · ordering ' + graph.contextRule.orderingRule
-              + ' · wallet_only_join ' + String(graph.contextRule.walletOnlyJoin)}
-          </p>
         </div>
       )}
     </section>

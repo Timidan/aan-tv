@@ -27,11 +27,6 @@ export function LimitationList({
           <li key={limitation.limitationId}>
             <span className="cap">{limitation.code}</span>
             <span>{limitation.text}</span>
-            <span className="cap dev-only">
-              {limitation.evidenceRefIds.length === 1
-                ? '1 evidence reference'
-                : String(limitation.evidenceRefIds.length) + ' evidence references'}
-            </span>
           </li>
         ))}
       </ul>

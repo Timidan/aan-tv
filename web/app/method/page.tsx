@@ -4,7 +4,6 @@ import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.t
 import { RelationshipLegend } from '@/components/graph/RelationshipLegend.tsx';
 import { MethodInstrument } from '@/components/method/MethodInstrument.tsx';
 import { WindowDiagram } from '@/components/method/WindowDiagram.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -50,7 +49,6 @@ export default async function MethodPage({
       path="/method"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/method"
           eyebrow="Method"
           headline={<>The rules,<br />and their version</>}
@@ -88,9 +86,6 @@ export default async function MethodPage({
             },
           ]}
           panelsLabel="Versions in force for this Publication"
-          controls={
-            <AudienceSwitch audience={context.audience} basePath="/method" pin={context.pin} />
-          }
         />
       }
     >
@@ -257,23 +252,6 @@ export default async function MethodPage({
               ]}
             />
 
-            <div className="proof-block dev-only">
-              <span className="cap">Lockfiles</span>
-              <dl>
-                {method.value.data.release.lockfiles.map((lockfile) => (
-                  <div className="kv" key={lockfile.path}>
-                    <dt>{lockfile.path}</dt>
-                    <dd>
-                      <Identifier
-                        value={lockfile.sha256}
-                        label={lockfile.path + ' hash'}
-                        kind="proof"
-                      />
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
 
               </div>
             </details>

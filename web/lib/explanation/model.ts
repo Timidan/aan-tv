@@ -11,17 +11,6 @@ import type { WindowKind } from '@/lib/api/model.ts';
 
 export type AudienceKind = 'normal_user' | 'developer';
 
-/**
- * Read the audience projection from a request search parameter.
- *
- * Projection changes density, never content: both audiences receive the same
- * claims in the same order. An unrecognised value is the normal-user
- * projection, so a mistyped link never produces a page with no projection at
- * all.
- */
-export function audienceFromQuery(value: string | undefined): AudienceKind {
-  return value === 'developer' ? 'developer' : 'normal_user';
-}
 
 /**
  * A segment of registry-authored text carried inside a rendered sentence.

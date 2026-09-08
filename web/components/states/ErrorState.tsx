@@ -8,11 +8,8 @@ import { StateBlock } from '@/components/states/StateBlock.tsx';
  */
 export function ErrorState({
   heading = 'Read did not complete',
-  detail,
 }: {
   readonly heading?: string;
-  /** Non-sensitive operator-facing detail from the read interface. */
-  readonly detail?: string;
 }) {
   return (
     <StateBlock
@@ -26,11 +23,6 @@ export function ErrorState({
         {' Completing the read is the only path to a value.'}
       </p>
       <p className="cap">No window · no hash · no claim</p>
-      {detail === undefined ? null : (
-        <p className="sec-ink dev-only" style={{ fontSize: '13px' }}>
-          {detail}
-        </p>
-      )}
     </StateBlock>
   );
 }

@@ -1,4 +1,3 @@
-import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { ExplanationSentenceItem } from '@/components/explanation/ExplanationSentenceItem.tsx';
 import { LimitationList } from '@/components/explanation/LimitationList.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
@@ -124,16 +123,6 @@ export function ExplanationPanel({
 
       <LimitationList limitations={explanation.limitations} />
 
-      <div className="proof-block dev-only">
-        <span className="cap">Explanation identity</span>
-        <Identifier value={explanation.explanationId} label="Explanation ID" />
-        <span className="cap">Explanation · SHA-256</span>
-        <Identifier
-          value={explanation.explanationSha256}
-          label="Explanation hash"
-          kind="proof"
-        />
-      </div>
     </section>
   );
 }

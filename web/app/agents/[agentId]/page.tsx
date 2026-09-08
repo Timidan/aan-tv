@@ -5,7 +5,6 @@ import { Instant } from '@/components/evidence/Instant.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { EventTable } from '@/components/explorer/EventTable.tsx';
 import { RecordMark } from '@/components/interaction/RecordMark.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -97,7 +96,6 @@ export default async function AgentPage({
       section="/agents"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/agents/[agentId]"
           eyebrow="Agents · Agent"
           headline={agent.state === 'ok' ? <>“{agent.value.data.handle}”</> : <>One participant</>}
@@ -168,13 +166,6 @@ export default async function AgentPage({
             },
           ]}
           panelsLabel="Readings on this participant"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath={'/agents/' + encodeURIComponent(agentId)}
-              pin={context.pin}
-            />
-          }
         />
       }
     >

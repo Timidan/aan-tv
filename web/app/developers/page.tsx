@@ -2,7 +2,6 @@ import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { InterfaceMap } from '@/components/developers/InterfaceMap.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -69,7 +68,6 @@ export default async function DevelopersPage({
       path="/developers"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/developers"
           eyebrow="Developers"
           headline={<>Verify it<br />without us</>}
@@ -107,13 +105,6 @@ export default async function DevelopersPage({
             },
           ]}
           panelsLabel="Readings on the published interfaces"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath="/developers"
-              pin={context.pin}
-            />
-          }
         />
       }
     >

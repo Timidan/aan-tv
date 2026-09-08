@@ -194,7 +194,7 @@ describe('the readings on it are read', () => {
       expect(table.getAttribute('tabindex')).toBe('0');
     }
     // Every row carries the declared status beside the observed counts, apart.
-    for (const row of rows) expect(row.querySelectorAll('td').length).toBe(7);
+    for (const row of rows) expect(row.querySelectorAll('td').length).toBe(6);
   });
 
   it('reads the Edition, the correction and the sample from the Publication', async () => {

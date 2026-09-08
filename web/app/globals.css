@@ -301,18 +301,6 @@ code {
   font-size: 15.5px;
 }
 
-.strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 22px;
-  align-items: center;
-}
-
-.strip .cap {
-  display: block;
-  margin-bottom: 2px;
-}
-
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -1047,14 +1035,6 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 /* ---------- audience projection ---------- */
-
-[data-audience='normal_user'] .dev-only {
-  display: none !important;
-}
-
-[data-audience='developer'] .normal-only {
-  display: none !important;
-}
 
 /* ---------- control room ---------- */
 
@@ -2113,10 +2093,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- the audience control ---------- */
 
-.audience-switch {
-  min-width: 0;
-}
-
 .dashboard {
   min-width: 0;
 }
@@ -2463,19 +2439,6 @@ svg.graph .edge[data-edge-class='context'] {
   overflow-wrap: anywhere;
 }
 
-.strip-monitor {
-  border-bottom: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-}
-
-.strip-monitor:hover .source-state,
-.strip-monitor:focus-visible .source-state {
-  color: var(--aan-bone);
-}
-
 /* ---------- explorer ---------- */
 
 .entity {
@@ -2677,10 +2640,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 .overview[data-cols='3'] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-[data-audience='normal_user'] .overview[data-cols='3'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 @media (width <= 719px) {

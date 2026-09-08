@@ -1,7 +1,6 @@
 import { CorrectionInstrument } from '@/components/correction/CorrectionInstrument.tsx';
 import { CorrectionList } from '@/components/correction/CorrectionList.tsx';
 import { FlowDiagram } from '@/components/instrument/FlowDiagram.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
@@ -56,7 +55,6 @@ export default async function CorrectionsPage({
       path="/corrections"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/corrections"
           eyebrow="Corrections"
           headline={<>What was wrong,<br />and what replaced it</>}
@@ -100,14 +98,6 @@ export default async function CorrectionsPage({
             },
           ]}
           panelsLabel="Readings on the correction record"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath="/corrections"
-              pin={context.pin}
-              keep={{ cursor }}
-            />
-          }
         />
       }
     >
@@ -118,7 +108,7 @@ export default async function CorrectionsPage({
             heading="Corrections in this Publication"
             emptySentence="This Publication carries no correction. That is the record, not an absence of checking."
             publicationHref={(publicationId) => href('/', { ...context, pin: publicationId })}
-            audience={context.audience}
+            audience="normal_user"
           />
 
           <nav className="region" aria-label="Correction pages">

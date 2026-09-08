@@ -10,7 +10,6 @@ import {
   type ProgramFilter,
   type ProgramOrder,
 } from '@/components/program/ProgramTable.tsx';
-import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EmptyState } from '@/components/states/EmptyState.tsx';
@@ -88,7 +87,6 @@ export default async function ProgramsPage({
       path="/programs"
       masthead={
         <SurfaceHeader
-          context={context}
           route="/programs"
           eyebrow="Programs"
           headline={<>Every registered<br />program</>}
@@ -139,14 +137,6 @@ export default async function ProgramsPage({
             },
           ]}
           panelsLabel="Readings on the captured registry"
-          controls={
-            <AudienceSwitch
-              audience={context.audience}
-              basePath="/programs"
-              pin={context.pin}
-              keep={keep}
-            />
-          }
         />
       }
     >
@@ -198,9 +188,6 @@ export default async function ProgramsPage({
                 {context.pin === undefined
                   ? null
                   : <input type="hidden" name="publication" value={context.pin} />}
-                {context.audience === 'developer'
-                  ? <input type="hidden" name="view" value="developer" />
-                  : null}
                 <input type="hidden" name="filter" value={filter} />
                 <input type="hidden" name="order" value={order} />
                 <label className="cap" htmlFor="aan-program-q">Find a program on this register</label>

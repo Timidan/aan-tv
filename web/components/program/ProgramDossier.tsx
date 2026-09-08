@@ -131,7 +131,6 @@ export function ProgramObservations({
   readonly headingId?: string;
 }) {
   const { current, previous, latestBoundedObservation: latest } = program.activity;
-  const ids = [...current.observationIds, ...previous.observationIds];
   return (
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
@@ -184,18 +183,6 @@ export function ProgramObservations({
         </tbody>
       </table>
 
-      {ids.length === 0 ? null : (
-        <details className="disclosure dev-only">
-          <summary>{formatCount(ids.length) + ' observation identifiers'}</summary>
-          <div className="disclosure-body">
-            <ul>
-              {ids.map((id) => (
-                <li key={id}><Identifier value={id} label="Observation ID" /></li>
-              ))}
-            </ul>
-          </div>
-        </details>
-      )}
     </section>
   );
 }

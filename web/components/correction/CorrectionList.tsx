@@ -55,14 +55,6 @@ export function CorrectionList({
               <div className="claim-head">
                 <span className="tag tag-correction">Correction</span>
                 <span className="tag">{correction.reason.split('_').join(' ')}</span>
-                <span className="claim-id dev-only">
-                  <Identifier
-                    value={correction.correctionId}
-                    label="Correction"
-                    head={6}
-                    tail={6}
-                  />
-                </span>
               </div>
 
               <p>{correction.summary}</p>
@@ -109,16 +101,6 @@ export function CorrectionList({
                     <dd>{correction.disputeCaseId}</dd>
                   </div>
                 )}
-                <div className="kv dev-only">
-                  <dt>Approved content · SHA-256</dt>
-                  <dd>
-                    <Identifier
-                      value={correction.approval.contentSha256}
-                      label="Approved content hash"
-                      kind="proof"
-                    />
-                  </dd>
-                </div>
               </dl>
 
               <EvidenceRefList
@@ -127,19 +109,6 @@ export function CorrectionList({
                 audience={audience}
               />
 
-              <details className="disclosure dev-only">
-                <summary>Correction source</summary>
-                <div className="disclosure-body">
-                  <span className="cap">{correction.sourcePath}</span>
-                  <pre className="cmd">{correction.sourceText}</pre>
-                  <span className="cap">Source · SHA-256</span>
-                  <Identifier
-                    value={correction.sourceSha256}
-                    label="Correction source hash"
-                    kind="proof"
-                  />
-                </div>
-              </details>
             </li>
           ))}
         </ul>
