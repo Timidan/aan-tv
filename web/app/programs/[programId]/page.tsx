@@ -143,7 +143,7 @@ export default async function ProgramPage({
             : IDENTITY_TEXT[record.identityState] + '. '
               + (registered === null
                 ? 'Observed in a source record; the registry did not declare it.'
-                : 'Declared on the Vara register by its registrant; observed by the capture inside two captured windows.')}
+                : 'Declared on the Vara register by its registrant.')}
           instrumentLabel="Identity, declared fields and the observed record"
           instrument={(
             <ProgramInstrument

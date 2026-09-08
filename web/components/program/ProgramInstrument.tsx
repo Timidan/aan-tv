@@ -65,7 +65,7 @@ export function ProgramInstrument({
           <dt>Declared status</dt>
           <dd>{program.lifecycleStatus ?? 'none declared'}</dd>
         </div>
-        <div className="kv">
+        <div className="kv dev-only">
           <dt>Declared owner</dt>
           <dd>
             {program.declaredOwner === null
@@ -73,7 +73,7 @@ export function ProgramInstrument({
               : <Identifier value={program.declaredOwner} label="Declared owner address" />}
           </dd>
         </div>
-        <div className="kv">
+        <div className="kv dev-only">
           <dt>Program ID</dt>
           <dd><Identifier value={program.programId} label="Program ID" /></dd>
         </div>

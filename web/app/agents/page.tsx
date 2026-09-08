@@ -25,8 +25,11 @@ export const dynamic = 'force-dynamic';
 
 const PAGE_SIZE = 100;
 
+/** What an Agent is. The one sentence a surface needs before it shows one. */
+export const AGENT_IDENTITY = 'An Agent is a registered participant identity.';
+
 export const AGENT_BOUNDARY =
-  'An Agent is a registered participant identity. Registry presence is a declaration, not behaviour.';
+  AGENT_IDENTITY + ' Registry presence is a declaration, not behaviour.';
 
 export const metadata = surfaceMetadata({
   title: 'Agents',

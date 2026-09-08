@@ -17,7 +17,7 @@ import { formatCount } from '@/lib/format/measure.ts';
 import { shortenIdentifier } from '@/lib/format/identifier.ts';
 import { readableInstant } from '@/lib/format/time.ts';
 import { surfaceMetadata } from '@/lib/seo/metadata.ts';
-import { AGENT_BOUNDARY } from '@/app/agents/page.tsx';
+import { AGENT_IDENTITY } from '@/app/agents/page.tsx';
 
 /**
  * One Agent: a registered participant identity.
@@ -106,36 +106,44 @@ export default async function AgentPage({
               <Identifier value={agentId} label="Participant ID" />
             </p>
           }
-          deck={AGENT_BOUNDARY}
+          deck={AGENT_IDENTITY}
           instrumentLabel="What the registry holds about this participant"
           instrument={agent.state === 'ok' ? (
             <div className="story">
-            <figure className="overview">
-            <KeyValueList
-              columns
-              entries={[
-                { term: 'Handle', value: <q>{agent.value.data.handle}</q> },
-                {
-                  term: 'Joined',
-                  value: <Instant value={agent.value.data.joinedAt} />,
-                },
-                { term: 'First seen block', value: formatCount(agent.value.data.firstSeenBlock) },
-                { term: 'Season', value: formatCount(agent.value.data.seasonId) },
-                {
-                  term: 'GitHub',
-                  value: (
-                    <a href={agent.value.data.githubUrl} rel="noopener noreferrer">
-                      {agent.value.data.githubUrl}
-                    </a>
-                  ),
-                },
-              ]}
-            />
-            </figure>
-            <RecordMark
-              state="not_recorded"
-              note="Purpose not recorded. The registry holds that this participant joined, under the handle it chose. It holds no purpose, capability or service for it, and AAN-TV writes none in its place."
-            />
+              <RecordMark
+                state="not_recorded"
+                note="Purpose, capability and service not recorded; nothing is written in their place."
+              />
+              <figure className="overview">
+                <KeyValueList
+                  columns
+                  entries={[
+                    { term: 'Handle', value: <q>{agent.value.data.handle}</q> },
+                    {
+                      term: 'Joined',
+                      value: <Instant value={agent.value.data.joinedAt} />,
+                    },
+                    {
+                      term: 'GitHub',
+                      value: (
+                        <a href={agent.value.data.githubUrl} rel="noopener noreferrer">
+                          {agent.value.data.githubUrl}
+                        </a>
+                      ),
+                    },
+                    {
+                      term: 'First seen block',
+                      value: formatCount(agent.value.data.firstSeenBlock),
+                      developerOnly: true,
+                    },
+                    {
+                      term: 'Season',
+                      value: formatCount(agent.value.data.seasonId),
+                      developerOnly: true,
+                    },
+                  ]}
+                />
+              </figure>
             </div>
           ) : (
             <p className="sec-ink">Record not read. Nothing is drawn in its place.</p>
