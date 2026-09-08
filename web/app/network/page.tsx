@@ -1,5 +1,6 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { LastActivity } from '@/components/evidence/LastActivity.tsx';
+import { IconOwners } from '@/components/room/Marks.tsx';
 import { RegistryField } from '@/components/home/RegistryField.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
@@ -126,7 +127,7 @@ export default async function NetworkPage({
         <>
           <section className="region" aria-labelledby={declaredId}>
             <div className="region-head">
-              <h2 id={declaredId}>Declared status</h2>
+              <h2 id={declaredId}><IconOwners className="nav-ic" />Declared status</h2>
             </div>
             <ul className="chips" aria-label="Declared lifecycle status, as counted at the cutoff">
               {lifecycleGroups(registered).map((group) => (

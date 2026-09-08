@@ -2,6 +2,7 @@ import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { RelationshipLegend } from '@/components/graph/RelationshipLegend.tsx';
+import { IconFlow } from '@/components/room/Marks.tsx';
 import { MethodInstrument } from '@/components/method/MethodInstrument.tsx';
 import { WindowDiagram } from '@/components/method/WindowDiagram.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
@@ -97,7 +98,7 @@ export default async function MethodPage({
         <>
           <section className="region" aria-labelledby="aan-method-versions">
             <div className="region-head">
-              <h2 id="aan-method-versions">Every version in force</h2>
+              <h2 id="aan-method-versions"><IconFlow className="nav-ic" />Every version in force</h2>
             </div>
             <details className="disclosure">
               <summary>The exact version each stage of the pipeline ran at</summary>

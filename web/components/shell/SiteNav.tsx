@@ -1,4 +1,4 @@
-import { domId } from '@/lib/accessibility/ids.ts';
+import { SurfaceIcon } from '@/components/shell/SurfaceIcon.tsx';
 
 /**
  * The surfaces this deployment serves.
@@ -22,6 +22,7 @@ import { domId } from '@/lib/accessibility/ids.ts';
  */
 
 export type NavEntry = {
+  readonly path: string;
   readonly href: string;
   readonly label: string;
   readonly current: boolean;
@@ -56,20 +57,16 @@ export const NAV_PATHS: readonly { readonly path: string; readonly label: string
 
 export function SiteNav({
   entries,
-  labelId = domId('site-nav'),
-  label = 'Surfaces',
+  label = 'Sections',
 }: {
   readonly entries: readonly NavEntry[];
-  readonly labelId?: string;
+  /** Names the landmark for assistive technology. It is not printed. */
   readonly label?: string;
 }) {
   const primary = new Set(PRIMARY_PATHS.map((entry) => entry.label));
   const sections = entries.filter((entry) => primary.has(entry.label));
   return (
-    <nav className="site-nav" aria-labelledby={labelId}>
-      <span className="cap" id={labelId}>
-        {label}
-      </span>
+    <nav className="site-nav" aria-label={label}>
       <ul>
         {sections.map((entry) => (
           <li key={entry.href}>
@@ -78,6 +75,7 @@ export function SiteNav({
               aria-current={entry.current ? 'page' : undefined}
               data-current={entry.current ? 'page' : entry.section ? 'section' : undefined}
             >
+              <SurfaceIcon path={entry.path} />
               {entry.label}
             </a>
           </li>

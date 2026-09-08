@@ -1,4 +1,5 @@
 import { EntityName } from '@/components/explorer/EntityName.tsx';
+import { EventIcon } from '@/components/explorer/EventIcon.tsx';
 import { Instant } from '@/components/evidence/Instant.tsx';
 import { EmptyState } from '@/components/states/EmptyState.tsx';
 import type { ActivityEvent } from '@/lib/api/activity.ts';
@@ -59,7 +60,12 @@ export function EventTable({
             <th scope="row" className="mono">
               <Instant value={event.occurredAt} />
             </th>
-            <td>{event.actionLabel}</td>
+            <td>
+              <span className="action-cell">
+                <EventIcon kind={event.eventKind} />
+                {event.actionLabel}
+              </span>
+            </td>
             <td><EntityName entity={event.actor} link={link} /></td>
             <td>
               {event.target === null

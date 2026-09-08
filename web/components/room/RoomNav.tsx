@@ -1,6 +1,7 @@
 import { Wordmark } from '@/components/brand/Wordmark.tsx';
 import type { MonitorState } from '@/lib/api/model.ts';
 import { monitorStateLabel } from '@/components/status/MonitorStateBadge.tsx';
+import { SurfaceIcon } from '@/components/shell/SurfaceIcon.tsx';
 
 /**
  * The top bar: two corners and nothing else.
@@ -45,7 +46,11 @@ export function RoomNav({
    * Publication and the projection, so leaving the landing never moves a
    * reader to whichever Publication happens to be current.
    */
-  readonly sections: readonly { readonly href: string; readonly label: string }[];
+  readonly sections: readonly {
+    readonly path: string;
+    readonly href: string;
+    readonly label: string;
+  }[];
 }) {
   const state = monitor ?? 'unread';
   return (
@@ -75,7 +80,10 @@ export function RoomNav({
           )}
         </span>
         {sections.map((section) => (
-          <a key={section.href} href={section.href}>{section.label}</a>
+          <a key={section.href} href={section.href}>
+            <SurfaceIcon path={section.path} />
+            {section.label}
+          </a>
         ))}
       </div>
     </nav>

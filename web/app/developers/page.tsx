@@ -1,3 +1,4 @@
+import { IconExternal } from '@/components/room/Marks.tsx';
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
@@ -238,6 +239,7 @@ export default async function DevelopersPage({
                       </td>
                       <td>
                         <a className="mono" data-interface="true" href={schema.url}>
+                          <IconExternal className="nav-ic" />
                           <span aria-hidden="true">{schema.url}</span>
                           <span className="sr-only">{'Open the schema ' + schema.name}</span>
                         </a>
@@ -316,6 +318,7 @@ export default async function DevelopersPage({
                       </td>
                       <td>
                         <a className="mono" data-interface="true" href={file.url}>
+                          <IconExternal className="nav-ic" />
                           <span aria-hidden="true">{file.url}</span>
                           <span className="sr-only">{'Open ' + file.path}</span>
                         </a>

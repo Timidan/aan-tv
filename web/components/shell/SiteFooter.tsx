@@ -1,3 +1,4 @@
+import { SurfaceIcon } from '@/components/shell/SurfaceIcon.tsx';
 /**
  * Standing disclosure.
  *
@@ -21,6 +22,7 @@ export function SiteFooter({
 }: {
   /** The evidence and method surfaces, addressed with the pin and the projection. */
   readonly entries?: readonly {
+    readonly path: string;
     readonly href: string;
     readonly label: string;
     readonly current?: boolean;
@@ -39,6 +41,7 @@ export function SiteFooter({
                   aria-current={entry.current === true ? 'page' : undefined}
                   data-current={entry.current === true ? 'page' : entry.section === true ? 'section' : undefined}
                 >
+                  <SurfaceIcon path={entry.path} />
                   {entry.label}
                 </a>
               </li>

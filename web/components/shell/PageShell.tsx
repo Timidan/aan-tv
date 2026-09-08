@@ -34,6 +34,7 @@ export function PageShell({
   readonly children: ReactNode;
 }) {
   const entries = PRIMARY_PATHS.map((item) => ({
+    path: item.path,
     href: href(item.path, context),
     label: item.label,
     current: item.path === path,
@@ -43,7 +44,7 @@ export function PageShell({
 
   return (
     <div>
-      <SiteNav entries={entries} label="Sections" />
+      <SiteNav entries={entries} />
       {masthead}
       {pinned ? (
         <p className="pinned-bar cap">
@@ -78,6 +79,7 @@ export function PageShell({
       ) : null}
       <SiteFooter
         entries={SECONDARY_PATHS.map((item) => ({
+          path: item.path,
           href: href(item.path, context),
           label: item.label,
           current: item.path === path,

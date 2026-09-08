@@ -2829,3 +2829,40 @@ h2 {
   display: inline-flex;
   align-items: center;
 }
+
+/*
+ * The mark beside a word.
+ *
+ * Every mark in the interface sits next to the word it stands for and is
+ * hidden from assistive technology: the word is the reading, the shape is how
+ * a returning reader finds the row without reading five of them. It inherits
+ * the ink of the text it accompanies, so a current or hovered entry carries
+ * its mark with it.
+ */
+.nav-ic {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  fill: currentcolor;
+  vertical-align: -2px;
+}
+
+.site-nav a,
+.foot-nav a {
+  gap: 7px;
+}
+
+.region-head h2 .nav-ic,
+.action-cell .nav-ic {
+  margin-right: 8px;
+}
+
+.action-cell {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.aan-table a .nav-ic {
+  margin-right: 6px;
+}

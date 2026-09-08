@@ -1,4 +1,5 @@
 import { monitorStateMeaning } from '@/components/status/MonitorStateBadge.tsx';
+import { IconClock } from '@/components/room/Marks.tsx';
 import { domId } from '@/lib/accessibility/ids.ts';
 import type { EvidenceClock, LiveMonitorClock } from '@/lib/api/model.ts';
 import { describeDuration, monitorFreshness, type MonitorFreshness } from '@/lib/format/time.ts';
@@ -46,7 +47,7 @@ export function ClockPair({
   return (
     <section className="region" aria-labelledby={headingId}>
       <div className="region-head">
-        <h2 id={headingId}>Two separate clocks</h2>
+        <h2 id={headingId}><IconClock className="nav-ic" />Two separate clocks</h2>
         <p className="sec-ink prose">{CLOCK_SEPARATION_SENTENCE}</p>
       </div>
 

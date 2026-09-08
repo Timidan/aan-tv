@@ -268,9 +268,10 @@ export default async function HomePage({
   // corner, so it is not repeated as a word beside the other four.
   const mastheadSections = PRIMARY_PATHS
     .filter((entry) => entry.path !== '/')
-    .map((entry) => ({ href: href(entry.path, context), label: entry.label }));
+    .map((entry) => ({ path: entry.path, href: href(entry.path, context), label: entry.label }));
 
   const footEntries = SECONDARY_PATHS.map((entry) => ({
+    path: entry.path,
     href: href(entry.path, context),
     label: entry.label,
   }));
