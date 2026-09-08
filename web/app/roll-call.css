@@ -1736,3 +1736,22 @@ a.rc-newest:focus-visible .rc-newest-v {
 .rc-table th {
   font-size: 12px;
 }
+
+/*
+ * The foot: marks and the surface list share the row; the credit runs under
+ * them. A three-column grid gave the list whatever was left after a long
+ * credit line, which at 1440px was one word's width.
+ */
+.rc-foot .rc-in {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+}
+
+.rc-foot .rc-k {
+  grid-column: 1 / -1;
+  text-align: left;
+}
+
+.roll-call .site-nav ul {
+  justify-content: flex-start;
+}

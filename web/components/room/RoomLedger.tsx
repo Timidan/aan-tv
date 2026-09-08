@@ -143,11 +143,19 @@ export function RoomLedger({
         )}
 
         {capabilities === null ? null : (
-          <CapabilityLimitations
-            capabilities={capabilities}
-            headingId="rc-ledger-limits"
-            compact
-          />
+          <details className="disclosure">
+            <summary>
+              {formatCount(capabilities.filter((c) => c.state !== 'available').length)
+                + ' capabilities the source does not expose'}
+            </summary>
+            <div className="disclosure-body">
+              <CapabilityLimitations
+                capabilities={capabilities}
+                headingId="rc-ledger-limits"
+                compact
+              />
+            </div>
+          </details>
         )}
       </div>
     </section>

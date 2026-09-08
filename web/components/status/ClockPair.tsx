@@ -121,8 +121,7 @@ function MonitorAge({
       {freshness?.state === 'stale' ? (
         <span className="why">
           {compact
-            ? 'The monitor has not written a status document for '
-              + describeDuration(freshness.ageMs) + '. That describes the monitor only.'
+            ? 'not reporting · ' + describeDuration(freshness.ageMs) + ' · monitor only'
             : 'The monitor has not written a status document for '
               + describeDuration(freshness.ageMs)
               + '. That describes the monitor only. Published evidence is immutable and does not '

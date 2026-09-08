@@ -24,10 +24,7 @@ export function RoomFoot({ entries }: { readonly entries: readonly NavEntry[] })
         </div>
         <SiteNav entries={entries} />
         <div className="rc-k">
-          {'Photograph: “Goddard TV Control Room”, NASA Goddard, CC BY 2.0 · decoration, '
-            + 'nothing is read from it'}
-          <br />
-          {'AAN-TV is independently operated and is not an official Vara product.'}
+          {'Photograph: NASA Goddard, CC BY 2.0, decorative · AAN-TV is independent and not an official Vara product.'}
         </div>
       </div>
     </footer>
