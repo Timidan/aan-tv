@@ -97,7 +97,6 @@ body:has(.roll-call) {
   background: var(--rc-accent);
   margin-right: 8px;
   vertical-align: 1px;
-  animation: rc-blink 1.6s infinite;
 }
 
 .rc-nav-end[data-state='degraded'] i,
@@ -105,12 +104,6 @@ body:has(.roll-call) {
 .rc-nav-end[data-state='unread'] i {
   background: var(--aan-unknown);
   animation: none;
-}
-
-@keyframes rc-blink {
-  50% {
-    opacity: 0.2;
-  }
 }
 
 /* ---------- the arena: scroll-scrubbed, pinned, dithered ---------- */
@@ -421,7 +414,7 @@ a.rc-newest:focus-visible .rc-newest-v {
   border: 1px solid var(--rc-rule);
   transform: translate(-50%, -130%);
   opacity: 0;
-  transition: opacity 160ms;
+  transition: opacity 160ms var(--rc-ease-out);
   white-space: nowrap;
 }
 
@@ -564,7 +557,7 @@ a.rc-newest:focus-visible .rc-newest-v {
   color: var(--rc-ink);
   border-bottom: 2px solid var(--rc-accent);
   padding-bottom: 1px;
-  transition: color 150ms, transform 150ms;
+  transition: color 150ms var(--rc-ease-out), transform 150ms var(--rc-ease-out);
 }
 
 .rc-btn:hover {
@@ -803,7 +796,7 @@ a.rc-newest:focus-visible .rc-newest-v {
   font-size: 1.35rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  transition: color 150ms;
+  transition: color 150ms var(--rc-ease-out);
   padding: 16px 18px;
   text-align: center;
 }
@@ -1352,7 +1345,7 @@ a.rc-newest:focus-visible .rc-newest-v {
   margin-top: var(--rc-space-md);
 }
 
-@media (max-width: 900px) {
+@media (width <= 900px) {
   .rc-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1403,7 +1396,7 @@ a.rc-newest:focus-visible .rc-newest-v {
   flex: 1 1 auto;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: 16px;
   color: var(--rc-ink);
   background: rgb(10 10 10 / 70%);
   border: 1px solid var(--rc-ink-3);

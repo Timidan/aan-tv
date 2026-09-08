@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect } from 'react';
 
 import { ReceiptPanel } from '@/components/dispute/ReceiptPanel.tsx';
 import { StateBlock } from '@/components/states/StateBlock.tsx';
@@ -55,6 +55,29 @@ export function DisputeForm({
       : undefined;
 
   /**
+   * The control each rejected field names.
+   *
+   * A summary that lists what is wrong without saying where leaves a reader at
+   * the foot of a six-field form. Every entry is a link to its own control, so
+   * the summary works with no script at all, and when script is available the
+   * first failing control is focused as well.
+   */
+  const CONTROL_FOR_FIELD: Readonly<Record<string, string>> = {
+    targetId: domId('dispute-target-id'),
+    supportingText: domId('dispute-text'),
+    supportingUrls: domId('dispute-url-1'),
+    privateContact: domId('dispute-contact'),
+  };
+  const firstProblemControl = state.status === 'rejected'
+    ? state.problems.map((problem) => CONTROL_FOR_FIELD[problem.field]).find((id) => id !== undefined)
+    : undefined;
+
+  useEffect(() => {
+    if (firstProblemControl === undefined) return;
+    document.getElementById(firstProblemControl)?.focus();
+  }, [firstProblemControl, state]);
+
+  /**
    * The id of the message a field's own problem is written into.
    *
    * `aria-invalid` says a field is wrong and stops there. The message needs a
@@ -94,12 +117,19 @@ export function DisputeForm({
                 + 'again.'}
             </p>
             <ul className="limits">
-              {state.problems.map((problem) => (
-                <li key={problem.field + problem.message}>
-                  <span className="cap">{problem.field}</span>
-                  <span>{problem.message}</span>
-                </li>
-              ))}
+              {state.problems.map((problem) => {
+                const control = CONTROL_FOR_FIELD[problem.field];
+                return (
+                  <li key={problem.field + problem.message}>
+                    <span className="cap">{problem.field}</span>
+                    <span>
+                      {control === undefined
+                        ? problem.message
+                        : <a href={'#' + control}>{problem.message}</a>}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </StateBlock>
         ) : null}
@@ -206,6 +236,7 @@ export function DisputeForm({
             * which input the message belongs to.
             */}
           <input
+            id={domId('dispute-url-1')}
             name="supportingUrl1"
             type="url"
             inputMode="url"

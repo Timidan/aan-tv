@@ -8,6 +8,28 @@
   font-display: swap;
 }
 
+/*
+ * The body and mono faces the tokens name. Both are variable across the three
+ * weights this product uses, so one file each covers 400, 500 and 600. Without
+ * these the whole interface fell back to system-ui and ui-monospace and no
+ * visitor ever saw the typography the design is built on.
+ */
+@font-face {
+  font-family: 'Geist';
+  src: url('/brand/Geist-Variable.woff2') format('woff2-variations');
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/brand/GeistMono-Variable.woff2') format('woff2-variations');
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+}
+
 :root {
   --pad: clamp(16px, 2.4vw, 28px);
   --measure: 64ch;
@@ -209,12 +231,18 @@ code {
 .btn {
   font: inherit;
   font-size: 12.5px;
+  transition: color 150ms var(--ease-out), border-color 150ms var(--ease-out),
+    scale 150ms var(--ease-out);
   background: transparent;
   color: var(--aan-bone-2);
   border: 1px solid var(--aan-rule);
   border-radius: 3px;
   padding: 5px 10px;
   cursor: pointer;
+}
+
+.btn:active {
+  scale: 0.96;
 }
 
 .btn:hover {
@@ -260,6 +288,11 @@ code {
 
 .control-link:last-child {
   border-right: 0;
+}
+
+.control-link:hover {
+  color: var(--aan-bone);
+  background: var(--aan-ground-2);
 }
 
 .control-link[aria-current='page'] {
@@ -978,7 +1011,7 @@ svg.graph .edge[data-edge-class='context'] {
   font-size: 13.5px;
   color: var(--aan-bone);
   background: var(--aan-ground-2);
-  border: 1px solid var(--aan-rule);
+  border: 1px solid var(--aan-bone-3);
   border-radius: 3px;
   padding: 10px 12px;
   min-height: 44px;
@@ -2282,6 +2315,11 @@ svg.graph .edge[data-edge-class='context'] {
   color: var(--aan-bone-2);
 }
 
+.aan-table td,
+.aan-table th[scope='row'] {
+  transition: background-color 120ms var(--ease-out);
+}
+
 .aan-table tr:hover td,
 .aan-table tr:hover th[scope='row'] {
   background: var(--aan-ground-2);
@@ -2404,6 +2442,9 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
 }
 
+/* The boundary identifies the control, so it carries 4.76:1 rather than the
+ * 1.28:1 hairline used for structural rules. The radius matches the button it
+ * sits beside. */
 .lookup input[type='search'] {
   flex: 1 1 auto;
   min-width: 0;
@@ -2411,7 +2452,8 @@ svg.graph .edge[data-edge-class='context'] {
   font-size: 13px;
   color: var(--aan-bone);
   background: var(--aan-ground-2);
-  border: 1px solid var(--aan-rule);
+  border: 1px solid var(--aan-bone-3);
+  border-radius: 3px;
   padding: 8px 10px;
 }
 
@@ -2427,6 +2469,15 @@ svg.graph .edge[data-edge-class='context'] {
   .lookup input[type='search'],
     .lookup .btn {
     min-height: 44px;
+  }
+
+  /* Safari zooms the page when a focused input is under 16px. */
+  .lookup input[type='search'],
+    .intake-form input[type='text'],
+    .intake-form input[type='url'],
+    .intake-form select,
+    .intake-form textarea {
+    font-size: 16px;
   }
 }
 

@@ -13,6 +13,8 @@ static assets and does not read outside the web package.
 | `glyph-tape.svg`, `glyph-rosette.svg`, `glyph-filament.svg` | `brand/` | AAN-TV, Apache-2.0 with the repository |
 | `numerals-97.svg` | `brand/` | AAN-TV, Apache-2.0 with the repository |
 | `LeagueGothic.woff2` | The League of Moveable Type, League Gothic | SIL Open Font Licence 1.1 |
+| `Geist-Variable.woff2` | Vercel with basement.studio, Geist | SIL Open Font Licence 1.1 |
+| `GeistMono-Variable.woff2` | Vercel with basement.studio, Geist Mono | SIL Open Font Licence 1.1 |
 
 ## Photograph
 

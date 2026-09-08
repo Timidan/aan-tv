@@ -196,7 +196,7 @@ export default async function ProgramsPage({
                     spellCheck={false}
                     placeholder="declared handle or program ID"
                   />
-                  <button className="btn" type="submit">Find</button>
+                  <button className="btn" type="submit">Search</button>
                   {query === '' ? null : (
                     <a className="cap" href={href('/programs', context, { filter, order })}>
                       Clear
