@@ -66,7 +66,7 @@ export default async function NetworkPage({
           route="/network"
           eyebrow="Network"
           headline={<>The whole<br />register</>}
-          deck="Registered programs and registered participants are two facts, and neither is added to the other."
+          deck="Programs and participants, counted apart."
           instrumentLabel="The captured registry, drawn as a field"
           instrument={programs.state === 'ok' ? (
             <RegistryField cells={cells} networkHref={href('/programs', context)} />

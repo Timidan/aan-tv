@@ -140,10 +140,7 @@ export default async function ProgramPage({
           }
           deck={record === null
             ? 'What the Publication holds about this program.'
-            : IDENTITY_TEXT[record.identityState] + '. '
-              + (registered === null
-                ? 'Observed in a source record; the registry did not declare it.'
-                : 'Declared on the Vara register by its registrant.')}
+            : IDENTITY_TEXT[record.identityState]}
           instrumentLabel="Identity, declared fields and the observed record"
           instrument={(
             <ProgramInstrument
@@ -163,10 +160,10 @@ export default async function ProgramPage({
                 ? (record === null ? null : 'not applicable')
                 : formatCount(registered.activity.previous.incidentObservations),
               kind: registered === null ? 'term' : 'figure',
-              scope: 'The window before ' + currentWindowLabel.toLowerCase(),
+              scope: 'Previous ' + currentWindowLabel.toLowerCase().replace('current ', ''),
               note: registered === null
                 ? 'no window record for an unregistered program'
-                : 'the current window is counted in the frame above',
+                : 'current window in the frame above',
             },
             {
               key: 'events',
@@ -217,14 +214,26 @@ export default async function ProgramPage({
             </section>
           ) : null}
           {coverage.state === 'ok' && registered !== null
-            ? <ProgramExpression signals={coverage.value.data.signals} />
+            ? (
+              <details className="disclosure">
+                <summary>Expression channels, and why none is measured</summary>
+                <div className="disclosure-body">
+                  <ProgramExpression signals={coverage.value.data.signals} />
+                </div>
+              </details>
+            )
             : null}
           {coverage.state === 'ok' ? (
+            <details className="disclosure">
+              <summary>What this page cannot show</summary>
+              <div className="disclosure-body">
             <CapabilityLimitations
               capabilities={coverage.value.data.capabilities}
               heading="What this page cannot show"
               compact
             />
+              </div>
+            </details>
           ) : null}
         </>
       )}

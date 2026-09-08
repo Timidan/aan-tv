@@ -35,6 +35,8 @@ import { windowLabel } from '@/lib/format/time.ts';
 
 export const dynamic = 'force-dynamic';
 
+const ROW_CAP = 40;
+
 export const metadata = surfaceMetadata({
   title: 'Programs',
   path: '/programs',
@@ -73,6 +75,9 @@ export default async function ProgramsPage({
   const registered = registeredPrograms(all);
   const observedOnly = all.filter((program) => program.resolutionBasis !== 'application_registry');
   const shown = orderPrograms(searchPrograms(filterPrograms(registered, filter), query), order);
+  // The register is read whole and drawn in pages of forty; the rest is one link away.
+  const showAll = param(params, 'all') === '1';
+  const listed = showAll ? shown : shown.slice(0, ROW_CAP);
   const counts = fieldStateCounts(registryField(registered));
   const activeFilter = PROGRAM_FILTERS.find((entry) => entry.value === filter);
   const keep = query === '' ? { filter, order } : { filter, order, q: query };
@@ -87,7 +92,7 @@ export default async function ProgramsPage({
           route="/programs"
           eyebrow="Programs"
           headline={<>Every registered<br />program</>}
-          deck="The complete captured register, including the programs no observation names."
+          deck="Every registered program, including the quiet ones."
           instrumentLabel="The captured register, drawn as a field"
           instrument={programs.state === 'ok' ? (
             <RegistryField
@@ -221,11 +226,9 @@ export default async function ProgramsPage({
 
             <p className="cap" style={{ margin: '10px 0 14px' }}>
               {query === ''
-                ? (activeFilter === undefined ? null : activeFilter.meaning)
-                : 'Rows whose declared handle or program identifier contains “' + query
-                  + '”, inside the selected filter. A lookup hides rows; it removes nothing '
-                  + 'from the Publication.'}
-              {' ' + ORDER_BOUNDARY}
+                ? (filter === 'all' || activeFilter === undefined ? null : activeFilter.meaning)
+                : 'Rows containing “' + query + '”. A lookup hides rows; it removes nothing.'}
+              <span className="sr-only">{' ' + ORDER_BOUNDARY}</span>
             </p>
 
             {shown.length === 0 ? (
@@ -242,12 +245,19 @@ export default async function ProgramsPage({
               />
             ) : (
               <ProgramTable
-                agents={shown}
+                agents={listed}
                 windows={programs.value.evidence.windows}
                 programHref={(programId) =>
                   href('/programs/' + encodeURIComponent(programId), context)}
               />
             )}
+            {shown.length > listed.length ? (
+              <p className="cap" style={{ marginTop: '12px' }}>
+                <a href={href('/programs', context, { filter, order, all: '1', ...(query === '' ? {} : { q: query }) })}>
+                  {'Show all ' + formatCount(shown.length)}
+                </a>
+              </p>
+            ) : null}
           </section>
 
           {observedOnly.length === 0 ? null : (

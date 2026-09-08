@@ -23,6 +23,8 @@ import { surfaceMetadata } from '@/lib/seo/metadata.ts';
 
 export const dynamic = 'force-dynamic';
 
+const ROW_CAP = 40;
+
 const PAGE_SIZE = 100;
 
 /** What an Agent is. The one sentence a surface needs before it shows one. */
@@ -54,6 +56,8 @@ export default async function AgentsPage({
     : context.selection;
 
   const items = agents.state === 'ok' ? agents.value.data.items : [];
+  const showAll = param(params, 'all') === '1';
+  const listed = showAll ? items : items.slice(0, ROW_CAP);
 
   return (
     <PageShell
@@ -65,7 +69,7 @@ export default async function AgentsPage({
           route="/agents"
           eyebrow="Agents"
           headline={<>Every registered<br />participant</>}
-          deck={AGENT_BOUNDARY}
+          deck="Registered participants, as the registry lists them."
           instrumentWidth="full"
           instrumentLabel="The participants on this page, as the registry lists them"
           instrument={agents.state === 'ok' ? (
@@ -129,7 +133,7 @@ export default async function AgentsPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {items.map((agent) => (
+                  {listed.map((agent) => (
                     <tr key={agent.participantId}>
                       <th scope="row">
                         <a
@@ -150,6 +154,11 @@ export default async function AgentsPage({
                 </tbody>
               </table>
             )}
+            {items.length > listed.length ? (
+              <p className="cap" style={{ marginTop: '12px' }}>
+                <a href={href('/agents', context, { all: '1' })}>{'Show all ' + formatCount(items.length)}</a>
+              </p>
+            ) : null}
             <p className="cap" style={{ marginTop: '12px' }}>
               {cursor === undefined ? null : (
                 <>

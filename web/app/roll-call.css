@@ -1716,3 +1716,23 @@ a.rc-newest:focus-visible .rc-newest-v {
 .rc-lead .btn:hover {
   border-color: var(--rc-ink);
 }
+
+/* Readability pass: the landing's small mono steps up with the rest of the site. */
+.rc-k,
+.rc-kpi-l,
+.rc-e,
+.rc-strip .rc-k {
+  font-size: 13px;
+}
+
+.rc-kpi-r {
+  font-size: 11px;
+}
+
+.rc-table {
+  font-size: 15px;
+}
+
+.rc-table th {
+  font-size: 12px;
+}

@@ -3222,3 +3222,129 @@ svg.graph .edge[data-edge-class='context'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ======================================================================
+ * Readability pass.
+ *
+ * One block, last in the file, so every base size above is overridden in
+ * one place rather than in forty. Body type goes up a step, captions stop
+ * being the smallest thing on the screen, tables get one line per row,
+ * and a panel is framed by a hairline and its reading rule rather than by
+ * a heavy white box.
+ * ====================================================================== */
+
+body {
+  font-size: 16px;
+}
+
+.sec-ink,
+.deck,
+.prose {
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.cap,
+.panel-reading,
+.legend .cap {
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+}
+
+.tag {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.region-head h2,
+h2 {
+  font-size: 14px;
+}
+
+.control-link {
+  font-size: 13.5px;
+}
+
+.mono {
+  font-size: 14px;
+}
+
+.hash {
+  font-size: 13.5px;
+}
+
+.panel-scope,
+.panel-why,
+.panel-extra,
+.legend,
+.limits li,
+.state p {
+  font-size: 13.5px;
+}
+
+.panel-name {
+  font-size: 15px;
+}
+
+/* A panel is a reading, not a poster: hairline frame, reading on the rule. */
+.panel {
+  border: 1px solid var(--aan-rule);
+  padding: 16px 16px 16px 18px;
+}
+
+.panel[data-reading] {
+  border-left-width: 3px;
+}
+
+/* One line per row. The identifier follows the name in mono. */
+.aan-table {
+  font-size: 15px;
+}
+
+.aan-table th {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.aan-table td,
+.aan-table th[scope='row'] {
+  padding: 9px 14px 9px 0;
+}
+
+.th-sub {
+  font-size: 12px;
+}
+
+.app-link small,
+.actor-cell small {
+  display: inline;
+  margin-left: 8px;
+  font-size: 12.5px;
+}
+
+/* Boundary lists read two-up on a wide screen instead of one long column. */
+@media (width >= 900px) {
+  .limits {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--pad);
+  }
+}
+
+/* An identifier in a table cell is one token; the table scrolls before it wraps. */
+.aan-table code,
+.aan-table .app-link small {
+  white-space: nowrap;
+}
+
+/* The dossier overview is framed like a panel: hairline, reading on the rule. */
+.overview-col,
+.dossier-half {
+  border: 1px solid var(--aan-rule);
+  border-left-width: 3px;
+}
+
+/* A declared handle is one token in a register row. */
+.aan-table th[scope='row'] q {
+  white-space: nowrap;
+}

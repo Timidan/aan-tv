@@ -1,5 +1,5 @@
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
-import { EventTable, EVENT_BOUNDARY } from '@/components/explorer/EventTable.tsx';
+import { EventTable } from '@/components/explorer/EventTable.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
@@ -57,7 +57,7 @@ export default async function InteractionsPage({
           route="/interactions"
           eyebrow="Interactions"
           headline={<>What happened,<br />and who did it</>}
-          deck={EVENT_BOUNDARY}
+          deck="Typed events the source recorded, newest first."
           instrumentWidth="full"
           instrumentLabel="The latest events, newest first"
           instrument={events.state === 'ok' ? (

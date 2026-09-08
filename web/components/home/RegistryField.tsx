@@ -93,7 +93,7 @@ export function RegistryCells({
   return (
     <figure className="field-figure" data-fill={fill ? 'true' : undefined} style={style}>
       <figcaption className={captionHidden ? 'sr-only' : 'cap'} id={headingId}>
-        The captured registry, one cell per registered application
+        One cell per registered program
       </figcaption>
 
       {cells.length === 0 ? (

@@ -21,7 +21,7 @@ export function EmptyState({
   return (
     <StateBlock heading={heading}>
       <p>
-        {'This Publication verified and contains no ' + collection
+        {'This Publication contains no ' + collection
           + ' inside the selected window. The list is empty because nothing was observed, '
           + 'not because a read failed.'}
       </p>
