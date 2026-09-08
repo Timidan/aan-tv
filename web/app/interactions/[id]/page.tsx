@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation';
 
 import { Identifier } from '@/components/evidence/Identifier.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { ExplanationPanel } from '@/components/explanation/ExplanationPanel.tsx';
 import { TraceDiagram } from '@/components/graph/TraceDiagram.tsx';
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
@@ -184,6 +183,7 @@ export default async function InteractionPage({
 
   return (
     <PageShell
+      evidence={result.state === 'ok' ? result.value.evidence : null}
       context={context}
       path={'/interactions/' + encodeURIComponent(traceId)}
       section="/interactions"
@@ -316,9 +316,6 @@ export default async function InteractionPage({
           <div className="region-head">
             <h2 id="aan-object-provenance">Check this object</h2>
           </div>
-          {selection.state === 'ok' ? (
-            <PublicationBoundary selection={selection.value} evidence={result.value.evidence} />
-          ) : null}
           <dl className="kv-columns dev-only">
             <div className="kv">
               <dt>Object ID</dt>
@@ -415,6 +412,7 @@ async function EventPage({
 
   return (
     <PageShell
+      evidence={result.state === 'ok' ? result.value.evidence : null}
       context={context}
       path={'/interactions/' + encodeURIComponent(id)}
       section="/interactions"
@@ -479,26 +477,6 @@ async function EventPage({
         </>
       )}
 
-      <section className="region" aria-labelledby="aan-event-proof">
-        <div className="region-head">
-          <h2 id="aan-event-proof">Check this record</h2>
-        </div>
-        <details className="disclosure">
-          <summary>The Publication boundary this event was read under</summary>
-          <div className="disclosure-body">
-            {result.state === 'ok' && selection.state === 'ok' ? (
-              <PublicationBoundary selection={selection.value} evidence={result.value.evidence} />
-            ) : null}
-          </div>
-        </details>
-        <p className="cap" style={{ marginTop: '12px' }}>
-          <a href={href('/interactions', context)}>Back to Interactions</a>
-          {' · '}
-          <a href={href('/dispute', context, { kind: 'event', target: id })}>
-            Dispute this record
-          </a>
-        </p>
-      </section>
     </PageShell>
   );
 }

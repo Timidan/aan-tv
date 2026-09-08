@@ -1,5 +1,4 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { SignalFamilyPanel } from '@/components/home/SignalFamilyPanel.tsx';
 import { CapabilityMatrix } from '@/components/coverage/CapabilityMatrix.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
@@ -7,7 +6,7 @@ import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
 import { EvidenceUnavailable } from '@/components/states/EvidenceUnavailable.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
-import { href, resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
+import { resolvePageContext, type SearchParams } from '@/lib/api/page-context.ts';
 import { readEvidence } from '@/lib/api/read.ts';
 import {
   countedAccounting,
@@ -66,6 +65,7 @@ export default async function CoveragePage({
 
   return (
     <PageShell
+      evidence={coverage.state === 'ok' ? coverage.value.evidence : null}
       context={context}
       path="/coverage"
       masthead={
@@ -228,27 +228,6 @@ export default async function CoveragePage({
             </details>
           </section>
 
-          <section className="region" aria-labelledby="aan-coverage-proof">
-            <div className="region-head">
-              <h2 id="aan-coverage-proof">Check this contract</h2>
-            </div>
-            <details className="disclosure">
-              <summary>The Publication boundary this contract was read under</summary>
-              <div className="disclosure-body">
-                {context.selection.state === 'ok' ? (
-                  <PublicationBoundary
-                    selection={context.selection.value}
-                    evidence={coverage.value.evidence}
-                  />
-                ) : null}
-              </div>
-            </details>
-            <p className="cap" style={{ marginTop: '12px' }}>
-              <a href={href('/method', context)}>The rules these signals follow</a>
-              {' · '}
-              <a href={href('/developers', context)}>The schemas and the input pack</a>
-            </p>
-          </section>
         </>
       ) : (
         <div className="region">

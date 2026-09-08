@@ -1,8 +1,7 @@
 import { IconArrowRight } from '@/components/room/Marks.tsx';
-import { Instant } from '@/components/evidence/Instant.tsx';
+import { ProgramTable } from '@/components/program/ProgramTable.tsx';
 import type { RegisteredProgram } from '@/lib/api/activity.ts';
 import { formatCount } from '@/lib/format/measure.ts';
-import { shortenIdentifier } from '@/lib/format/identifier.ts';
 
 /**
  * The register.
@@ -39,9 +38,7 @@ export function RoomChannels({
   agentHref,
 }: {
   readonly agents: readonly RegisteredProgram[] | null;
-  /** Programs on the captured register, or null when it was not read. */
   readonly registeredCount: number | null;
-  /** Programs an Observation names this window, or null when not read. */
   readonly namedCount: number | null;
   readonly windowStart: string | null;
   readonly windowEnd: string | null;
@@ -70,55 +67,11 @@ export function RoomChannels({
           </div>
         ) : null}
 
-        <table className="rc-table" tabIndex={0}>
-          <caption className="sr-only">Registered programs, named in a captured window first</caption>
-          <thead>
-            <tr>
-              <th scope="col">Program</th>
-              <th scope="col">Declared status</th>
-              <th scope="col" className="rc-num">Observations</th>
-              <th scope="col" className="rc-num">Previous window</th>
-              <th scope="col" className="rc-num">Counterparts</th>
-              <th scope="col">Last observed</th>
-            </tr>
-          </thead>
-          <tbody>
-            {agents === null ? (
-              <tr><td colSpan={6} className="rc-empty">programs · not read</td></tr>
-            ) : rows.map((agent) => (
-              <tr key={agent.programId} data-observed={agent.activity.current.incidentObservations > 0 ? 'current' : undefined}>
-                <th scope="row">
-                  <a className="rc-app" href={agentHref(agent.programId)}>
-                    {agent.displayName}
-                    <small>
-                      <span aria-hidden="true">{shortenIdentifier(agent.programId).display}</span>
-                      <span className="sr-only">{'Program identifier ' + agent.programId}</span>
-                    </small>
-                  </a>
-                </th>
-                <td>{agent.lifecycleStatus ?? 'none declared'}</td>
-                <td className="rc-mono rc-num">{formatCount(agent.activity.current.incidentObservations)}</td>
-                <td className="rc-mono rc-num">{formatCount(agent.activity.previous.incidentObservations)}</td>
-                <td className="rc-mono rc-num">
-                  {formatCount(agent.activity.current.distinctRegisteredApplicationCounterparts)}
-                </td>
-                <td className="rc-mono">
-                  {agent.activity.latestBoundedObservation.state === 'observed_in_captured_windows' ? (
-                    <Instant value={agent.activity.latestBoundedObservation.observedAt} />
-                  ) : (
-                    <span>
-                      None in either window
-                      <span className="sr-only">
-                        {'. Measured: the capture holds no observation naming this application '
-                          + 'inside the two windows.'}
-                      </span>
-                    </span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        {agents === null ? (
+          <p className="rc-empty">register · not read</p>
+        ) : (
+          <ProgramTable agents={rows} programHref={agentHref} />
+        )}
 
         <a className="rc-more" href={networkHref}>
           {remaining === null || remaining <= 0

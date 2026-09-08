@@ -1,4 +1,3 @@
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { EventTable } from '@/components/explorer/EventTable.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
@@ -49,6 +48,7 @@ export default async function InteractionsPage({
 
   return (
     <PageShell
+      evidence={events.state === 'ok' ? events.value.evidence : null}
       context={context}
       path="/interactions"
       masthead={
@@ -135,22 +135,6 @@ export default async function InteractionsPage({
             </p>
           </section>
 
-          <section className="region" aria-labelledby="aan-events-proof">
-            <div className="region-head">
-              <h2 id="aan-events-proof">Check this record</h2>
-            </div>
-            <details className="disclosure">
-              <summary>The Publication boundary this feed was read under</summary>
-              <div className="disclosure-body">
-                {context.selection.state === 'ok' ? (
-                  <PublicationBoundary
-                    selection={context.selection.value}
-                    evidence={events.value.evidence}
-                  />
-                ) : null}
-              </div>
-            </details>
-          </section>
         </>
       ) : (
         <div className="region">

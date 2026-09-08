@@ -117,7 +117,7 @@ describe('the page the prototype specifies', () => {
       .toEqual(['/', '/agents', '/interactions', '/programs', '/network']);
     // The complete list of surfaces is in the foot, not in the opening screen.
     expect(container.querySelector('header.masthead')).toBeNull();
-    expect(container.querySelector('footer.rc-foot .site-nav')).not.toBeNull();
+    expect(container.querySelector('footer.site-footer .foot-nav')).not.toBeNull();
   });
 
   it('renders the folds below the arena, in the prototype’s order', async () => {
@@ -186,15 +186,15 @@ describe('the readings on it are read', () => {
     expect(rows.length).toBeGreaterThan(0);
     // The applications an Observation names come first, in Publication order;
     // the row header is the application, and its full identifier is read out.
-    expect(rows[0]?.querySelector('th[scope="row"] .rc-app')?.textContent).toContain('fixture-alpha');
+    expect(rows[0]?.querySelector('th[scope="row"] .app-link')?.textContent).toContain('fixture-alpha');
     expect(rows[0]?.getAttribute('data-observed')).toBe('current');
     expect(container.querySelector('.rc-four tbody .sr-only')?.textContent)
       .toContain('Program identifier');
-    for (const table of container.querySelectorAll('.rc-latest .rc-table, .rc-four .rc-table')) {
+    for (const table of container.querySelectorAll('.rc-latest table, .rc-four table')) {
       expect(table.getAttribute('tabindex')).toBe('0');
     }
     // Every row carries the declared status beside the observed counts, apart.
-    for (const row of rows) expect(row.querySelectorAll('td').length).toBe(5);
+    for (const row of rows) expect(row.querySelectorAll('td').length).toBe(7);
   });
 
   it('reads the Edition, the correction and the sample from the Publication', async () => {

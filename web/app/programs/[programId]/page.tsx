@@ -2,7 +2,6 @@ import { notFound } from 'next/navigation';
 
 import { CorrectionList } from '@/components/correction/CorrectionList.tsx';
 import { Identifier } from '@/components/evidence/Identifier.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { EventTable } from '@/components/explorer/EventTable.tsx';
 import { CapabilityLimitations } from '@/components/home/CapabilityLimitations.tsx';
 import {
@@ -124,6 +123,8 @@ export default async function ProgramPage({
 
   return (
     <PageShell
+      evidence={program.state === 'ok' ? program.value.evidence : null}
+      dispute={{ kind: 'agent', target: programId }}
       context={context}
       path={'/programs/' + encodeURIComponent(programId)}
       section="/programs"
@@ -257,30 +258,6 @@ export default async function ProgramPage({
         </div>
       )}
 
-      <section className="region" aria-labelledby="aan-program-proof">
-        <div className="region-head">
-          <h2 id="aan-program-proof">Check this record</h2>
-        </div>
-        <details className="disclosure">
-          <summary>The Publication boundary this page was read under</summary>
-          <div className="disclosure-body">
-            {program.state === 'ok' && selection.state === 'ok' ? (
-              <PublicationBoundary selection={selection.value} evidence={program.value.evidence} />
-            ) : null}
-          </div>
-        </details>
-        <p className="cap" style={{ marginTop: '12px' }}>
-          <a href={href('/interactions', context)}>Every interaction</a>
-          {' · '}
-          <a href={href('/programs', context)}>Back to the register</a>
-          {' · '}
-          <a href={href('/coverage', context)}>What the capture covers</a>
-          {' · '}
-          <a href={href('/dispute', context, { kind: 'agent', target: programId })}>
-            Dispute this record
-          </a>
-        </p>
-      </section>
     </PageShell>
   );
 }

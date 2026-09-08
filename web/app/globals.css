@@ -355,11 +355,6 @@ code {
   gap: 8px;
 }
 
-main + .site-nav {
-  border-top: 1px solid var(--aan-rule);
-  border-bottom: 0;
-}
-
 .site-nav ul {
   display: flex;
   flex-wrap: wrap;
@@ -2498,11 +2493,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* The second row of the surface list: evidence and method, reachable everywhere. */
 
-.site-nav-more a {
-  color: var(--aan-bone-3);
-  font-size: 11px;
-}
-
 .flow-icon {
   display: block;
   width: 22px;
@@ -2796,4 +2786,25 @@ h2 {
   display: inline;
   margin-left: 8px;
   font-size: 12.5px;
+}
+
+.foot-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.foot-nav a {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--aan-bone-2);
+  border-bottom: 0;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
 }

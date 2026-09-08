@@ -249,7 +249,7 @@ describe('every surface', () => {
       // which is complete on every route. The top row is not: it carries the
       // five sections only, so a phone reader meets the page before they meet
       // Corrections, Dispute and Developers.
-      const navs = Array.from(container.querySelectorAll('.site-nav'));
+      const navs = Array.from(container.querySelectorAll('.site-nav, .foot-nav, nav.rc-nav'));
       expect(navs.length).toBeGreaterThan(0);
       const reached = navs.flatMap((nav) => Array.from(nav.querySelectorAll('a[href]')))
         .map((a) => pathOf(a.getAttribute('href') ?? ''));
@@ -280,26 +280,21 @@ describe('navigation marks where a reader is', () => {
   // least one copy marks it.
   it.each(FIXED_PATHS)('marks %s as the current page, and marks nothing else', async (path) => {
     const { container } = await renderPath(path);
-      const navs = Array.from(container.querySelectorAll('.site-nav'));
-      expect(navs.length).toBeGreaterThan(0);
-      let marked = 0;
-      for (const nav of navs) {
-        const current = Array.from(nav.querySelectorAll('a[aria-current="page"]'));
-        expect(current.length).toBeLessThanOrEqual(1);
-        for (const link of current) {
-          expect(pathOf(link.getAttribute('href') ?? '')).toBe(path);
-          marked += 1;
-        }
-      }
-      expect(marked).toBeGreaterThan(0);
+      // One navigation marks the page a reader is on: the sections row for a
+      // section, the footer for an evidence surface, the wordmark on Home.
+      const current = Array.from(
+        container.querySelectorAll('.site-nav a[aria-current="page"], .foot-nav a[aria-current="page"], nav.rc-nav a[aria-current="page"]'),
+      );
+      expect(current).toHaveLength(1);
+      expect(pathOf(current[0]!.getAttribute('href') ?? '')).toBe(path);
   });
 
   it.each(DYNAMIC_PATHS)('marks no navigation entry as the page on %s', async (key) => {
     const { container } = await renderPath(key);
       // A dossier is not the Network page. Naming a parent `aria-current="page"`
       // would tell a screen reader the reader is somewhere they are not.
-      expect(container.querySelectorAll('.site-nav a[aria-current="page"]')).toHaveLength(0);
-      const navs = Array.from(container.querySelectorAll('.site-nav'));
+      expect(container.querySelectorAll('.site-nav a[aria-current="page"], .foot-nav a[aria-current="page"]')).toHaveLength(0);
+      const navs = Array.from(container.querySelectorAll('.site-nav, .foot-nav'));
       expect(navs.length).toBeGreaterThan(0);
       let marked = 0;
       for (const nav of navs) {

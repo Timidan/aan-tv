@@ -1,4 +1,3 @@
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { RegistryField } from '@/components/home/RegistryField.tsx';
 import {
   filterPrograms,
@@ -84,6 +83,7 @@ export default async function ProgramsPage({
 
   return (
     <PageShell
+      evidence={programs.state === 'ok' ? programs.value.evidence : null}
       context={context}
       path="/programs"
       masthead={
@@ -301,22 +301,6 @@ export default async function ProgramsPage({
             </section>
           )}
 
-          <section className="region" aria-labelledby="aan-programs-proof">
-            <div className="region-head">
-              <h2 id="aan-programs-proof">Check this register</h2>
-            </div>
-            <details className="disclosure">
-              <summary>The Publication boundary this register was read under</summary>
-              <div className="disclosure-body">
-                {context.selection.state === 'ok' ? (
-                  <PublicationBoundary
-                    selection={context.selection.value}
-                    evidence={programs.value.evidence}
-                  />
-                ) : null}
-              </div>
-            </details>
-          </section>
         </>
       ) : (
         <div className="region">

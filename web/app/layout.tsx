@@ -2,7 +2,6 @@ import type { Viewport } from 'next';
 import type { ReactNode } from 'react';
 
 import { SkipLink } from '@/components/a11y/SkipLink.tsx';
-import { SiteFooter } from '@/components/shell/SiteFooter.tsx';
 import { rootMetadata } from '@/lib/seo/metadata.ts';
 
 import './globals.css';
@@ -25,7 +24,6 @@ export default function RootLayout({ children }: { readonly children: ReactNode 
       <body>
         <SkipLink />
         {children}
-        <SiteFooter />
       </body>
     </html>
   );

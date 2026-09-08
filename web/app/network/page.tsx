@@ -1,6 +1,5 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { LastActivity } from '@/components/evidence/LastActivity.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { RegistryField } from '@/components/home/RegistryField.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
@@ -58,6 +57,7 @@ export default async function NetworkPage({
 
   return (
     <PageShell
+      evidence={programs.state === 'ok' ? programs.value.evidence : null}
       context={context}
       path="/network"
       masthead={
@@ -190,12 +190,6 @@ export default async function NetworkPage({
             <details className="disclosure">
               <summary>The Publication boundary and the snapshot inputs</summary>
               <div className="disclosure-body">
-                {context.selection.state === 'ok' ? (
-                  <PublicationBoundary
-                    selection={context.selection.value}
-                    evidence={programs.value.evidence}
-                  />
-                ) : null}
                 {network.state === 'ok' ? (
                   <dl className="dev-only">
                     {network.value.data.digests.map((digest) => (

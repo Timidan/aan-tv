@@ -1,7 +1,7 @@
 import { RoomBand, type RoomEdition, type RoomSample } from '@/components/room/RoomBand.tsx';
 import { RoomChannels } from '@/components/room/RoomChannels.tsx';
 import { RoomDesk, type RoomCorrection } from '@/components/room/RoomDesk.tsx';
-import { RoomFoot } from '@/components/room/RoomFoot.tsx';
+import { SiteFooter } from '@/components/shell/SiteFooter.tsx';
 import { RoomLatest } from '@/components/room/RoomLatest.tsx';
 import { RoomLedger } from '@/components/room/RoomLedger.tsx';
 import { RoomMetrics } from '@/components/room/RoomMetrics.tsx';
@@ -10,8 +10,7 @@ import { RoomNotices, type RoomNotice } from '@/components/room/RoomNotices.tsx'
 import { RoomStage } from '@/components/room/RoomStage.tsx';
 import { RoomStates, type RoomStateRow } from '@/components/room/RoomStates.tsx';
 import { RoomStrip } from '@/components/room/RoomStrip.tsx';
-import { RoomTapeLine } from '@/components/room/RoomTapeLine.tsx';
-import { NAV_PATHS, PRIMARY_PATHS } from '@/components/shell/SiteNav.tsx';
+import { PRIMARY_PATHS, SECONDARY_PATHS } from '@/components/shell/SiteNav.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { parseCorrectionPage, parseEditionPage, CORRECTION_REASON_TEXT } from '@/lib/api/editorial.ts';
 import { parseEventPage, registeredPrograms } from '@/lib/api/activity.ts';
@@ -271,11 +270,9 @@ export default async function HomePage({
     .filter((entry) => entry.path !== '/')
     .map((entry) => ({ href: href(entry.path, context), label: entry.label }));
 
-  const navEntries = NAV_PATHS.map((entry) => ({
+  const footEntries = SECONDARY_PATHS.map((entry) => ({
     href: href(entry.path, context),
     label: entry.label,
-    current: entry.path === '/',
-    section: false,
   }));
 
   return (
@@ -379,7 +376,7 @@ export default async function HomePage({
           </div>
 
           <div className="rc-tag rc-t" data-layer="tape">
-            <RoomTapeLine lines={tapeLines.length > 0 ? tapeLines : [quietLine]} />
+            <span className="rc-ev">{tapeLines[0] ?? quietLine}</span>
             <span className="rc-credit">
               photo: NASA Goddard, CC BY 2.0 · decorative
             </span>
@@ -462,7 +459,7 @@ export default async function HomePage({
         />
       </main>
 
-      <RoomFoot entries={navEntries} />
+      <SiteFooter entries={footEntries} />
     </div>
   );
 }

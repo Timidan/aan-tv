@@ -50,7 +50,7 @@ export function RoomNav({
   const state = monitor ?? 'unread';
   return (
     <nav className="rc-nav" aria-label="Masthead">
-      <a className="rc-wordmark" href={homeHref}>
+      <a className="rc-wordmark" href={homeHref} aria-current="page">
         <Wordmark className="rc-wm-text" />
       </a>
       <div className="rc-nav-end" data-state={state}>

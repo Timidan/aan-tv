@@ -16,9 +16,36 @@ const WHAT_AAN_TV_IS_NOT =
 const WHAT_AAN_TV_DOES_NOT_PUBLISH =
   'It publishes no agent score, tier, rating, ranking, trust label, capability judgment or recommendation. Population, activity, connectivity, expression and momentum stay separate and are never combined into a single figure.';
 
-export function SiteFooter() {
+export function SiteFooter({
+  entries = [],
+}: {
+  /** The evidence and method surfaces, addressed with the pin and the projection. */
+  readonly entries?: readonly {
+    readonly href: string;
+    readonly label: string;
+    readonly current?: boolean;
+    readonly section?: boolean;
+  }[];
+}) {
   return (
     <footer className="site-footer">
+      {entries.length === 0 ? null : (
+        <nav className="foot-nav" aria-label="Evidence and method">
+          <ul>
+            {entries.map((entry) => (
+              <li key={entry.href}>
+                <a
+                  href={entry.href}
+                  aria-current={entry.current === true ? 'page' : undefined}
+                  data-current={entry.current === true ? 'page' : entry.section === true ? 'section' : undefined}
+                >
+                  {entry.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
       <p className="cap">AAN-TV · observe, explain, and prove</p>
       <p>{WHAT_AAN_TV_IS_NOT}</p>
       <p>{WHAT_AAN_TV_DOES_NOT_PUBLISH}</p>

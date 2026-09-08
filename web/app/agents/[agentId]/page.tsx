@@ -3,7 +3,6 @@ import { notFound, redirect } from 'next/navigation';
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { Instant } from '@/components/evidence/Instant.tsx';
 import { KeyValueList } from '@/components/evidence/KeyValueList.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { EventTable } from '@/components/explorer/EventTable.tsx';
 import { RecordMark } from '@/components/interaction/RecordMark.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
@@ -92,6 +91,7 @@ export default async function AgentPage({
 
   return (
     <PageShell
+      evidence={agent.state === 'ok' ? agent.value.evidence : null}
       context={context}
       path={'/agents/' + encodeURIComponent(agentId)}
       section="/agents"
@@ -210,32 +210,6 @@ export default async function AgentPage({
         </div>
       )}
 
-      <section className="region" aria-labelledby="aan-agent-proof">
-        <div className="region-head">
-          <h2 id="aan-agent-proof">Check this record</h2>
-        </div>
-        <details className="disclosure">
-          <summary>The Publication boundary this record was read under</summary>
-          <div className="disclosure-body">
-            {agent.state === 'ok' && selection.state === 'ok' ? (
-              <PublicationBoundary selection={selection.value} evidence={agent.value.evidence} />
-            ) : null}
-            {agent.state === 'ok' ? (
-              <p className="cap dev-only">
-                {'Source: ' + agent.value.data.evidence.requestId + ' · '
-                  + agent.value.data.evidence.jsonPointer}
-              </p>
-            ) : null}
-          </div>
-        </details>
-        <p className="cap" style={{ marginTop: '12px' }}>
-          <a href={href('/agents', context)}>Every registered participant</a>
-          {' · '}
-          <a href={href('/dispute', context, { kind: 'agent', target: agentId })}>
-            Dispute this record
-          </a>
-        </p>
-      </section>
     </PageShell>
   );
 }

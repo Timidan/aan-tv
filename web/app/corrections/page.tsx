@@ -1,6 +1,5 @@
 import { CorrectionInstrument } from '@/components/correction/CorrectionInstrument.tsx';
 import { CorrectionList } from '@/components/correction/CorrectionList.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { FlowDiagram } from '@/components/instrument/FlowDiagram.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
@@ -52,6 +51,7 @@ export default async function CorrectionsPage({
 
   return (
     <PageShell
+      evidence={corrections.state === 'ok' ? corrections.value.evidence : null}
       context={context}
       path="/corrections"
       masthead={
@@ -175,22 +175,6 @@ export default async function CorrectionsPage({
             </p>
           </section>
 
-          <section className="region" aria-labelledby="aan-corrections-proof">
-            <div className="region-head">
-              <h2 id="aan-corrections-proof">Check this record</h2>
-            </div>
-            <details className="disclosure">
-              <summary>The Publication boundary this record was read under</summary>
-              <div className="disclosure-body">
-                {context.selection.state === 'ok' ? (
-                  <PublicationBoundary
-                    selection={context.selection.value}
-                    evidence={corrections.value.evidence}
-                  />
-                ) : null}
-              </div>
-            </details>
-          </section>
         </>
       ) : (
         <div className="region">

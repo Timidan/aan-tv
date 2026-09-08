@@ -1,5 +1,4 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { SearchForm, SEARCH_SCOPE_SENTENCE } from '@/components/explorer/SearchForm.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
@@ -54,6 +53,7 @@ export default async function SearchPage({
 
   return (
     <PageShell
+      evidence={result !== null && result.state === 'ok' ? result.value.evidence : null}
       context={context}
       path="/search"
       masthead={
@@ -168,22 +168,6 @@ export default async function SearchPage({
         </div>
       )}
 
-      {result?.state === 'ok' && context.selection.state === 'ok' ? (
-        <section className="region" aria-labelledby="aan-search-proof">
-          <div className="region-head">
-            <h2 id="aan-search-proof">Check this record</h2>
-          </div>
-          <details className="disclosure">
-            <summary>The Publication this search ran inside</summary>
-            <div className="disclosure-body">
-              <PublicationBoundary
-                selection={context.selection.value}
-                evidence={result.value.evidence}
-              />
-            </div>
-          </details>
-        </section>
-      ) : null}
     </PageShell>
   );
 }

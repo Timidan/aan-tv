@@ -4,7 +4,6 @@ import { CorrectionList } from '@/components/correction/CorrectionList.tsx';
 import { EditionBody } from '@/components/edition/EditionBody.tsx';
 import { EditionHeader } from '@/components/edition/EditionHeader.tsx';
 import { EvidenceRefList } from '@/components/edition/EvidenceRefList.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
@@ -74,6 +73,7 @@ export default async function EditionPage({
 
   return (
     <PageShell
+      evidence={edition.state === 'ok' ? edition.value.evidence : null}
       context={context}
       path={'/editions/' + encodeURIComponent(slug)}
       section="/editions"
@@ -189,38 +189,6 @@ export default async function EditionPage({
         />
       ) : null}
 
-      <section className="region" aria-labelledby="aan-edition-proof">
-        <div className="region-head">
-          <h2 id="aan-edition-proof">Check this Edition</h2>
-        </div>
-        <details className="disclosure">
-          <summary>The Publication boundary this account was read under</summary>
-          <div className="disclosure-body">
-            {edition.state === 'ok' && selection.state === 'ok' ? (
-              <PublicationBoundary
-                selection={selection.value}
-                evidence={edition.value.evidence}
-              />
-            ) : null}
-          </div>
-        </details>
-        <p className="cap" style={{ marginTop: '12px' }}>
-          <a href={href('/editions', context)}>All Editions</a>
-          {' · '}
-          <a href={href('/corrections', context)}>All corrections</a>
-          {' · '}
-          <a
-            href={edition.state === 'ok'
-              ? href('/dispute', context, {
-                kind: 'publication',
-                target: edition.value.data.evidencePublicationId,
-              })
-              : href('/dispute', context)}
-          >
-            Dispute something in this account
-          </a>
-        </p>
-      </section>
     </PageShell>
   );
 }

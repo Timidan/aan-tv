@@ -65,7 +65,6 @@ export function SiteNav({
 }) {
   const primary = new Set(PRIMARY_PATHS.map((entry) => entry.label));
   const sections = entries.filter((entry) => primary.has(entry.label));
-  const more = entries.filter((entry) => !primary.has(entry.label));
   return (
     <nav className="site-nav" aria-labelledby={labelId}>
       <span className="cap" id={labelId}>
@@ -84,21 +83,6 @@ export function SiteNav({
           </li>
         ))}
       </ul>
-      {more.length === 0 ? null : (
-        <ul className="site-nav-more" aria-label="Evidence and method">
-          {more.map((entry) => (
-            <li key={entry.href}>
-              <a
-                href={entry.href}
-                aria-current={entry.current ? 'page' : undefined}
-                data-current={entry.current ? 'page' : entry.section ? 'section' : undefined}
-              >
-                {entry.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
     </nav>
   );
 }

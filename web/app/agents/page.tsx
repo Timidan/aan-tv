@@ -1,6 +1,5 @@
 import { Identifier } from '@/components/evidence/Identifier.tsx';
 import { Instant } from '@/components/evidence/Instant.tsx';
-import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { AudienceSwitch } from '@/components/shell/AudienceSwitch.tsx';
 import { SurfaceHeader } from '@/components/shell/SurfaceHeader.tsx';
 import { PageShell } from '@/components/shell/PageShell.tsx';
@@ -61,6 +60,7 @@ export default async function AgentsPage({
 
   return (
     <PageShell
+      evidence={agents.state === 'ok' ? agents.value.evidence : null}
       context={context}
       path="/agents"
       masthead={
@@ -176,22 +176,6 @@ export default async function AgentsPage({
             </p>
           </section>
 
-          <section className="region" aria-labelledby="aan-agents-proof">
-            <div className="region-head">
-              <h2 id="aan-agents-proof">Check this record</h2>
-            </div>
-            <details className="disclosure">
-              <summary>The Publication boundary this register was read under</summary>
-              <div className="disclosure-body">
-                {context.selection.state === 'ok' ? (
-                  <PublicationBoundary
-                    selection={context.selection.value}
-                    evidence={agents.value.evidence}
-                  />
-                ) : null}
-              </div>
-            </details>
-          </section>
         </>
       ) : (
         <div className="region">
