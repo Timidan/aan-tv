@@ -2779,3 +2779,21 @@ h2 {
 .aan-table th[scope='row'] q {
   white-space: nowrap;
 }
+
+.declaration-figure,
+.flow-figure,
+.dial-figure,
+.dossier-figure,
+.window-figure {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app-link small {
+  display: inline;
+  margin-left: 8px;
+  font-size: 12.5px;
+}
