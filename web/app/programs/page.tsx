@@ -2,7 +2,6 @@ import { RegistryField } from '@/components/home/RegistryField.tsx';
 import {
   filterPrograms,
   orderPrograms,
-  ORDER_BOUNDARY,
   PROGRAM_FILTERS,
   PROGRAM_ORDERS,
   ProgramTable,
@@ -102,7 +101,6 @@ export default async function ProgramsPage({
           )}
           panels={[
             {
-              key: 'registered',
               name: 'Registered programs',
               reading: 'declared',
               value: programs.state === 'ok' ? formatCount(registered.length) : null,
@@ -110,7 +108,6 @@ export default async function ProgramsPage({
               note: 'A declaration, not behaviour.',
             },
             {
-              key: 'current',
               name: 'Named this window',
               reading: 'observed',
               value: programs.state === 'ok' ? formatCount(counts.current) : null,
@@ -120,7 +117,6 @@ export default async function ProgramsPage({
               note: 'previous window only ' + formatCount(counts.previous_only),
             },
             {
-              key: 'unobserved',
               name: 'Named by no observation',
               reading: 'observed',
               value: programs.state === 'ok' ? formatCount(counts.none) : null,
@@ -128,7 +124,6 @@ export default async function ProgramsPage({
               note: 'Measured, not missing.',
             },
             {
-              key: 'observed-only',
               name: 'Observed, not registered',
               reading: 'observed',
               value: programs.state === 'ok' ? formatCount(observedOnly.length) : null,
@@ -215,7 +210,6 @@ export default async function ProgramsPage({
               {query === ''
                 ? (filter === 'all' || activeFilter === undefined ? null : activeFilter.meaning)
                 : 'Rows containing “' + query + '”. A lookup hides rows; it removes nothing.'}
-              <span className="sr-only">{' ' + ORDER_BOUNDARY}</span>
             </p>
 
             {shown.length === 0 ? (

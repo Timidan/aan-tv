@@ -1,6 +1,6 @@
 import type { HomeMetric } from '@/lib/home/metrics.ts';
 import { formatCount } from '@/lib/format/measure.ts';
-import { COMPARISON_TEXT, type Signal, type SignalMeasure } from '@/lib/api/signals.ts';
+import type { Signal, SignalMeasure } from '@/lib/api/signals.ts';
 
 /**
  * Key metrics.
@@ -67,9 +67,6 @@ export function RoomMetrics({
                   ) : (
                     <a href={seriesHref(signal.seriesId)}>
                       {entry.label + (entry.windowed ? suffix : '')}
-                      <span className="sr-only">
-                        {'. How this is counted, on the Coverage surface.'}
-                      </span>
                     </a>
                   )}
                 </span>
@@ -80,9 +77,6 @@ export function RoomMetrics({
                     : (
                       <>
                         {delta(change, vs)}
-                        {sentence(change) === null
-                          ? null
-                          : <span className="sr-only">{'. ' + sentence(change)}</span>}
                       </>
                     )}
                 </span>
@@ -136,16 +130,4 @@ function reason(signal: Signal): string {
   return signal.reasonCodes.length === 0
     ? 'no measurement · no reason code recorded'
     : 'no measurement · ' + signal.reasonCodes.join(', ');
-}
-
-/**
- * The Publication's own sentence for a comparison, spoken but not printed: the
- * tile has room for three words and the full sentence is what carries the
- * boundary.
- */
-function sentence(signal: Signal | null | undefined): string | null {
-  if (signal === null || signal === undefined) return null;
-  return signal.measure.kind === 'comparison'
-    ? COMPARISON_TEXT[signal.measure.comparisonKind]
-    : null;
 }

@@ -76,7 +76,6 @@ export default async function StatusPage({
           }
           panels={[
             {
-              key: 'monitor-state',
               name: 'Monitor state',
               reading: 'operational',
               kind: 'term',
@@ -87,7 +86,6 @@ export default async function StatusPage({
                 : 'monitor not read · published evidence unchanged',
             },
             {
-              key: 'reasons',
               name: 'Reason codes',
               reading: 'operational',
               kind: 'term',
@@ -100,7 +98,6 @@ export default async function StatusPage({
               note: 'the monitor’s own note, not part of any Publication',
             },
             {
-              key: 'capture',
               name: 'Capture state at publication',
               reading: 'declared',
               kind: 'term',

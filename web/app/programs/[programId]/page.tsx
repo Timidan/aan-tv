@@ -121,7 +121,6 @@ export default async function ProgramPage({
           )}
           panels={[
             {
-              key: 'observations-previous',
               name: 'Observations, previous window',
               reading: 'observed',
               value: registered === null
@@ -134,7 +133,6 @@ export default async function ProgramPage({
                 : 'current window in the frame above',
             },
             {
-              key: 'events',
               name: 'Events naming this program',
               reading: 'observed',
               value: events.state === 'ok' ? formatCount(named.length) : null,

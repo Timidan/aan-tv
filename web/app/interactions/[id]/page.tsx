@@ -201,7 +201,6 @@ export default async function InteractionPage({
             : <TraceDiagram graph={trace} detail={false} />)}
           panels={[
             {
-              key: 'observations',
               name: 'Records in this object',
               reading: 'observed',
               value: trace === null ? null : String(trace.observationCount),
@@ -213,7 +212,6 @@ export default async function InteractionPage({
                   : 'Built only from relationships the source rows name.'),
             },
             {
-              key: 'window',
               name: 'Window',
               reading: 'observed',
               kind: 'term',
@@ -372,7 +370,6 @@ async function EventPage({
           )}
           panels={[
             {
-              key: 'when',
               name: 'Occurred at',
               reading: 'observed',
               kind: 'term',
@@ -381,7 +378,6 @@ async function EventPage({
               note: 'never a relative phrase',
             },
             {
-              key: 'block',
               name: 'Block',
               reading: 'observed',
               value: event === null ? null : formatCount(event.blockNumber),

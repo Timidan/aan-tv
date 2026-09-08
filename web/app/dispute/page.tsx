@@ -70,7 +70,6 @@ export default async function DisputePage({
           instrument={<IntakeFlow />}
           panels={[
             {
-              key: 'intake',
               name: 'Intake',
               reading: 'operational',
               value: intake.configured ? 'Open' : 'Closed',
@@ -80,7 +79,6 @@ export default async function DisputePage({
                 : 'no submission is accepted on this deployment',
             },
             {
-              key: 'text',
               name: 'Supporting text',
               reading: 'operational',
               value: 'Up to ' + String(DISPUTE_LIMITS.supportingTextMax) + ' characters',
@@ -88,7 +86,6 @@ export default async function DisputePage({
               note: 'over the bound, nothing is stored',
             },
             {
-              key: 'links',
               name: 'Supporting links',
               reading: 'operational',
               value: 'Up to ' + String(DISPUTE_LIMITS.supportingUrlMax),

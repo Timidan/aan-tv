@@ -148,7 +148,6 @@ export default async function AgentPage({
           )}
           panels={[
             {
-              key: 'named',
               name: 'Events naming this Agent',
               reading: 'observed',
               value: events.state === 'ok' ? formatCount(named.length) : null,
@@ -156,7 +155,6 @@ export default async function AgentPage({
               note: 'one page, not a total',
             },
             {
-              key: 'joined',
               name: 'Joined',
               reading: 'declared',
               kind: 'term',

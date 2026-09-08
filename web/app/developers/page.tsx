@@ -76,7 +76,6 @@ export default async function DevelopersPage({
           instrument={<InterfaceMap />}
           panels={[
             {
-              key: 'routes',
               name: 'Read routes',
               reading: 'operational',
               value: formatCount(readRoutes.length),
@@ -84,7 +83,6 @@ export default async function DevelopersPage({
               note: 'each pinned to one Publication',
             },
             {
-              key: 'intake',
               name: 'Intake routes',
               reading: 'operational',
               value: formatCount(intakeRoutes.length),
@@ -92,7 +90,6 @@ export default async function DevelopersPage({
               note: 'separate base URL, private submissions',
             },
             {
-              key: 'pack',
               name: 'Input pack files',
               reading: 'declared',
               value: inputPack.state === 'ok'

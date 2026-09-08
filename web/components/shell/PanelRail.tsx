@@ -20,7 +20,6 @@ import type { ReactNode } from 'react';
  */
 
 export type RailPanel = {
-  readonly key: string;
   readonly name: string;
   /** The read value, or null when there is no measurement to state. */
   readonly value: string | null;
@@ -59,7 +58,7 @@ export function PanelRail({
       {panels.map((panel) => (
         <li
           className="panel"
-          key={panel.key}
+          key={panel.name}
           data-reading={panel.reading}
           data-signal-series={panel.series}
         >

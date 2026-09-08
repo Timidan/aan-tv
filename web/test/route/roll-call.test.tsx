@@ -188,8 +188,7 @@ describe('the readings on it are read', () => {
     // the row header is the application, and its full identifier is read out.
     expect(rows[0]?.querySelector('th[scope="row"] .app-link')?.textContent).toContain('fixture-alpha');
     expect(rows[0]?.getAttribute('data-observed')).toBe('current');
-    expect(container.querySelector('.rc-four tbody .sr-only')?.textContent)
-      .toContain('Program identifier');
+    expect(rows[0]?.querySelector('th[scope="row"] .app-link small')?.textContent).toMatch(/^0x/);
     for (const table of container.querySelectorAll('.rc-latest table, .rc-four table')) {
       expect(table.getAttribute('tabindex')).toBe('0');
     }

@@ -67,7 +67,6 @@ export default async function CorrectionsPage({
           }
           panels={[
             {
-              key: 'carried',
               name: 'Corrections carried',
               reading: 'declared',
               value: corrections.state === 'ok'
@@ -79,7 +78,6 @@ export default async function CorrectionsPage({
                 : 'not read; no claim that there are none',
             },
             {
-              key: 'bytes',
               name: 'Corrected bytes',
               reading: 'declared',
               value: 'Unchanged',
@@ -87,7 +85,6 @@ export default async function CorrectionsPage({
               note: 'same bytes, same hash, still readable',
             },
             {
-              key: 'more',
               name: 'More of this Publication',
               reading: 'operational',
               value: corrections.state === 'ok'

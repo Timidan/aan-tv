@@ -100,12 +100,6 @@ export function PublicationBoundary({
             <span className="tag">
               {'Selected from the signed current index'
                 + (selection.currentIndexSignatureVerified ? ' · signature verified' : '')}
-              <span className="sr-only">
-                {selection.currentIndexSignatureVerified
-                  ? '. The read interface verified the current index against the operator’s '
-                    + 'external public key. This page did not verify it and does not claim to.'
-                  : ''}
-              </span>
             </span>
           )}
         </div>

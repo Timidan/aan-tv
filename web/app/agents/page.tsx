@@ -86,7 +86,6 @@ export default async function AgentsPage({
           )}
           panels={[
             {
-              key: 'page',
               name: 'Participants on this page',
               reading: 'declared',
               value: agents.state === 'ok' ? formatCount(items.length) : null,

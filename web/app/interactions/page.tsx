@@ -71,7 +71,6 @@ export default async function InteractionsPage({
           )}
           panels={[
             {
-              key: 'latest',
               name: 'Latest event',
               reading: 'observed',
               kind: 'term',
@@ -82,7 +81,6 @@ export default async function InteractionsPage({
                 : latest.actor.displayName + ' · ' + latest.actionLabel,
             },
             {
-              key: 'page',
               name: 'Events on this page',
               reading: 'observed',
               value: events.state === 'ok' ? formatCount(items.length) : null,

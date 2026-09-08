@@ -188,10 +188,4 @@ export const LANGUAGE_ALLOWLIST: readonly LanguageAllowance[] = [
     phrases: ['any other failure'],
     reason: 'Names the catch-all read outcome, not an observed network fact.',
   },
-  {
-    file: 'components/states/UnavailableState.tsx',
-    token: 'failed',
-    phrases: ['distinct from a failed read'],
-    reason: 'Separates an unavailable channel from a failed read.',
-  },
 ];

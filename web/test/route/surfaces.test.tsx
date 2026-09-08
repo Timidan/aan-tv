@@ -320,8 +320,6 @@ describe('network', () => {
     const { container } = await renderSurface(surface('programs'));
     expect(container.textContent).toContain('fixture-alpha');
     expect(container.textContent).toContain('fixture-quiet');
-    expect(container.textContent)
-      .toContain('None. Measured: the capture holds no observation naming this application');
   });
 
   it('states that ordering carries no judgment', async () => {

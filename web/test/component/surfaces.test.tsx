@@ -141,12 +141,11 @@ describe('program table', () => {
     );
     expect(container.textContent).toContain('fixture-quiet');
     // The window the count was taken in is on the column header, so the cell
-    // states the measurement rather than repeating the scope 97 times. The
-    // full sentence is still spoken.
+    // states the measurement rather than repeating the scope 97 times.
     expect(container.querySelector('thead')?.textContent).toContain('in either window');
-    expect(container.textContent).toContain(
-      'the capture holds no observation naming this application inside the two windows',
-    );
+    const quiet = [...container.querySelectorAll('tbody tr')]
+      .find((row) => row.textContent?.includes('fixture-quiet'));
+    expect(quiet?.lastElementChild?.textContent).toContain('None');
   });
 
   it('states in its caption that order carries no judgment', () => {

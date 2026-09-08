@@ -100,7 +100,6 @@ export default async function EditionPage({
           )}
           panels={[
             {
-              key: 'approved-by',
               name: 'Approved by',
               reading: 'declared',
               value: edition.state === 'ok' ? edition.value.data.approval.approvedBy : null,
@@ -109,7 +108,6 @@ export default async function EditionPage({
                 + 'account, not a derived result.',
             },
             {
-              key: 'refs',
               name: 'Evidence references',
               reading: 'declared',
               value: edition.state === 'ok'
@@ -120,7 +118,6 @@ export default async function EditionPage({
                 + 'keeps a reader inside the evidence this Edition was approved against.',
             },
             {
-              key: 'bound',
               name: 'Bound to',
               reading: 'declared',
               value: 'One Publication',

@@ -64,7 +64,6 @@ export default async function EditionsPage({
           }
           panels={[
             {
-              key: 'approved',
               name: 'Approved Editions',
               reading: 'declared',
               value: editions.state === 'ok'
@@ -76,7 +75,6 @@ export default async function EditionsPage({
                 : 'not read',
             },
             {
-              key: 'more',
               name: 'More of this Publication',
               reading: 'operational',
               value: editions.state === 'ok'

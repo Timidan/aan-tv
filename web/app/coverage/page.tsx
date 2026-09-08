@@ -80,7 +80,6 @@ export default async function CoveragePage({
           }
           panels={[
             {
-              key: 'probed',
               name: 'Capabilities probed',
               reading: 'observed',
               value: coverage.state === 'ok'
@@ -90,7 +89,6 @@ export default async function CoveragePage({
               note: coverage.state === 'ok' ? 'probe set and schema hashed' : 'not read',
             },
             {
-              key: 'records',
               name: 'Signal records carried',
               reading: 'observed',
               value: coverage.state === 'ok' ? formatCount(signals.length) : null,
@@ -98,7 +96,6 @@ export default async function CoveragePage({
               note: 'a record with no measurement is never a zero',
             },
             {
-              key: 'unmeasured',
               name: 'Carried with no measurement',
               reading: 'observed',
               value: coverage.state === 'ok' ? formatCount(withoutMeasurement) : null,
@@ -106,7 +103,6 @@ export default async function CoveragePage({
               note: 'each states its own recorded reason',
             },
             {
-              key: 'source',
               name: 'Probed source',
               reading: 'operational',
               kind: 'term',

@@ -74,7 +74,6 @@ export default async function SearchPage({
           )}
           panels={[
             {
-              key: 'matches',
               name: 'Matches',
               reading: 'observed',
               value: result === null

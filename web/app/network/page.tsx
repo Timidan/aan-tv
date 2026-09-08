@@ -73,7 +73,6 @@ export default async function NetworkPage({
           )}
           panels={[
             {
-              key: 'programs',
               name: 'Registered programs',
               reading: 'declared',
               value: network.state === 'ok'
@@ -83,7 +82,6 @@ export default async function NetworkPage({
               note: 'A declaration, not behaviour.',
             },
             {
-              key: 'participants',
               name: 'Registered participants',
               reading: 'declared',
               value: network.state === 'ok'
@@ -93,7 +91,6 @@ export default async function NetworkPage({
               note: 'operator identities, not programs',
             },
             {
-              key: 'current',
               name: 'Named this window',
               reading: 'observed',
               value: programs.state === 'ok' ? formatCount(counts.current) : null,
@@ -101,7 +98,6 @@ export default async function NetworkPage({
               note: 'previous window only ' + formatCount(counts.previous_only),
             },
             {
-              key: 'unobserved',
               name: 'Named by no observation',
               reading: 'observed',
               value: programs.state === 'ok' ? formatCount(counts.none) : null,

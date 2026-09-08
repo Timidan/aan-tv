@@ -183,10 +183,6 @@ export function ProgramTable({
                 <q>{agent.displayName}</q>
                 <small aria-hidden="true">{shortenIdentifier(agent.programId).display}</small>
               </a>
-              <span className="sr-only">
-                {'. Declared handle, written by the registrant. Program identifier '
-                  + agent.programId}
-              </span>
             </th>
             <td>{agent.lifecycleStatus ?? 'none declared'}</td>
             <td className="mono">
@@ -205,10 +201,6 @@ export function ProgramTable({
                 : (
                   <span>
                     None
-                    <span className="sr-only">
-                      {'. Measured: the capture holds no observation naming this application '
-                        + 'inside the two windows.'}
-                    </span>
                   </span>
                 )}
             </td>

@@ -57,7 +57,6 @@ export default async function MethodPage({
           instrument={<MethodInstrument method={method.state === 'ok' ? method.value.data : null} />}
           panels={[
             {
-              key: 'method',
               name: 'Method version',
               reading: 'declared',
               value: method.state === 'ok' ? method.value.data.config.methodVersion : null,
@@ -65,7 +64,6 @@ export default async function MethodPage({
               note: 'each pipeline stage versioned separately',
             },
             {
-              key: 'window',
               name: 'Trailing window',
               reading: 'declared',
               value: method.state === 'ok'
@@ -75,7 +73,6 @@ export default async function MethodPage({
               note: 'a boundary record belongs to exactly one window',
             },
             {
-              key: 'release',
               name: 'Method release',
               reading: 'declared',
               value: method.state === 'ok'

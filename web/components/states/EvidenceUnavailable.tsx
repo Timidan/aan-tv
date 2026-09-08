@@ -1,22 +1,10 @@
-import { UnavailableState } from '@/components/states/UnavailableState.tsx';
-import { WithheldState } from '@/components/states/WithheldState.tsx';
-import type { Unavailable } from '@/lib/api/result.ts';
+import { StateBlock } from '@/components/states/StateBlock.tsx';
+import { UNAVAILABLE_TEXT, type Unavailable } from '@/lib/api/result.ts';
+import { INTEGRITY_LANGUAGE } from '@/lib/provenance/integrity.ts';
 
 /**
- * The one place a surface turns a read that produced nothing into a state.
- *
- * There are two different reasons a read produces nothing, and they are not the
- * same story:
- *
- *   withheld     the read interface reached the evidence and refused to serve
- *                it, because a verification or verified-byte check did not
- *                pass. Nothing from it is rendered at all;
- *   unavailable  the read did not produce a value for some other reason: no
- *                configuration, no answer, a rejected request, a response that
- *                did not match the contract.
- *
- * Both withhold. Only the first is a statement about integrity, and conflating
- * them would let an integrity problem read as a network problem.
+ * A read that produced no evidence. Withheld evidence is one shape; every
+ * other reason is the other. Neither is ever drawn as a zero.
  */
 export function EvidenceUnavailable({
   result,
@@ -29,7 +17,35 @@ export function EvidenceUnavailable({
   readonly what: string;
 }) {
   if (result.reason === 'evidence_withheld') {
-    return <WithheldState />;
+    return (
+      <StateBlock
+        heading="Evidence could not be verified"
+        tone="withheld"
+        marker={<p className="withheld">Evidence withheld</p>}
+      >
+        <p>{INTEGRITY_LANGUAGE.withheld}</p>
+        <p className="cap">No publication ID · no window · no claims</p>
+      </StateBlock>
+    );
   }
-  return <UnavailableState result={result} heading={heading} what={what} />;
+  const withheld = result.reason === 'publication_boundary_mismatch'
+    || result.reason === 'contract_mismatch';
+  return (
+    <StateBlock
+      heading={heading}
+      tone={withheld ? 'withheld' : 'unknown'}
+      marker={
+        <p className={withheld ? 'withheld' : 'mono sec-ink'}>
+          {withheld ? 'Evidence withheld' : 'Unavailable'}
+        </p>
+      }
+    >
+      <p>{what}</p>
+      <p>{UNAVAILABLE_TEXT[result.reason]}</p>
+      <p>
+        No count, window or claim is shown in its place. A read that did not produce evidence is
+        never converted into a zero.
+      </p>
+    </StateBlock>
+  );
 }
