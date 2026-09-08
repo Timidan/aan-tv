@@ -1755,3 +1755,24 @@ a.rc-newest:focus-visible .rc-newest-v {
 .roll-call .site-nav ul {
   justify-content: flex-start;
 }
+
+/*
+ * The ledger's headings. The fold heading keeps the fold size; a section
+ * heading inside it is set like every other section heading on the site,
+ * in mono caps, rather than in the condensed display face at 13px.
+ */
+.rc-ledger .rc-hd h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  line-height: 0.95;
+  letter-spacing: 0.005em;
+  text-transform: uppercase;
+}
+
+.rc-ledger .region-head h2 {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rc-ink-2);
+}
