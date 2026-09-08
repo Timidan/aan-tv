@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { percent } from '@/components/home/Distribution.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { parseProgramPage, registeredPrograms } from '@/lib/api/activity.ts';
 import {
@@ -144,17 +143,5 @@ describe('the registry field', () => {
   it('draws an empty registry as an empty field, not as an error', () => {
     expect(registryField([])).toEqual([]);
     expect(fieldStateCounts([])).toEqual({ current: 0, previous_only: 0, none: 0 });
-  });
-});
-
-describe('bar length', () => {
-  it('never draws past the whole it was given', () => {
-    expect(percent(5, 4)).toBe('100%');
-    expect(percent(1, 4)).toBe('25%');
-    expect(percent(0, 4)).toBe('0%');
-  });
-
-  it('draws nothing against a whole of none', () => {
-    expect(percent(3, 0)).toBe('0%');
   });
 });

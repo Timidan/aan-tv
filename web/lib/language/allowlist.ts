@@ -47,12 +47,6 @@ export const LANGUAGE_ALLOWLIST: readonly LanguageAllowance[] = [
     reason: 'The required denial of ranking and trust claims.',
   },
   {
-    file: 'components/evidence/IntegrityStatement.tsx',
-    token: 'trusted',
-    phrases: ['signature verified · trusted external key'],
-    reason: 'Names the external key the read interface verified against.',
-  },
-  {
     file: 'components/shell/SiteFooter.tsx',
     token: 'rating',
     phrases: ['publishes no agent score, tier, rating, ranking, trust label'],

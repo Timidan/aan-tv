@@ -1,19 +1,3 @@
-/*
- * AAN-TV runtime design system.
- *
- * Carried from the early control-room prototype (since removed from the repository)
- * and the rules in DESIGN.md. Token values are imported from the brand package
- * rather than restated, so brand/tokens.css stays the single source.
- *
- * Structure follows the prototype: hairline rules and regions, not nested
- * cards; one vermilion accent per view; evidence-state colours always paired
- * with a text label or a non-colour marker.
- */
-
-/*
- * Bundled from the package's own copy of the brand tokens, so the values are
- * inlined at build time rather than fetched as a second stylesheet.
- */
 @import '../public/brand/tokens.css';
 
 @font-face {
@@ -48,7 +32,7 @@ body {
   background: var(--aan-black);
   color: var(--aan-bone);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
@@ -78,11 +62,6 @@ dd {
   margin: 0;
 }
 
-/*
- * Links are ink. --aan-proof belongs to a digest and to a verified value; when
- * every link carried it, the colour stopped naming anything, and a Publication
- * identifier that is not a link was drawn as though it were one.
- */
 a {
   color: var(--aan-bone);
   text-decoration: none;
@@ -94,52 +73,34 @@ a:hover {
 }
 
 /* One focus treatment everywhere, always visible, never removed. */
+
 :focus-visible {
   outline: 2px solid var(--aan-vermilion);
   outline-offset: 2px;
   border-radius: 2px;
 }
 
-/*
- * Vermilion means one thing on these surfaces: an observation inside the
- * current window. It is the field cell, the legend swatch that names that
- * cell, and the register row that state marks -- plus the focus ring, which is
- * the browser's and not a reading. Every other rule that carried it stated a
- * different fact, and a colour that states nine facts states none.
- */
-
 /* ---------- primitives ---------- */
 
 /* An exact UTC instant is one value and never breaks across two lines. */
+
 time {
   white-space: nowrap;
 }
 
 .mono {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 14px;
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
 }
 
-/*
- * An identifier is bytes, not prose. Inside an uppercasing caption the program
- * address 0x0000…deadbe was drawn as 0X0000…DEADBE, which is a different
- * string from the one the Publication carries.
- */
 .mono,
 .hash,
 code {
   text-transform: none;
 }
 
-/*
- * Secondary text uses --aan-bone-2 (#A9A49A, 7.98:1 on --aan-black).
- *
- * --aan-bone-3 was documented as reserved for non-semantic rules, but it also
- * carries the sentences that keep a reader from misreading a zero, so it is
- * held at 4.76:1 rather than at the 2.93:1 it used to be.
- */
 .cap {
   font-family: var(--font-mono);
   font-size: 11.5px;
@@ -172,14 +133,6 @@ code {
   text-transform: uppercase;
 }
 
-/*
- * Text for a screen reader, and only for a screen reader.
- *
- * It is excluded from selection. An identifier is drawn as a shortened form
- * beside the whole value held here, so selecting the visible text used to
- * yield "0x0000…deadbe" followed by "Program ID: 0x0000…" -- a string that is
- * not the identifier, pasted into a request that then fails.
- */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -217,8 +170,8 @@ code {
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
+  font-size: 12px;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   border: 1px solid var(--aan-rule);
   padding: 3px 7px;
@@ -275,13 +228,6 @@ code {
   cursor: default;
 }
 
-/*
- * A row of links that load a new page.
- *
- * These are not tabs. Nothing here swaps a panel inside the document under
- * arrow-key control, so the markup is a nav of anchors and the active one is
- * marked `aria-current="page"` rather than selected.
- */
 .control-links {
   display: flex;
   gap: 0;
@@ -294,7 +240,7 @@ code {
 
 .control-link {
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   font-family: var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -308,8 +254,7 @@ code {
   text-decoration: none;
   display: inline-flex;
   align-items: center;
-  transition:
-    color 180ms var(--ease-out),
+  transition: color 180ms var(--ease-out),
     background-color 180ms var(--ease-out);
 }
 
@@ -330,11 +275,6 @@ code {
   background: var(--aan-ground-2);
 }
 
-/*
- * The Control Room set the shell's vertical rhythm, so every masthead uses it.
- * A reader moving from Home to Tape should not cross a seam between two
- * different products; only the content inside the frame changes.
- */
 .masthead-in {
   padding: var(--pad);
   display: grid;
@@ -407,11 +347,7 @@ code {
 }
 
 /* Navigation is a plain list of links: no script, no menu state to get wrong. */
-/*
- * The surface list, drawn above the masthead and again after the body. The
- * rule sits under it in both places, so it reads as a bar over what follows
- * rather than as a footer of what came before.
- */
+
 .site-nav {
   padding: 10px var(--pad);
   border-bottom: 1px solid var(--aan-rule);
@@ -453,13 +389,6 @@ main + .site-nav {
   border-bottom-color: var(--aan-bone);
 }
 
-/*
- * The parent surface of a dynamic route.
- *
- * An agent dossier sits under Network and an interaction under Tape, so that
- * entry is cued — but with the rule and not the signal colour, and without
- * `aria-current`, because the reader is not on that page.
- */
 .site-nav a[data-current='section'] {
   color: var(--aan-bone);
   border-bottom-color: var(--aan-rule);
@@ -499,6 +428,7 @@ main + .site-nav {
 }
 
 /* Vermilion is the live channel: one accent, on the monitor state only. */
+
 .source-state[data-state='healthy'],
 .source-state[data-state='quiet'] {
   color: var(--aan-bone);
@@ -597,7 +527,7 @@ main + .site-nav {
 
 .hash {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13.5px;
   color: var(--aan-proof);
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -658,13 +588,6 @@ main + .site-nav {
   background: var(--aan-black);
   padding: 14px 14px 12px;
   display: grid;
-  /*
-   * Grid items default to min-width: auto, so an unbroken reason code inside
-   * .cap or .scope would set a min-content floor for the whole column and push
-   * the three-column .measures grid past the viewport. The tile is allowed to
-   * shrink, and its unbroken text wraps instead of overflowing. Nothing is
-   * clipped or hidden: every reason code stays readable, on more lines.
-   */
   min-width: 0;
   gap: 5px;
 }
@@ -840,6 +763,7 @@ details.disclosure[open] > summary::after {
 }
 
 /* The stroke sample repeats the marker word next to it; it is never alone. */
+
 .stroke-sample {
   width: 28px;
   height: 0;
@@ -1043,11 +967,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- intake form ---------- */
 
-/*
- * A plain form. Every control has a visible label, a described-by hint, and a
- * 44px target on a coarse pointer, so the one place a person types something
- * private is also the least clever thing on the site.
- */
 .intake-form {
   display: grid;
   gap: 18px;
@@ -1124,11 +1043,6 @@ svg.graph .edge[data-edge-class='context'] {
   min-height: 32px;
 }
 
-/*
- * The honeypot is part of the intake contract, not a trick played on a person:
- * it is out of the tab order, hidden from assistive technology, and off screen
- * rather than `display: none`, which some automated clients skip.
- */
 .honeypot {
   position: absolute;
   left: -10000px;
@@ -1139,10 +1053,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- audience projection ---------- */
 
-/*
- * Projection is a container attribute, not a body class, so a route can choose
- * its audience from the request and still be server-rendered whole.
- */
 [data-audience='normal_user'] .dev-only {
   display: none !important;
 }
@@ -1153,15 +1063,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- control room ---------- */
 
-/*
- * Home's first screen.
- *
- * The layout is the prototype's: hairline rules, edge-aligned columns, one
- * vermilion signal, and no nested cards. Everything is a grid of shrinkable
- * tracks — `minmax(0, …)` and `min-width: 0` throughout — so a long identifier
- * or an unbroken reason code wraps inside its column instead of widening the
- * document at 390px.
- */
 .cr-hero {
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
@@ -1189,13 +1090,6 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
 }
 
-/*
- * One cell per registered application, every cell the same size.
- *
- * The track is `auto-fill` over a fixed minimum, so a larger registry wraps
- * into more rows rather than shrinking a cell below a legible size. Nothing
- * here scales a cell by a count.
- */
 .cell-field {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(16px, 1fr));
@@ -1221,11 +1115,6 @@ svg.graph .edge[data-edge-class='context'] {
   border-color: var(--aan-bone-3);
 }
 
-/*
- * Quiet is a measured result, so it draws as an outlined cell, not as a gap.
- * The outline is what tells it apart from a named cell — fill against no fill —
- * so the state survives with no colour at all.
- */
 .cell[data-observed='none'] {
   background: rgb(242 239 232 / 7%);
   border-color: rgb(242 239 232 / 34%);
@@ -1298,12 +1187,6 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
 }
 
-/*
- * A rail that states three readings draws three tracks. The fourth track of the
- * default rhythm would otherwise stand on the screen as an empty lit cell, and
- * an empty cell in a rail of measurements reads as a measurement that is
- * missing rather than as one that was never asked for.
- */
 .panel-rail[data-count='1'] {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -1320,9 +1203,10 @@ svg.graph .edge[data-edge-class='context'] {
   display: grid;
   gap: 4px;
   align-content: start;
-  padding: 14px;
+  padding: 16px 16px 16px 18px;
   background: var(--aan-black);
   min-width: 0;
+  border: 1px solid var(--aan-rule);
 }
 
 .panel-value {
@@ -1339,19 +1223,10 @@ svg.graph .edge[data-edge-class='context'] {
   color: var(--aan-bone-3);
 }
 
-/*
- * Which reading a block is, marked twice and ordered never.
- *
- * The word is printed on every block, and the rule along its edge repeats it
- * as a shape at one weight and one ink: solid for observed, dotted for
- * declared, dashed for operational. An ink or weight ladder would present
- * three kinds of fact as three sizes of fact, and the vermilion eyebrow the
- * observed reading used to carry made it the loudest of the three, which is
- * the same claim by colour.
- */
 .panel[data-reading] {
   border-left: 2px solid var(--aan-bone-3);
   padding-left: 14px;
+  border-left-width: 3px;
 }
 
 .panel[data-reading='observed'],
@@ -1376,7 +1251,7 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 .panel-name {
-  font-size: 13.5px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -1403,39 +1278,10 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- distributions ---------- */
 
-/*
- * A bar is decoration on a row that already states its label and its count, so
- * the whole shape reads with no colour and no geometry.
- */
-.distribution {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-
 .bars {
   display: grid;
   gap: 8px;
   min-width: 0;
-}
-
-.bar-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 2px 12px;
-  align-items: baseline;
-  min-width: 0;
-}
-
-.bar-label {
-  font-size: 13px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.bar-value {
-  justify-self: end;
-  color: var(--aan-bone);
 }
 
 .bar {
@@ -1446,28 +1292,6 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 1px;
   background: var(--aan-bone-3);
   border-radius: 1px;
-}
-
-.bar-row[data-tone='observed'] .bar {
-  background: var(--aan-bone-2);
-}
-
-.bar-row[data-tone='unavailable'] .bar {
-  background: var(--aan-unknown);
-}
-
-.bar-why,
-.bar-scale {
-  grid-column: 1 / -1;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  line-height: 1.6;
-  letter-spacing: 0.06em;
-  text-transform: none;
-  color: var(--aan-bone-3);
-  max-width: 62ch;
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 /* ---------- dashboard ---------- */
@@ -1510,22 +1334,8 @@ svg.graph .edge[data-edge-class='context'] {
   overflow-wrap: anywhere;
 }
 
-
 /* ---------- the opening screen ---------- */
 
-/*
- * Home is not a page with a picture on it. Home *is* the picture: the captured
- * registry drawn at the size of the screen, with the line that says what this
- * publication is for laid over it and the key that reads the drawing along the
- * foot. Everything a reader checks afterwards — the declared shape, the rail of
- * figures, the surfaces, the evidence — is below it, in that order.
- *
- * Nothing in this composition is decorative. The wall is one cell per
- * registered application, read at request time; the veil exists only so the
- * type over it clears contrast; and a capture that named nothing draws the same
- * wall with the same cells, because quiet is a measurement and it should look
- * like the same instrument reading a quieter room.
- */
 .control-room[data-route='/'] .masthead-in {
   position: relative;
   padding: 0;
@@ -1570,11 +1380,6 @@ svg.graph .edge[data-edge-class='context'] {
   height: 100%;
 }
 
-/*
- * On the stage the cells stretch to the screen rather than to a fixed square.
- * Every cell is still exactly the same size as every other one, which is the
- * property that matters: area carries nothing here either.
- */
 .cr-hero[data-instrument-width='stage'] .cell-field {
   height: 100%;
   gap: 6px;
@@ -1592,8 +1397,7 @@ svg.graph .edge[data-edge-class='context'] {
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  background:
-    linear-gradient(
+  background: linear-gradient(
       180deg,
       rgb(10 10 10 / 82%) 0%,
       rgb(10 10 10 / 20%) 26%,
@@ -1615,8 +1419,7 @@ svg.graph .edge[data-edge-class='context'] {
   align-self: end;
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-  grid-template-areas:
-    'headline numerals'
+  grid-template-areas: 'headline numerals'
     'strip numerals'
     'controls numerals';
   align-items: end;
@@ -1662,11 +1465,6 @@ svg.graph .edge[data-edge-class='context'] {
   grid-area: controls;
 }
 
-/*
- * The scroll cue. It is a mark, not a control: the screen below it is reachable
- * by scrolling, by the keyboard and by the skip link with or without this, and
- * it carries no reading, so it is hidden from assistive technology entirely.
- */
 .cr-cue {
   position: absolute;
   z-index: 2;
@@ -1733,12 +1531,6 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
 }
 
-/*
- * The declared reading, drawn under the opening screen rather than over it. It
- * is a different kind of fact from the wall — what applications say about
- * themselves, not what the capture saw — so it never shares the screen the
- * observed field owns.
- */
 .cr-band {
   padding: var(--pad);
   border-top: 1px solid var(--aan-rule);
@@ -1748,11 +1540,10 @@ svg.graph .edge[data-edge-class='context'] {
 @media (width <= 1099px) {
   .cr-hero[data-instrument-width='stage'] > .cr-hero-copy {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'headline'
-      'numerals'
-      'strip'
-      'controls';
+    grid-template-areas: 'headline'
+        'numerals'
+        'strip'
+        'controls';
   }
 
   .cr-hero[data-instrument-width='stage'] .numerals {
@@ -1781,11 +1572,6 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 @media (width <= 719px) {
-  /*
-   * At 390px the opening screen stops being exactly one viewport tall. The
-   * headline, the two figures and the key all have to be drawn whole, and a
-   * fixed screen height would either crush them together or cut one off.
-   */
   .cr-hero[data-instrument-width='stage'] {
     min-height: 92svh;
     padding-top: calc(var(--pad) * 4);
@@ -1812,12 +1598,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- instruments ---------- */
 
-/*
- * Away from Home the headline is a label on an instrument, not the screen. It
- * is set well below display scale and the instrument takes the wider track, so
- * a reader meets the surface's picture first and the words that name it second.
- * Home is the exception on purpose: there the screen is the instrument.
- */
 .control-room:not([data-route='/']) .cr-hero {
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 }
@@ -1826,14 +1606,6 @@ svg.graph .edge[data-edge-class='context'] {
   font-size: clamp(30px, 4vw, 50px);
 }
 
-/*
- * Every surface opens with an instrument, so every instrument shares one set of
- * rules: it is a grid of shrinkable tracks, it never scrolls sideways, and the
- * geometry it draws is always accompanied by the text it stands for. A shape
- * that could not be read renders its sentence in the same slot at the same
- * width, so the composition holds at 390, 768 and 1440 whether a read completed
- * or not.
- */
 .control-room .cr-hero[data-instrument-width='full'] {
   grid-template-columns: minmax(0, 1fr);
   align-items: start;
@@ -1846,29 +1618,6 @@ svg.graph .edge[data-edge-class='context'] {
   max-width: 100%;
 }
 
-.declaration-figure,
-.timeline-figure,
-.flow-figure,
-.dial-figure,
-.dossier-figure,
-.window-figure {
-  margin: 0;
-  display: grid;
-  gap: 12px;
-  min-width: 0;
-  max-width: 100%;
-}
-
-/*
- * The generalised field: one cell per record, keyed by the state the record
- * carries.
- *
- * Every state is distinguished by fill *and* by border style, so the four
- * capability states and the five correction reasons are told apart with no
- * colour at all, and the key beneath prints the count of each one either way. A
- * state this build has never met falls through to the outlined default rather
- * than borrowing another state's colour.
- */
 .cell[data-state='available'] {
   background: var(--aan-bone);
   border-color: var(--aan-bone);
@@ -1966,11 +1715,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- the two figures the Control Room opens with ---------- */
 
-/*
- * Two readings, drawn the same size on purpose. Neither is the headline, so
- * neither gets more room, and a figure that was not read keeps its slot and its
- * sentence rather than collapsing the row.
- */
 .numerals {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2022,72 +1766,8 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- the Tape laid out across its window ---------- */
 
-/*
- * One column per equal span of the stated window. Columns are drawn against the
- * largest of them and against nothing else, and a span the capture measured as
- * empty keeps its column at a hairline rather than disappearing, because a
- * measured none is a result.
- */
-.timeline {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  align-items: end;
-  gap: 3px;
-  height: 118px;
-  min-width: 0;
-  padding-bottom: 1px;
-  border-bottom: 1px solid var(--aan-rule);
-}
-
-.timeline-slot {
-  display: grid;
-  align-items: end;
-  min-width: 0;
-  height: 100%;
-  /*
-   * The ground of the column. A window the capture measured as holding nothing
-   * still has spans in it, and drawing them keeps the instrument readable as a
-   * measured window rather than as an empty area with nothing drawn in it.
-   */
-  background: rgb(242 239 232 / 3%);
-}
-
-.timeline-bar {
-  display: block;
-  width: 100%;
-  min-height: 1px;
-  height: var(--fill, 0%);
-  align-self: end;
-  background: var(--aan-bone-2);
-}
-
-/*
- * A span with no observation in it keeps a baseline instead of disappearing.
- * The baseline is never the signal colour and never scales, so it cannot be
- * read as a small count: it marks the span, and the count beside it is zero.
- */
-.timeline-slot[data-quiet='true'] .timeline-bar {
-  background: rgb(242 239 232 / 26%);
-  min-height: 3px;
-}
-
-.timeline-axis {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  align-items: baseline;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 /* ---------- named sequences ---------- */
 
-/*
- * A flow is stages in the caller's order and nothing else. Every stage is the
- * same width, so no step can look larger than another, and the lane each one
- * belongs to is written in its text as well as carried in `data-lane`.
- */
 .flow-stack {
   display: grid;
   gap: 22px;
@@ -2166,13 +1846,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- the two clocks, drawn ---------- */
 
-/*
- * The operational clock and the evidence boundary are two different things, so
- * they are two rows that never share a track or a fill. The monitor's age is
- * the only thing here with a length, and it is drawn against its own stated
- * maximum; the evidence row carries a mark rather than a bar, because a
- * boundary is not an amount.
- */
 .dial {
   display: grid;
   gap: 6px;
@@ -2192,12 +1865,6 @@ svg.graph .edge[data-edge-class='context'] {
   background: var(--aan-rule);
 }
 
-/*
- * The dial fill is an operational reading -- how far through its own allowed
- * age the monitor is. Vermilion marks an observed measurement, so a dial that
- * borrowed it made the loudest thing on the Status surface the one reading
- * that is not about the network at all.
- */
 .dial-track::before {
   content: '';
   display: block;
@@ -2206,11 +1873,6 @@ svg.graph .edge[data-edge-class='context'] {
   background: var(--aan-bone-2);
 }
 
-/*
- * A stale monitor is an operational fact about AAN-TV's own clock. It is not a
- * retraction, so it does not borrow the correction hue, and it does not paint
- * the largest coloured object on the surface.
- */
 .dial[data-state='stale'] .dial-track::before {
   background: var(--aan-bone-3);
 }
@@ -2247,11 +1909,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- one application, declared beside observed ---------- */
 
-/*
- * Two halves, side by side, because the point of the dossier is that a handle a
- * registrant wrote and a count the capture took are different kinds of fact.
- * They never share a rule colour and neither is given more room.
- */
 .dossier-figure {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: var(--pad);
@@ -2292,11 +1949,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- the two captured windows ---------- */
 
-/*
- * Both spans are drawn the same length. They are half-open and equal by
- * construction, so drawing one longer than the other would state a difference
- * the Method never made.
- */
 .window-track {
   display: grid;
   gap: 12px;
@@ -2335,12 +1987,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- editions ---------- */
 
-/*
- * An Edition is the one object here written by a person, so it is the one place
- * display type is the honest presentation. What is designed is the reading
- * order — approval, title, summary — and nothing else: no cover carries a
- * figure, a chart or a count.
- */
 .edition-lead,
 .edition-plate {
   margin: 0;
@@ -2352,11 +1998,6 @@ svg.graph .edge[data-edge-class='context'] {
   border-top: 2px solid var(--aan-bone);
 }
 
-/*
- * The cover slot with no cover in it. It keeps the frame and the kicker and
- * loses the vermilion rule, which belongs to an approved Edition and to nothing
- * else, so the empty state can never be mistaken for one.
- */
 .edition-lead-empty {
   border: 1px dashed var(--aan-rule);
   border-top-color: var(--aan-rule);
@@ -2469,10 +2110,6 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
 }
 
-/*
- * An Edition's prose is the one long-form reading on the product, so it gets a
- * measure rather than the full width of the surface.
- */
 .edition-column {
   max-width: var(--measure);
   min-width: 0;
@@ -2497,14 +2134,6 @@ svg.graph .edge[data-edge-class='context'] {
   }
 }
 
-/*
- * The control room reflows at the two widths the package is checked at.
- *
- * At 768px the hero stops being two columns, the rail halves and the three
- * charts stack in two, so no track is asked to hold a display numeral and a
- * mono sentence at the same time. At 390px everything is one column and the
- * field keeps a legible cell by wrapping into more rows.
- */
 @media (width <= 1099px) {
   .cr-hero {
     grid-template-columns: minmax(0, 1fr);
@@ -2516,15 +2145,10 @@ svg.graph .edge[data-edge-class='context'] {
   }
 
   .dashboard-grid,
-  .state-grid {
+    .state-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /*
-   * The Control Room's instrument stops standing beside the headline, so the
-   * field and the declared shape sit one under the other at full width rather
-   * than in two half-width tracks neither of them fits.
-   */
   .cr-instrument {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2535,20 +2159,14 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 @media (width <= 719px) {
-  /*
-   * A phone has one column. The framed hero stacks the copy over the
-   * instrument, and a rail of three panels stops sharing one row: a value
-   * like a reason code that had to break mid-word in a third of the width is
-   * drawn whole in the full width instead.
-   */
   .control-room .cr-hero[data-instrument-width] {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
   }
 
   .panel-rail[data-count],
-  .panel-rail,
-  .dashboard-grid {
+    .panel-rail,
+    .dashboard-grid {
     grid-template-columns: 1fr;
   }
 
@@ -2557,20 +2175,14 @@ svg.graph .edge[data-edge-class='context'] {
   }
 
   .clocks,
-  .measures,
-  .legend,
-  .kv-columns,
-  .numerals,
-  .edition-index {
+    .measures,
+    .legend,
+    .kv-columns,
+    .numerals,
+    .edition-index {
     grid-template-columns: 1fr;
   }
 
-  /*
-   * At 390px a flow is one stage per row, so the connector between consecutive
-   * stages would point across a break it no longer spans. It is dropped, and
-   * the order is carried by the ordered list and the printed index, which were
-   * always the fact the arrow only decorated.
-   */
   .flow {
     grid-template-columns: 1fr;
   }
@@ -2579,15 +2191,12 @@ svg.graph .edge[data-edge-class='context'] {
     display: none;
   }
 
-  .timeline {
-    height: 84px;
-  }
-
   .state-grid {
     grid-template-columns: 1fr;
   }
 
   /* 44px minimum on anything a finger has to hit. Desktop density is untouched. */
+
   .control-links {
     width: 100%;
   }
@@ -2597,7 +2206,6 @@ svg.graph .edge[data-edge-class='context'] {
     min-height: 44px;
     padding: 10px 8px;
     font-size: 12px;
-    /* Three filter labels share 390px; nowrap clipped the third mid-word. */
     white-space: normal;
     display: inline-flex;
     align-items: center;
@@ -2605,7 +2213,7 @@ svg.graph .edge[data-edge-class='context'] {
   }
 
   details.disclosure > summary,
-  .btn {
+    .btn {
     min-height: 44px;
     padding: 10px 14px;
   }
@@ -2617,9 +2225,9 @@ svg.graph .edge[data-edge-class='context'] {
 
 @media (pointer: coarse) {
   .control-link,
-  details.disclosure > summary,
-  .site-nav a,
-  .btn {
+    details.disclosure > summary,
+    .site-nav a,
+    .btn {
     min-height: 44px;
   }
 
@@ -2631,10 +2239,11 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 /* Reduced motion resolves immediately to the final state. */
+
 @media (prefers-reduced-motion: reduce) {
   *,
-  *::before,
-  *::after {
+    *::before,
+    *::after {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
@@ -2646,7 +2255,7 @@ svg.graph .edge[data-edge-class='context'] {
 .aan-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2715,10 +2324,12 @@ svg.graph .edge[data-edge-class='context'] {
   gap: 0 32px;
   margin: 0;
   min-width: 0;
+  column-gap: 0;
 }
 
 .overview-col {
   min-width: 0;
+  padding: 0 22px;
 }
 
 .overview-col[data-reading] {
@@ -2727,15 +2338,6 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 @media (width <= 719px) {
-  /*
-   * The table carries its own sideways scroller, and it is positioned so that
-   * scroller is what its contents are laid out against. The screen-reader text
-   * in the cells is absolutely positioned, and an absolutely positioned box is
-   * not clipped by an ancestor that scrolls but is not itself positioned: it
-   * resolves against the page instead and drags the page's scrollable width out
-   * to wherever it lands. On /network at 390px that escape, not the table box,
-   * is what made the document wider than the screen.
-   */
   .aan-table {
     position: relative;
     display: block;
@@ -2757,21 +2359,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 .app-link:hover q {
   color: var(--aan-bone);
-}
-
-.app-link small,
-.actor-cell small {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--aan-bone-3);
-  margin-top: 3px;
-}
-
-.actor-cell {
-  display: grid;
-  gap: 0;
-  min-width: 0;
 }
 
 .aan-table tr[data-observed='current'] th[scope='row'] .app-link q {
@@ -2803,12 +2390,6 @@ svg.graph .edge[data-edge-class='context'] {
   font-variant-numeric: tabular-nums;
 }
 
-/*
- * The last activity anywhere, stated apart from every windowed reading.
- *
- * It sits in its own block rather than in the panel rail, because a rail panel
- * is a reading over a window and this value is deliberately outside both.
- */
 .last-activity {
   display: grid;
   gap: 8px;
@@ -2824,11 +2405,6 @@ svg.graph .edge[data-edge-class='context'] {
   overflow-wrap: anywhere;
 }
 
-/*
- * A quiet window states the measured result and the last activity side by
- * side: one says nothing happened inside the window, the other says when
- * something last did.
- */
 .rc-quiet-pair {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
@@ -2837,12 +2413,6 @@ svg.graph .edge[data-edge-class='context'] {
   min-width: 0;
 }
 
-/*
- * A pinned reading is not the current one and does not look like it.
- *
- * The bar states the boundary and carries the way back; without it a shared
- * pinned link is byte-identical to the live page apart from one identifier.
- */
 .pinned-bar {
   margin: 0;
   padding: 10px var(--pad);
@@ -2851,12 +2421,6 @@ svg.graph .edge[data-edge-class='context'] {
   color: var(--aan-bone-2);
 }
 
-/*
- * The register lookup: a GET form, so a search is an address.
- *
- * It sits with the filter and order controls because it does the same kind of
- * thing: it hides rows from view and removes nothing from the Publication.
- */
 .lookup {
   min-width: 0;
   flex: 1 1 320px;
@@ -2890,19 +2454,11 @@ svg.graph .edge[data-edge-class='context'] {
   }
 
   .lookup input[type='search'],
-  .lookup .btn {
+    .lookup .btn {
     min-height: 44px;
   }
 }
 
-/*
- * A term is machine text, not a figure.
- *
- * A reason code set at display scale in a condensed face was the largest thing
- * on the Status surface and broke across two lines mid-word. It is read, not
- * counted, so it is set in mono at reading size and allowed to wrap on its own
- * separators.
- */
 .panel-value[data-kind='term'] {
   font-family: var(--font-mono);
   font-size: 18px;
@@ -2912,13 +2468,6 @@ svg.graph .edge[data-edge-class='context'] {
   overflow-wrap: anywhere;
 }
 
-/*
- * The monitor reading leads to Status.
- *
- * It is the one claim carried on every surface that a reader cannot interrogate
- * from where they are standing. The chip keeps its own treatment; the link adds
- * no underline of its own.
- */
 .strip-monitor {
   border-bottom: 0;
   display: inline-flex;
@@ -2934,10 +2483,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- explorer ---------- */
 
-/*
- * A party to an event: the name it was resolved to, and the word that says
- * which kind of identity that is. The kind is never inferred from the name.
- */
 .entity {
   display: inline-flex;
   flex-direction: column;
@@ -2952,19 +2497,12 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 /* The second row of the surface list: evidence and method, reachable everywhere. */
+
 .site-nav-more a {
   color: var(--aan-bone-3);
   font-size: 11px;
 }
 
-/*
- * The mark on a flow stage.
- *
- * It sits above the label on a flow a reader meets before they have read
- * anything else. It carries no meaning of its own — the label and the caption
- * carry the stage — so it is sized as ink beside them and never scaled up into
- * an illustration.
- */
 .flow-icon {
   display: block;
   width: 22px;
@@ -2972,15 +2510,6 @@ svg.graph .edge[data-edge-class='context'] {
   color: var(--aan-bone-2);
 }
 
-/*
- * The heading on each column of a two-reading overview.
- *
- * Declared and observed sit side by side on a Program page. Without a heading
- * on each, the pair reads as one block, and a reader who has just met the
- * monitor chip in the frame above carries the operational state into the
- * counted figure. The heading names the reading, and the line under it says
- * what kind of fact the column holds.
- */
 .overview-head {
   display: grid;
   gap: 2px;
@@ -2997,13 +2526,6 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 /* The two readings keep a visible gutter rather than sharing one field. */
-.overview {
-  column-gap: 0;
-}
-
-.overview-col {
-  padding: 0 22px;
-}
 
 .overview-col:first-child {
   padding-left: 0;
@@ -3028,15 +2550,6 @@ svg.graph .edge[data-edge-class='context'] {
 
 /* ---------- the story an interaction surface opens with ---------- */
 
-/*
- * One column: the marks, the path, and whatever content the capture holds.
- *
- * A reviewer of the first public candidate found the interaction surfaces
- * still arriving as paragraphs — the same grey prose for the record, for the
- * content and for the gap — so nothing said which was which before a reader
- * had read all three. The story stacks them in that order and gives each one
- * its own mark.
- */
 .story {
   display: grid;
   gap: 14px;
@@ -3045,13 +2558,6 @@ svg.graph .edge[data-edge-class='context'] {
   align-content: start;
 }
 
-/*
- * The three record states, told apart by mark, by border and by word.
- *
- * Colour is the last carrier here, never the only one: the mark is a different
- * shape in each state, the left border is a different weight and style, and the
- * label is printed. In greyscale all three still read.
- */
 .record-mark {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -3118,13 +2624,6 @@ svg.graph .edge[data-edge-class='context'] {
   color: var(--aan-unknown);
 }
 
-/*
- * Recorded content, set as the message it is.
- *
- * It is quoted source data, so it is set apart from the product's own voice by
- * a rule and a reading measure, and it is never trimmed: a reader who came to
- * see what was said sees all of what was said.
- */
 .recorded {
   margin: 0;
   padding: 12px 14px;
@@ -3138,25 +2637,11 @@ svg.graph .edge[data-edge-class='context'] {
   overflow-wrap: anywhere;
 }
 
-/*
- * On a phone a stage is a row, not a card.
- *
- * The shell's two-row surface nav takes the top of a 390px screen before a
- * surface says anything, so a path drawn as three stacked cards pushed its own
- * third step off the opening screen. The mark moves beside the words instead of
- * above them, which is the same reading in about two thirds of the height.
- */
 @media (width <= 719px) {
   .story {
     gap: 10px;
   }
 
-  /*
-   * The figure's caption stays the list's accessible name and stops taking two
-   * lines of a phone screen: the mark directly above it already says what the
-   * drawing is, and on this width the two lines were the difference between a
-   * reader meeting the path and meeting the first step of it.
-   */
   .story .flow-figure > figcaption {
     position: absolute;
     width: 1px;
@@ -3199,16 +2684,11 @@ svg.graph .edge[data-edge-class='context'] {
 }
 
 /* A three-reading overview: declared, observed, and the interface's own clock. */
+
 .overview[data-cols='3'] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-/*
- * The operational column is developer-only, so the normal projection is two
- * readings and must be laid out as two. A third track with nothing in it would
- * leave the two program readings crowded into two thirds of the width and a
- * blank slot where a reader has just been told a reading lives.
- */
 [data-audience='normal_user'] .overview[data-cols='3'] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -3221,20 +2701,6 @@ svg.graph .edge[data-edge-class='context'] {
   [data-audience='normal_user'] .overview[data-cols='3'] {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-/* ======================================================================
- * Readability pass.
- *
- * One block, last in the file, so every base size above is overridden in
- * one place rather than in forty. Body type goes up a step, captions stop
- * being the smallest thing on the screen, tables get one line per row,
- * and a panel is framed by a hairline and its reading rule rather than by
- * a heavy white box.
- * ====================================================================== */
-
-body {
-  font-size: 16px;
 }
 
 .sec-ink,
@@ -3251,26 +2717,9 @@ body {
   letter-spacing: 0.08em;
 }
 
-.tag {
-  font-size: 12px;
-  letter-spacing: 0.06em;
-}
-
 .region-head h2,
 h2 {
   font-size: 14px;
-}
-
-.control-link {
-  font-size: 13.5px;
-}
-
-.mono {
-  font-size: 14px;
-}
-
-.hash {
-  font-size: 13.5px;
 }
 
 .panel-scope,
@@ -3282,24 +2731,9 @@ h2 {
   font-size: 13.5px;
 }
 
-.panel-name {
-  font-size: 15px;
-}
-
 /* A panel is a reading, not a poster: hairline frame, reading on the rule. */
-.panel {
-  border: 1px solid var(--aan-rule);
-  padding: 16px 16px 16px 18px;
-}
-
-.panel[data-reading] {
-  border-left-width: 3px;
-}
 
 /* One line per row. The identifier follows the name in mono. */
-.aan-table {
-  font-size: 15px;
-}
 
 .aan-table th {
   font-size: 12px;
@@ -3315,14 +2749,8 @@ h2 {
   font-size: 12px;
 }
 
-.app-link small,
-.actor-cell small {
-  display: inline;
-  margin-left: 8px;
-  font-size: 12.5px;
-}
-
 /* Boundary lists read two-up on a wide screen instead of one long column. */
+
 @media (width >= 900px) {
   .limits {
     display: grid;
@@ -3332,12 +2760,14 @@ h2 {
 }
 
 /* An identifier in a table cell is one token; the table scrolls before it wraps. */
+
 .aan-table code,
 .aan-table .app-link small {
   white-space: nowrap;
 }
 
 /* The dossier overview is framed like a panel: hairline, reading on the rule. */
+
 .overview-col,
 .dossier-half {
   border: 1px solid var(--aan-rule);
@@ -3345,6 +2775,7 @@ h2 {
 }
 
 /* A declared handle is one token in a register row. */
+
 .aan-table th[scope='row'] q {
   white-space: nowrap;
 }

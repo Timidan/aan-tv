@@ -1,24 +1,6 @@
-/*
- * The landing page.
- *
- * Carried across from `design/ui/roll-call-a2-control-room.html`, which is the
- * landing page's specification rather than a mood board. Values here are the
- * prototype's own: its scale, its spacing, its palette, its easing and its
- * breakpoints, changed only where a class had to be renamed.
- *
- * Every selector is scoped under `.roll-call` or prefixed `rc-`. The rest of
- * the site shares `app/globals.css` with this file, and several of the
- * prototype's class names — `.strip`, `.cell`, `.tag`, `.field` — already mean
- * something else there. Scoping keeps the port exact without moving a pixel on
- * the other twelve surfaces.
- */
-
 .roll-call {
   --rc-ground: var(--aan-black);
-  --rc-ground-2: var(--aan-ground-2);
   --rc-ink: #f2efe8;
-  --rc-ink-2: var(--aan-bone-2);
-  --rc-ink-3: var(--aan-bone-3);
   --rc-rule: var(--aan-rule);
   --rc-accent: var(--aan-vermilion);
   --rc-verified: var(--aan-proof);
@@ -30,7 +12,6 @@
   --rc-text-display: clamp(3.6rem, 9vw, 6rem);
   --rc-text-lede: clamp(1.1rem, 1.5vw, 1.35rem);
   --rc-ease-out: var(--ease-out);
-
   background: var(--rc-ground);
   color: var(--rc-ink);
   font-family: var(--font-body);
@@ -101,15 +82,6 @@ body:has(.roll-call) {
   align-items: center;
 }
 
-/*
- * The masthead state reads in two lengths.
- *
- * `rc-nav-long` carries the full wording and is the only one a screen reader
- * ever meets; `rc-nav-short` is a sighted-only abbreviation and is hidden from
- * the accessibility tree. At the narrowest widths the long wording is taken out
- * of the picture but left in the accessibility tree, so the visible line
- * shortens without the record shortening with it.
- */
 .rc-nav-short {
   display: none;
 }
@@ -165,8 +137,7 @@ body:has(.roll-call) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background:
-    linear-gradient(180deg, rgb(10 10 10 / 90%) 0, rgb(10 10 10 / 0%) 18%),
+  background: linear-gradient(180deg, rgb(10 10 10 / 90%) 0, rgb(10 10 10 / 0%) 18%),
     linear-gradient(0deg, rgb(10 10 10 / 95%) 0, rgb(10 10 10 / 50%) 22%, rgb(10 10 10 / 0%) 42%);
 }
 
@@ -181,8 +152,7 @@ body:has(.roll-call) {
 }
 
 .rc-t {
-  transition:
-    opacity 0.5s var(--rc-ease-out),
+  transition: opacity 0.5s var(--rc-ease-out),
     transform 0.7s var(--rc-ease-out),
     visibility 0s 0s;
 }
@@ -190,8 +160,7 @@ body:has(.roll-call) {
 .rc-hid {
   opacity: 0;
   visibility: hidden;
-  transition:
-    opacity 0.5s var(--rc-ease-out),
+  transition: opacity 0.5s var(--rc-ease-out),
     transform 0.7s var(--rc-ease-out),
     visibility 0s 0.5s;
 }
@@ -207,22 +176,10 @@ body:has(.roll-call) {
   justify-items: start;
 }
 
-/*
- * Scrubbing stacks the headline and the deck in one cell, which is the
- * prototype's composition: one fades out as the other fades in. With the
- * scrubber off — no script, or reduced motion — they stack down the page
- * instead, so both are readable at once and neither is drawn over the other.
- */
 .rc-stage[data-scrub='on'] .rc-copy > * {
   grid-area: 1 / 1;
 }
 
-/*
- * The headline and the sentence under it, as one layer.
- *
- * The opening screen used to carry a slogan and nothing else: a reader who
- * did not scroll was never told what this is or whose network it reads.
- */
 .rc-lead {
   display: grid;
   gap: 18px;
@@ -238,14 +195,6 @@ body:has(.roll-call) {
   text-wrap: pretty;
 }
 
-/*
- * The newest event, in the arrival frame.
- *
- * One line under the search, in the bar's own mono at caption size, so the
- * opening screen answers "what just happened" without a scroll. It is the
- * stage's existing type and rule; nothing is added to the composition but a
- * row.
- */
 .rc-newest {
   display: flex;
   flex-wrap: wrap;
@@ -320,6 +269,7 @@ a.rc-newest:focus-visible .rc-newest-v {
 }
 
 /* A register that was not read says so, at a size that reads as a sentence. */
+
 .rc-register .rc-register-n[data-read='no'] {
   font-size: clamp(2.4rem, 6vw, 4.5rem);
   line-height: 1;
@@ -476,18 +426,6 @@ a.rc-newest:focus-visible .rc-newest-v {
   opacity: 1;
 }
 
-/*
- * The arena with the scrubber off: no script, reduced motion, or a photograph
- * that never arrived.
- *
- * Nothing then advances the pin and nothing hides a layer, so the scrubbed
- * composition cannot be the page. All five layers are placed by hand into one
- * screen, so all five would be drawn over each other, and the pin would hold
- * that one screen still for the whole 420vh the scrub needs to travel through.
- * The layers are returned to the flow instead and read down the arena in source
- * order — the order the scrub reveals them in — and the arena is as tall as
- * what it carries.
- */
 .rc-stage:not([data-scrub='on']) {
   height: auto;
 }
@@ -537,11 +475,6 @@ a.rc-newest:focus-visible .rc-newest-v {
   display: none;
 }
 
-/*
- * A photograph that did not load is a decoration that did not arrive, so the
- * ground stands behind the layers rather than an empty plate and the veil that
- * was drawn to sit over a picture.
- */
 .rc-stage[data-photo='none'] canvas,
 .rc-stage[data-photo='none'] .rc-veil {
   display: none;
@@ -1089,9 +1022,9 @@ a.rc-newest:focus-visible .rc-newest-v {
 
 .rc-foot .rc-in {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: var(--rc-space-lg);
-  align-items: center;
+  align-items: start;
 }
 
 .rc-foot .rc-logos {
@@ -1131,7 +1064,7 @@ a.rc-newest:focus-visible .rc-newest-v {
   display: flex;
   gap: 18px;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
 }
 
 .roll-call .site-nav a {
@@ -1151,8 +1084,9 @@ a.rc-newest:focus-visible .rc-newest-v {
 }
 
 .rc-foot .rc-k {
-  text-align: right;
+  text-align: left;
   line-height: 1.7;
+  grid-column: 1 / -1;
 }
 
 /* ---------- responsive ---------- */
@@ -1173,12 +1107,6 @@ a.rc-newest:focus-visible .rc-newest-v {
     display: none;
   }
 
-  /*
-   * On a phone the fixed bar has no ground of its own, so it printed over the
-   * register and swallowed taps on the top row. It scrolls with the stage
-   * instead; .roll-call sets no containing-block property, so it lands where
-   * it already did.
-   */
   .rc-nav {
     padding: 16px 20px;
     position: absolute;
@@ -1244,14 +1172,14 @@ a.rc-newest:focus-visible .rc-newest-v {
   }
 
   .rc-strip .rc-in,
-  .rc-srow,
-  .rc-cards,
-  .rc-band .rc-in {
+    .rc-srow,
+    .rc-cards,
+    .rc-band .rc-in {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .rc-strip .rc-cell,
-  .rc-st {
+    .rc-st {
     border-right: 0;
     margin-right: 0;
     border-bottom: 1px solid var(--rc-rule);
@@ -1284,12 +1212,6 @@ a.rc-newest:focus-visible .rc-newest-v {
 }
 
 @media (width <= 560px) {
-  /*
-   * The register caption and the headline share the stage for part of the
-   * scroll. On a phone the window bounds are set one per line, right-aligned,
-   * so the caption stays inside the right half instead of running under the
-   * headline's first line.
-   */
   .rc-register small {
     font-size: 11px;
   }
@@ -1342,22 +1264,17 @@ a.rc-newest:focus-visible .rc-newest-v {
   }
 
   .rc-srow,
-  .rc-cards,
-  .rc-band .rc-in {
+    .rc-cards,
+    .rc-band .rc-in {
     grid-template-columns: minmax(0, 1fr);
   }
 
   /* Four one-line marks stay two-up rather than running a screen deep. */
+
   .rc-strip .rc-in {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /*
-   * At one column the plate no longer has a column of its own to sit beside,
-   * so the editorial desk stacks: the cover keeps its shape at a readable
-   * size, the facts run the full measure under it, and the correction desk
-   * puts its two records one above the other rather than side by side.
-   */
   .rc-ed {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1379,15 +1296,6 @@ a.rc-newest:focus-visible .rc-newest-v {
   }
 }
 
-/*
- * Reduced motion.
- *
- * `app/globals.css` already stops every animation and transition in the
- * document. The scrubbed layers are the one thing that rule cannot reach on its
- * own: with no transition left to run, a hidden layer would simply never
- * appear. So under reduced motion every layer is drawn at once, which is the
- * page's resolved state, and the canvas is painted once rather than per frame.
- */
 @media (prefers-reduced-motion: reduce) {
   .rc-hid {
     opacity: 1;
@@ -1403,17 +1311,6 @@ a.rc-newest:focus-visible .rc-newest-v {
   margin-top: var(--rc-space-md);
   min-width: 0;
 }
-
-/*
- * The record behind the room.
- *
- * The last fold, and deliberately the quietest one. It carries the two clocks,
- * the captured windows, the distribution of declared ownership and what the
- * capture could not see at all — the boundary work the opening screen would
- * have to shout to hold. It reuses the surfaces' own `region` blocks so its
- * wording cannot drift from theirs, and steps their scale down so nothing in it
- * competes with a reading on the arena.
- */
 
 .rc-ledger {
   border-top: 1px solid var(--rc-rule);
@@ -1443,6 +1340,10 @@ a.rc-newest:focus-visible .rc-newest-v {
 
 .rc-ledger .region-head h2 {
   font-size: 13px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rc-ink-2);
 }
 
 .rc-ledger .prose,
@@ -1501,13 +1402,6 @@ a.rc-newest:focus-visible .rc-newest-v {
   color: var(--rc-ink-3);
 }
 
-/*
- * The change line, which may carry a recorded reason code.
- *
- * `historical_registry_snapshot_not_captured` is one unbroken token in a tile
- * a sixth of the page wide: without this it ran out of its own cell and
- * printed over the tile beside it.
- */
 .rc-kpi-d {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -1524,13 +1418,13 @@ a.rc-newest:focus-visible .rc-newest-v {
 .rc-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
 
 .rc-table th {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1577,13 +1471,6 @@ a.rc-newest:focus-visible .rc-newest-v {
   color: var(--rc-accent);
 }
 
-/*
- * The declared handle, as the registrant wrote it.
- *
- * It was drawn uppercase, so "fake-bot-999" was published as "FAKE-BOT-999".
- * This product quotes a self-authored value; it does not restyle one into a
- * different string, for the same reason an identifier is never uppercased.
- */
 .rc-app {
   font-family: var(--font-display);
   font-size: 1.2rem;
@@ -1639,27 +1526,14 @@ a.rc-newest:focus-visible .rc-newest-v {
   white-space: normal;
 }
 
-/*
- * The reading a key-metrics tile is: declared and observed never share one.
- *
- * The word is printed, and the rule under the tile's label repeats it as a
- * shape, so the two kinds are distinguishable without reading the eyebrow.
- */
 .rc-kpi-r {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--rc-ink-3);
 }
 
-/*
- * The subject of the marks strip.
- *
- * Four logos with no sentence read as endorsements or as a stack this product
- * is part of. The line names whose marks they are and denies the relationship
- * the arrangement implies, and it spans the row above them.
- */
 .rc-strip-lede {
   grid-column: 1 / -1;
   max-width: 68ch;
@@ -1671,11 +1545,6 @@ a.rc-newest:focus-visible .rc-newest-v {
 
 /* ---------- universal search on the stage ---------- */
 
-/*
- * The one action the landing invites. It sits under the standfirst in the
- * arrival frame, one line, with the scope spoken to a screen reader rather
- * than printed over the photograph.
- */
 .rc-lead .search-form {
   margin-top: 6px;
   max-width: 46ch;
@@ -1718,6 +1587,7 @@ a.rc-newest:focus-visible .rc-newest-v {
 }
 
 /* Readability pass: the landing's small mono steps up with the rest of the site. */
+
 .rc-k,
 .rc-kpi-l,
 .rc-e,
@@ -1725,54 +1595,10 @@ a.rc-newest:focus-visible .rc-newest-v {
   font-size: 13px;
 }
 
-.rc-kpi-r {
-  font-size: 11px;
-}
-
-.rc-table {
-  font-size: 15px;
-}
-
-.rc-table th {
-  font-size: 12px;
-}
-
-/*
- * The foot: marks and the surface list share the row; the credit runs under
- * them. A three-column grid gave the list whatever was left after a long
- * credit line, which at 1440px was one word's width.
- */
-.rc-foot .rc-in {
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-}
-
-.rc-foot .rc-k {
-  grid-column: 1 / -1;
-  text-align: left;
-}
-
-.roll-call .site-nav ul {
-  justify-content: flex-start;
-}
-
-/*
- * The ledger's headings. The fold heading keeps the fold size; a section
- * heading inside it is set like every other section heading on the site,
- * in mono caps, rather than in the condensed display face at 13px.
- */
 .rc-ledger .rc-hd h2 {
   font-family: var(--font-display);
   font-size: clamp(2rem, 4vw, 3.2rem);
   line-height: 0.95;
   letter-spacing: 0.005em;
   text-transform: uppercase;
-}
-
-.rc-ledger .region-head h2 {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--rc-ink-2);
 }

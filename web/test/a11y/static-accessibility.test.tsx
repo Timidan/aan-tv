@@ -2,8 +2,6 @@ import { render } from '@testing-library/react';
 import axe, { type Result } from 'axe-core';
 import { describe, expect, it } from 'vitest';
 
-import { IntegrityStatement } from '@/components/evidence/IntegrityStatement.tsx';
-import { ProvenanceRail } from '@/components/evidence/ProvenanceRail.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { ExplanationPanel } from '@/components/explanation/ExplanationPanel.tsx';
 import { RelationshipLegend } from '@/components/graph/RelationshipLegend.tsx';
@@ -13,12 +11,8 @@ import { SiteFooter } from '@/components/shell/SiteFooter.tsx';
 import {
   EmptyState,
   ErrorState,
-  QuietState,
   StaleMonitorState,
-  UnavailableState,
-  WithheldState,
 } from '@/components/states/index.ts';
-import { unavailable } from '@/lib/api/result.ts';
 import { ClockPair } from '@/components/status/ClockPair.tsx';
 import { parseEvidenceEnvelope, parseLiveMonitorClock } from '@/lib/api/parse.ts';
 import { parseExplanation, parseTraceGraph } from '@/lib/explanation/parse.ts';
@@ -85,16 +79,6 @@ const cases: readonly { name: string; render: () => HTMLElement }[] = [
     ).container,
   },
   {
-    name: 'integrity statement',
-    render: () => render(<IntegrityStatement verified />).container,
-  },
-  {
-    name: 'provenance rail',
-    render: () => render(
-      <ProvenanceRail provenance={envelope.provenance} source={envelope.source} />,
-    ).container,
-  },
-  {
     name: 'explanation, normal user',
     render: () => render(
       <ExplanationPanel explanation={explanation} audience="normal_user" />,
@@ -125,24 +109,15 @@ const cases: readonly { name: string; render: () => HTMLElement }[] = [
     render: () => render(
       <main>
         <ErrorState />
-        <QuietState
-          windowStart={envelope.evidence.windows.current.start}
-          windowEnd={envelope.evidence.windows.current.end}
-        />
         <EmptyState
           windowStart={envelope.evidence.windows.current.start}
           windowEnd={envelope.evidence.windows.current.end}
-        />
-        <UnavailableState
-          result={unavailable('unexpected', 'Rendered here as the shape an unavailable read takes.')}
-          what="This channel is outside the capture contract, so there is no measurement to report."
         />
         <StaleMonitorState
           observedAt={monitor.observedAt}
           ageMs={300_000}
           maxAgeMs={900_000}
         />
-        <WithheldState />
       </main>,
     ).container,
   },

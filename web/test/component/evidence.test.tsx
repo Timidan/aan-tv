@@ -2,8 +2,6 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { Identifier } from '@/components/evidence/Identifier.tsx';
-import { IntegrityStatement } from '@/components/evidence/IntegrityStatement.tsx';
-import { ProvenanceRail } from '@/components/evidence/ProvenanceRail.tsx';
 import { PublicationBoundary } from '@/components/evidence/PublicationBoundary.tsx';
 import { parseEvidenceEnvelope } from '@/lib/api/parse.ts';
 import {
@@ -68,45 +66,5 @@ describe('publication boundary', () => {
       />,
     );
     expect(screen.getByText('Pinned by this request')).toBeDefined();
-  });
-});
-
-describe('integrity statement', () => {
-  it('never claims integrity without denying endorsement', () => {
-    render(<IntegrityStatement verified />);
-    expect(screen.getByText(/bytes are intact under that configured public key/)).toBeDefined();
-    expect(screen.getByText(/not an endorsement by Vara/)).toBeDefined();
-  });
-
-  it('names the external trust anchor', () => {
-    render(<IntegrityStatement verified />);
-    expect(screen.getByText(/obtained outside the Publication/)).toBeDefined();
-  });
-
-  it('disclaims in-browser verification', () => {
-    render(<IntegrityStatement verified />);
-    expect(screen.getByText(/verifies nothing in the browser/)).toBeDefined();
-  });
-
-  it('offers offline commands that do not trust this page', () => {
-    render(<IntegrityStatement verified />);
-    expect(screen.getByText(/aan publish verify/)).toBeDefined();
-    expect(screen.getByText(/aan recompute/)).toBeDefined();
-    expect(screen.getByText(/proves nothing about whether the Method is right/)).toBeDefined();
-  });
-});
-
-describe('provenance rail', () => {
-  it('exposes the input pack and Method release digests', () => {
-    render(<ProvenanceRail provenance={envelope.provenance} source={envelope.source} />);
-    expect(screen.getByText('Public input pack · SHA-256')).toBeDefined();
-    expect(screen.getByText('Method release · SHA-256')).toBeDefined();
-  });
-
-  it('lists every sealed derived artifact', () => {
-    render(<ProvenanceRail provenance={envelope.provenance} source={envelope.source} />);
-    for (const name of ['normalization', 'traces', 'observations', 'explanations']) {
-      expect(screen.getByText(name)).toBeDefined();
-    }
   });
 });

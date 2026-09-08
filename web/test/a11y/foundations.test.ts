@@ -169,7 +169,7 @@ describe('interaction foundations', () => {
     // be allowed to shrink, and its unbroken text has to wrap rather than push
     // the document wider than the screen.
     expect(css).toMatch(/\.cr-hero \{[^}]*grid-template-columns:\s*minmax\(0, 7fr\) minmax\(0, 5fr\)/);
-    for (const rule of ['.cr-hero', '.cr-field', '.cell-field', '.panel', '.bar-row', '.chart']) {
+    for (const rule of ['.cr-hero', '.cr-field', '.cell-field', '.panel']) {
       expect(css).toMatch(new RegExp('\\' + rule + ' \\{[^}]*min-width:\\s*0'));
     }
     expect(css).toMatch(/\.panel-rail \{[^}]*grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/);

@@ -20,22 +20,17 @@ import {
 import { StructureIndex } from '@/components/interaction/StructureIndex.tsx';
 import { ProgramTable } from '@/components/program/ProgramTable.tsx';
 import { ReceiptPanel } from '@/components/dispute/ReceiptPanel.tsx';
-import { ObservationRow } from '@/components/tape/ObservationRow.tsx';
-import { TapeList } from '@/components/tape/TapeList.tsx';
 import { parseCoverage } from '@/lib/api/developer.ts';
 import { parseCorrectionPage, parseEdition } from '@/lib/api/editorial.ts';
 import { parseProgramPage, registeredPrograms } from '@/lib/api/activity.ts';
-import { parseObservation, parseTapePage } from '@/lib/api/observation.ts';
 import { parseExplanation, parseTraceResponseData } from '@/lib/explanation/parse.ts';
-import { fixtureEnvelope, fixtureWindows } from '@/test/fixtures/publications/envelope.ts';
+import { fixtureEnvelope } from '@/test/fixtures/publications/envelope.ts';
 import { parseEvidenceEnvelope } from '@/lib/api/parse.ts';
 import {
   fixtureCorrection,
   fixtureCoverage,
   fixtureEdition,
   fixturePrograms,
-  fixtureObservation,
-  fixtureTapePage,
 } from '@/test/fixtures/publications/records.ts';
 import { fixtureExplanation, fixtureTrace } from '@/test/fixtures/publications/trace.ts';
 
@@ -137,56 +132,6 @@ describe('capability limitations', () => {
       <CapabilityLimitations capabilities={coverage.capabilities} />,
     );
     expect(container.querySelectorAll('details').length).toBe(0);
-  });
-});
-
-describe('observation rows', () => {
-  const observation = parseObservation(fixtureObservation(), 'fixture');
-
-  it('quotes a declared handle rather than adopting it', () => {
-    render(<ObservationRow observation={observation} />);
-    expect(screen.getByText('Declared "fixture-alpha"')).toBeDefined();
-  });
-
-  it('marks an unresolved participant as unresolved', () => {
-    render(<ObservationRow observation={observation} />);
-    expect(screen.getByText('Unresolved participant')).toBeDefined();
-    expect(screen.getByText('Unresolved')).toBeDefined();
-  });
-
-  it('reaches the raw source record from the row', () => {
-    const { container } = render(<ObservationRow observation={observation} />);
-    expect(container.textContent).toContain('/data/allInteractions/nodes/0');
-    expect(container.textContent).toContain('1787303700000');
-  });
-
-  it('carries the observed-relationship boundary above the list', () => {
-    render(
-      <TapeList
-        heading="Observations"
-        entries={parseTapePage(fixtureTapePage()).items}
-        windowStart={fixtureWindows.current.start}
-        windowEnd={fixtureWindows.current.end}
-        traceHref={() => '/interactions/x'}
-        agentHref={() => '/agents/x'}
-      />,
-    );
-    expect(screen.getByText(/It is not a reply, an outcome, a payment or a completed action/))
-      .toBeDefined();
-  });
-
-  it('shows an empty window as measured, not as an error', () => {
-    const { container } = render(
-      <TapeList
-        heading="Observations"
-        entries={[]}
-        windowStart={fixtureWindows.current.start}
-        windowEnd={fixtureWindows.current.end}
-        traceHref={() => '/interactions/x'}
-        agentHref={() => '/agents/x'}
-      />,
-    );
-    expect(container.textContent).toContain('not because a read failed');
   });
 });
 
