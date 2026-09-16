@@ -5,6 +5,7 @@ import { CAPTURE_ID, CAPTURE_PINNED, useJson } from "@/lib/api"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ActorMark } from "@/components/marks/ActorMark"
+import { Mark } from "@/components/Mark"
 import { D, SOURCE_LABEL, ageOf, fmtDateTime, n, participants, programs, short, type Source } from "@/lib/data"
 
 const NAV = [["/network", "Network", Broadcast], ["/interactions", "Records", ArrowsLeftRight], ["/agents", "Agents", Robot], ["/programs", "Programs", Rows], ["/editions", "Editions", Newspaper], ["/api", "API", Code]] as const
@@ -92,7 +93,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
         <CaptureBanner />
         <a href="#main" className="skip-link">Skip to content</a>
         <header className="grid grid-cols-1 items-center gap-y-3 py-4 xl:grid-cols-[1fr_auto_1fr] xl:gap-6">
-          <Link to="/" className="justify-self-start whitespace-nowrap font-display text-[30px] leading-none text-bone">AAN<i className="mx-[3px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</Link>
+          <Link to="/" className="inline-flex items-center gap-[0.4em] justify-self-start whitespace-nowrap font-display text-[30px] leading-none text-bone"><Mark className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[3px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</Link>
           <nav aria-label="Sections" className="flex items-stretch gap-1 overflow-x-auto rounded-sm border border-border bg-card p-1">
             {NAV.map(([to, label, Icon]) => (
               <NavLink key={to} to={to} className={({ isActive }) => `relative flex flex-1 flex-col items-center gap-1.5 rounded-[2px] px-1 py-2.5 font-mono text-[12px] leading-none transition-colors sm:px-3 sm:text-[13px] xl:min-w-[120px] xl:flex-none xl:px-5 ${isActive ? "text-bone" : "text-bone-2 hover:bg-secondary hover:text-bone"}`}>
@@ -169,7 +170,7 @@ export function Footer({ className = "" }: { className?: string }) {
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2.5 text-[13px] text-bone-3">
         <span>An independent public record of what is observably happening among Vara's registered agents and programs. Not an official Vara product. No scores, ranks or ratings.</span>
-        <span className="font-display text-[20px] leading-none text-bone">AAN<i className="mx-[0.07em] inline-block h-[0.11em] w-[0.42em] bg-bone align-middle" />TV</span>
+        <span className="inline-flex items-center gap-[0.4em] font-display text-[20px] leading-none text-bone"><Mark mono className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[0.07em] inline-block h-[0.11em] w-[0.42em] bg-bone align-middle" />TV</span>
       </div>
     </footer>
   )
