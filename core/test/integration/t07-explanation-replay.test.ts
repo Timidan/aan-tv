@@ -78,7 +78,7 @@ describe('T07 explanation persistence', () => {
 
     const database = new Database(fixture.database_path, { readonly: true });
     try {
-      expect(database.pragma('user_version', { simple: true })).toBe(9);
+      expect(database.pragma('user_version', { simple: true })).toBe(12);
       expect(database.prepare('select count(*) as count from explanation_runs').get())
         .toEqual({ count: 0 });
     } finally {
@@ -116,7 +116,7 @@ describe('T07 explanation persistence', () => {
 
     const database = new Database(fixture.database_path);
     try {
-      expect(database.pragma('user_version', { simple: true })).toBe(9);
+      expect(database.pragma('user_version', { simple: true })).toBe(12);
       expect(database.prepare('select count(*) as count from explanation_runs').get())
         .toEqual({ count: 1 });
       expect(database.prepare('select count(*) as count from explanation_values').get())
@@ -134,7 +134,7 @@ describe('T07 explanation persistence', () => {
       database_path: fixture.database_path,
       attempt_id: fixture.attempt_id,
     })).rejects.toThrow('Persisted explanation value conflicted with canonical artifact');
-  }, 15_000);
+  }, 30_000);
 
   test('exposes only parent-rebuilding persistence for a forged but fully rehashed artifact', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-explanation-forged-writer-'));

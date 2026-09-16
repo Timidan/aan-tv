@@ -1,0 +1,77 @@
+#!/usr/bin/env node
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { parseArgs, promisify } from 'node:util';
+import { execFile } from 'node:child_process';
+import { importExplorer } from './store.js';
+import { createReadServer } from '../api/server.js';
+import { createIntakeServer } from '../disputes/server.js';
+import { openEvidenceWriter } from '../evidence/database.js';
+import { atomicWriteJson } from '../capture/files.js';
+import { loadTrustedPublicKeys } from '../publications/index.js';
+import { captureChainRange } from '../chain/capture.js';
+
+const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+  root: { type:'string', default: '../var/explorer' }, raw: {type:'string'}, derived: {type:'string'},
+  origin: {type:'string', default:'http://127.0.0.1:5174'}, port: {type:'string',default:'3111'}, 'intake-port': {type:'string',default:'3112'},
+  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, rpc:{type:'string'},
+} });
+const root = resolve(values.root);
+const database = join(root,'evidence.sqlite');
+await mkdir(root,{recursive:true});
+const command = positionals[0];
+if (command === 'import') {
+  if (!values.raw || !values.derived) throw new Error('import requires --raw PATH --derived PATH');
+  console.log(await importExplorer(database, values.derived, values.raw));
+} else if (command === 'refresh') {
+  const raw = join(root,'raw',new Date().toISOString().replace(/[:.]/g,'-'));
+  const derived = join(raw,'derived.json');
+  const status = join(root,'refresh-status.json');
+  try {
+    await promisify(execFile)('python3',[new URL('../../../sample-ui/vara_data.py',import.meta.url).pathname,'--raw-dir',raw,'--out',derived,'--refresh','--season-id',values.season],{timeout:900_000,maxBuffer:2*1024*1024});
+    const capture_id = await importExplorer(database,derived,raw);
+    await atomicWriteJson(status,{state:'accepted',capture_id,finished_at:new Date().toISOString()});
+    console.log(capture_id);
+  } catch (error) {
+    await atomicWriteJson(status,{state:'failed',finished_at:new Date().toISOString(),error:String(error).slice(0,1000)});
+    throw error;
+  }
+} else if (command === 'chain') {
+  // Finalized chain evidence for the blocks of the current window's messages, newest first, a bounded batch per run;
+  // the next run continues where this one stopped, and a block that fails is recorded as a gap, never retried silently.
+  const max = Number(values['max-blocks']);
+  if (!Number.isInteger(max) || max < 1 || max > 1000) throw new Error('--max-blocks must be 1..1000');
+  const db = await openEvidenceWriter(database, 'existing');
+  let blocks: number[];
+  try {
+    const current = db.prepare('SELECT c.id, c.derived_json FROM explorer_captures c JOIN explorer_current p ON p.capture_id=c.id').get() as { id: string; derived_json: string } | undefined;
+    if (!current) throw new Error('No accepted capture');
+    const since = Date.parse((JSON.parse(current.derived_json) as { windows: { current: { start: string } } }).windows.current.start);
+    blocks = (db.prepare("SELECT DISTINCT r.block AS b FROM explorer_records r WHERE r.capture_id=? AND r.kind='interaction' AND r.block IS NOT NULL AND r.ts>=? AND NOT EXISTS (SELECT 1 FROM chain_blocks k WHERE k.block_number=r.block) ORDER BY r.block DESC LIMIT ?").all(current.id, since, max) as { b: number }[]).map((row) => row.b).sort((a, b) => a - b);
+  } finally { db.close(); }
+  if (!blocks.length) console.log('chain: every block of the current window is recorded');
+  else {
+    const report = await captureChainRange({ database_path: database, from_block: blocks[0]!, to_block: blocks.at(-1)!, blocks, ...(values.rpc ? { rpc_url: values.rpc } : {}) });
+    console.log(JSON.stringify({ run_id: report.run_id, requested_blocks: blocks.length, indexed_ranges: report.indexed_ranges.length, gaps: report.gaps }));
+  }
+} else if (command === 'backup') {
+  if (!values.out) throw new Error('backup requires --out PATH; retain raw/ alongside the SQLite backup');
+  const db=await openEvidenceWriter(database,'existing');
+  try { await db.backup(resolve(values.out)); } finally {db.close();}
+  console.log('SQLite backup complete; immutable source packs remain in '+join(root,'raw'));
+} else if (command === 'serve') {
+  const db=await openEvidenceWriter(database);db.close();
+  const secretPath=join(root,'intake-secret');
+  try {await writeFile(secretPath,randomBytes(32),{flag:'wx',mode:0o600});} catch(e) {if ((e as NodeJS.ErrnoException).code!=='EEXIST') throw e;}
+  const port=Number(values.port), intakePort=Number(values['intake-port']);
+  if (![port,intakePort].every(n=>Number.isInteger(n)&&n>0&&n<65536)) throw new Error('Invalid port');
+  const server=await createReadServer({database_path:database,publication_root:values['publication-root']??join(root,'publications'),operational_status_path:join(root,'refresh-status.json'),trusted_public_key:values['trusted-keys']?await loadTrustedPublicKeys(values['trusted-keys']):[],public_base_url:values.origin,cors_origin:values.origin});
+  const intake=await createIntakeServer({spool_root:join(root,'intake'),rate_limit_secret:await readFile(secretPath),cors_origin:values.origin});
+  try {
+    await server.listen({host:'127.0.0.1',port});
+    await intake.listen({host:'127.0.0.1',port:intakePort});
+  } catch(e) {await server.close();await intake.close();throw e;}
+  console.log(`Explorer API ${port}; correction intake ${intakePort}; ${database}`);
+  for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{void Promise.all([server.close(),intake.close()]).then(()=>process.exit(0));});
+} else throw new Error('Usage: tsx src/explorer/main.ts import|refresh|chain|serve|backup [--root PATH] [--raw PATH --derived PATH] [--out PATH] [--max-blocks N]');

@@ -23,7 +23,7 @@ describe('single-writer dispute projection', () => {
     const spoolRoot = join(root, 'intake');
     const databasePath = join(root, 'evidence.sqlite');
     await expect(migrateEvidenceDatabase(databasePath)).resolves.toMatchObject({
-      schema_version: 9,
+      schema_version: 12,
     });
     let counter = 1;
     const spool = new DisputeSpool({
@@ -34,7 +34,7 @@ describe('single-writer dispute projection', () => {
     });
     const receipt = await spool.submit({
       schema_version: 1,
-      target: { kind: 'publication', id: 'pub_' + 'a'.repeat(64) },
+      target: { kind: 'capture', id: 'capture_' + 'a'.repeat(64) },
       reason: 'incorrect_fact',
       supporting_text: 'PRIVATE-SUPPORTING-TEXT must never enter the evidence database.',
       supporting_urls: ['https://private-reference.example/evidence'],
@@ -83,8 +83,8 @@ describe('single-writer dispute projection', () => {
         'from disputes_public',
       ].join(' ')).all()).toEqual([{
         state: 'open',
-        target_kind: 'publication',
-        target_id: 'pub_' + 'a'.repeat(64),
+        target_kind: 'capture',
+        target_id: 'capture_' + 'a'.repeat(64),
         reason: 'incorrect_fact',
         correction_publication_id: null,
       }]);

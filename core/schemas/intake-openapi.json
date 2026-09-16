@@ -71,6 +71,24 @@
                 "additionalProperties": false,
                 "properties": {
                   "id": {
+                    "pattern": "^capture_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "capture",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
                     "pattern": "^pub_[a-f0-9]{64}$",
                     "type": "string"
                   },
@@ -237,6 +255,24 @@
           },
           "target": {
             "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "pattern": "^capture_[a-f0-9]{64}$",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "const": "capture",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
               {
                 "additionalProperties": false,
                 "properties": {

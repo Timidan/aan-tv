@@ -108,7 +108,7 @@ describe('T06 signal-observation migration', () => {
     const databasePath = join(root, 'evidence.db');
 
     const report = await migrateEvidenceDatabase(databasePath);
-    expect(report.schema_version).toBe(9);
+    expect(report.schema_version).toBe(12);
 
     const database = new Database(databasePath);
     try {
@@ -125,6 +125,9 @@ describe('T06 signal-observation migration', () => {
         { version: 7, name: 'dispute-projection' },
         { version: 8, name: 'activity-events' },
         { version: 9, name: 'publication-activity-artifact' },
+        { version: 10, name: 'explorer-captures' },
+        { version: 11, name: 'chain-evidence' },
+        { version: 12, name: 'capture-disputes' },
       ]);
       expect(database.prepare([
         "select name from sqlite_master where type = 'table'",
@@ -168,7 +171,7 @@ describe('T06 signal-observation migration', () => {
     const first = await migrateEvidenceDatabase(databasePath);
     const second = await migrateEvidenceDatabase(databasePath);
     expect(first).toEqual(second);
-    expect(first.schema_version).toBe(9);
+    expect(first.schema_version).toBe(12);
 
     const database = new Database(databasePath, { readonly: true });
     try {

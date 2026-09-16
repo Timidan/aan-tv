@@ -78,7 +78,7 @@ describe('evidence capture', () => {
 
     const database = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
-      expect(database.pragma('user_version', { simple: true })).toBe(9);
+      expect(database.pragma('user_version', { simple: true })).toBe(12);
       expect(database.pragma('journal_mode', { simple: true })).toBe('wal');
       expect(database.prepare(
         'select disposition from source_attempts where attempt_id = ?',
@@ -454,7 +454,7 @@ describe('evidence capture', () => {
 
     const before = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
-      expect(before.pragma('user_version', { simple: true })).toBe(9);
+      expect(before.pragma('user_version', { simple: true })).toBe(12);
       expect(before.prepare(
         'select disposition from source_attempts where attempt_id = ?',
       ).get('attempt_interrupted')).toEqual({ disposition: 'running' });
@@ -466,7 +466,7 @@ describe('evidence capture', () => {
     expect(recovery.recovered_attempt_ids).toEqual(['attempt_interrupted']);
     const after = new Database(join(stateRoot, 'aan-tv.sqlite'), { readonly: true });
     try {
-      expect(after.pragma('user_version', { simple: true })).toBe(9);
+      expect(after.pragma('user_version', { simple: true })).toBe(12);
       expect(after.prepare('select version, name from schema_migrations order by version').all())
         .toEqual([
           { version: 1, name: 'capture-foundation' },
@@ -478,6 +478,9 @@ describe('evidence capture', () => {
           { version: 7, name: 'dispute-projection' },
           { version: 8, name: 'activity-events' },
           { version: 9, name: 'publication-activity-artifact' },
+          { version: 10, name: 'explorer-captures' },
+          { version: 11, name: 'chain-evidence' },
+        { version: 12, name: 'capture-disputes' },
         ]);
     } finally {
       after.close();
@@ -882,6 +885,15 @@ describe('evidence capture', () => {
     try {
       downgrade.transaction(() => {
         downgrade.exec([
+          'drop table chain_events;',
+          'drop table chain_extrinsics;',
+          'drop table chain_blocks;',
+          'drop table chain_capture_ranges;',
+          'drop table chain_capture_runs;',
+          'drop table chain_networks;',
+          'drop table explorer_records;',
+          'drop table explorer_current;',
+          'drop table explorer_captures;',
           'drop table activity_withheld_records;',
           'drop table activity_events;',
           'drop table activity_programs;',
@@ -904,7 +916,7 @@ describe('evidence capture', () => {
           'drop table trace_runs;',
           'drop table normalized_observations;',
         ].join(' '));
-        downgrade.prepare('delete from schema_migrations where version in (2, 3, 4, 5, 6, 7, 8, 9)').run();
+        downgrade.prepare('delete from schema_migrations where version in (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)').run();
         downgrade.pragma('user_version = 1');
       })();
     } finally {

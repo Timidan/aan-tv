@@ -9,6 +9,7 @@ export const ReceiptTokenSchema = Type.String({ pattern: '^receipt_[A-Za-z0-9_-]
 export const PublicCaseIdSchema = Type.String({ pattern: '^case_[a-f0-9]{32}$' });
 
 export const DisputeTargetSchema = Type.Union([
+  Type.Object({ kind: Type.Literal('capture'), id: Type.String({ pattern: '^capture_[a-f0-9]{64}$' }) }, { additionalProperties: false }),
   Type.Object({ kind: Type.Literal('publication'), id: PublicationIdSchema }, {
     additionalProperties: false,
   }),

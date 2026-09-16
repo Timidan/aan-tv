@@ -80,6 +80,9 @@ const MIGRATIONS: readonly MigrationDefinition[] = Object.freeze([
     applied_at: '2026-09-04T00:00:00.000Z',
     resource: new URL('../../migrations/0009_publication_activity_artifact.sql', import.meta.url),
   }),
+  Object.freeze({ version: 10, name: 'explorer-captures', applied_at: '2026-09-12T00:00:00.000Z', resource: new URL('../../migrations/0010_explorer.sql', import.meta.url) }),
+  Object.freeze({ version: 11, name: 'chain-evidence', applied_at: '2026-09-12T00:00:00.000Z', resource: new URL('../../migrations/0011_chain_evidence.sql', import.meta.url) }),
+  Object.freeze({ version: 12, name: 'capture-disputes', applied_at: '2026-09-12T00:00:00.000Z', resource: new URL('../../migrations/0012_capture_disputes.sql', import.meta.url) }),
 ]);
 
 const LATEST_SCHEMA_VERSION = MIGRATIONS.length;

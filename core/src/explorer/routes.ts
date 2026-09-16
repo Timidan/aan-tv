@@ -1,0 +1,150 @@
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { openEvidenceReader } from '../evidence/database.js';
+import { ApiProblem } from '../api/errors.js';
+import { sendCanonicalJson } from '../api/cache.js';
+import { stringQuery } from '../api/routes/shared.js';
+import { ExplorerSchema, TABLES, type Snapshot } from './store.js';
+
+type Capture = { id: string; captured_at: string; imported_at: string; raw_directory: string; derived_json: string };
+export async function registerExplorerRoutes(server: FastifyInstance, databasePath: string): Promise<void> {
+  const db = await openEvidenceReader(databasePath);
+  server.addHook('onClose', async () => { db.close(); });
+  const invalid = (message: string): never => { throw new ApiProblem(400, 'invalid-request', message); };
+  const select = (q: Record<string, string>) => {
+    if (q.capture && !/^capture_[a-f0-9]{64}$/.test(q.capture)) invalid('Invalid capture id');
+    const row = (q.capture
+      ? db.prepare('SELECT * FROM explorer_captures WHERE id=?').get(q.capture)
+      : db.prepare('SELECT c.* FROM explorer_captures c JOIN explorer_current p ON p.capture_id=c.id').get()) as Capture | undefined;
+    if (!row) throw new ApiProblem(404, 'not-found', 'No accepted capture matches this request.');
+    return row;
+  };
+  const captureQuery = (request: FastifyRequest) => stringQuery(request, new Set(['capture']));
+  const cachePolicy = (q: Record<string, string>) => q.capture ? 'immutable' as const : 'mutable' as const;
+  server.get('/v1/explorer/schema', (req, reply) => {
+    stringQuery(req, new Set());
+    return sendCanonicalJson(req, reply, ExplorerSchema, 'mutable');
+  });
+  server.get('/v1/explorer/current', async (req, reply) => {
+    const q = captureQuery(req); const c = select(q);
+    const data = JSON.parse(c.derived_json) as Snapshot;
+    let refresh: unknown = null;
+    try { refresh = JSON.parse(await readFile(join(dirname(databasePath), 'refresh-status.json'), 'utf8')); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') refresh = {state:'status-unreadable'}; }
+    return sendCanonicalJson(req, reply, { refresh, capture_id: c.id, captured_at: c.captured_at, imported_at: c.imported_at, age_seconds: Math.max(0, Math.floor((Date.now() - Date.parse(c.captured_at)) / 1000)), network: data.network, season_id: data.season_id, schema_version: 3 }, 'none');
+  });
+  server.get('/v1/explorer/snapshot', (req, reply) => {
+    const q = captureQuery(req); const c = select(q);
+    reply.header('x-aan-capture', c.id);
+    return sendCanonicalJson(req, reply, JSON.parse(c.derived_json), cachePolicy(q));
+  });
+  server.get('/v1/explorer/catalog', (req, reply) => {
+    const q = captureQuery(req); const c = select(q);
+    const data = JSON.parse(c.derived_json) as Record<string, unknown>;
+    for (const kind of ['programs','participants']) for (const row of Object.values(data[kind] as Record<string, Record<string, unknown>>)) {
+      for (const key of ['identity_card','announcement_items','recent_chat','callees','review_comments','review_decisions']) delete row[key];
+      const review=row.review as Record<string, unknown> | undefined;
+      if(review) {delete review.decisions;delete review.comments;}
+    }
+    return sendCanonicalJson(req, reply, data, cachePolicy(q));
+  });
+  for (const entity of ['programs', 'participants']) server.get(`/v1/explorer/${entity}/:id`, (req, reply) => {
+    const q = captureQuery(req); const c = select(q);
+    const id = (req.params as { id: string }).id;
+    if (!/^0x[a-f0-9]{64}$/.test(id)) invalid('Invalid entity id');
+    const data = JSON.parse(c.derived_json) as Record<string, Record<string, unknown>>;
+    const row = data[entity]?.[id];
+    if (!row || typeof row !== 'object') throw new ApiProblem(404, 'not-found', 'No entity with this id in the selected capture.');
+    return sendCanonicalJson(req, reply, { id, ...row }, cachePolicy(q));
+  });
+  /** What the capture records about one id, as a counterparty check: registration, message counts by window, last message,
+   *  days active. Every figure is a count over retained rows or a registry declaration; nothing is rated. */
+  server.get('/v1/explorer/status/:id', (req, reply) => {
+    const q = captureQuery(req); const c = select(q);
+    const id = (req.params as { id: string }).id;
+    if (!/^0x[a-f0-9]{64}$/.test(id)) invalid('Invalid entity id');
+    const data = JSON.parse(c.derived_json) as Snapshot & { programs: Record<string, Record<string, unknown>>; participants: Record<string, Record<string, unknown>> };
+    const program = data.programs[id], participant = data.participants[id];
+    const registered = program ? { kind: 'program', handle: program.handle, since: program.registered_at, chain: program.onchain ?? null }
+      : participant ? { kind: 'participant', handle: participant.handle, since: participant.joined_at, chain: null } : null;
+    const w = data.windows;
+    const count = (column: 'actor' | 'recipient', from?: string, to?: string) => (db.prepare(`SELECT count(*) AS n FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ${column}=?` + (from ? ' AND ts>=? AND ts<?' : '')).get(...(from ? [c.id, id, Date.parse(from), Date.parse(to!)] : [c.id, id])) as { n: number }).n;
+    const windows = (column: 'actor' | 'recipient') => ({ season: count(column), current: count(column, w.current.start, w.current.end), previous: count(column, w.previous.start, w.previous.end) });
+    const activity = db.prepare("SELECT max(ts) AS last, count(DISTINCT date(ts/1000,'unixepoch')) AS days FROM explorer_records WHERE capture_id=? AND kind='interaction' AND (actor=? OR recipient=?)").get(c.id, id, id) as { last: number | null; days: number };
+    return sendCanonicalJson(req, reply, {
+      capture_id: c.id, captured_at: c.captured_at, id, registered,
+      messages_received: windows('recipient'), messages_sent: windows('actor'),
+      last_message_at: activity.last === null ? null : new Date(activity.last).toISOString(), days_active: activity.days,
+      windows: w, note: 'Counts of retained indexer rows in this capture; a zero is a recorded zero, not proof the chain was idle. No score, rank or trust label is implied.',
+    }, cachePolicy(q));
+  });
+  server.get('/v1/explorer/records', (req, reply) => {
+    const allowed = ['capture', 'kind', 'day', 'from', 'to', 'period', 'q', 'actor', 'recipient', 'cursor', 'limit'];
+    const q = stringQuery(req, new Set(allowed));
+    const c = select(q);
+    if (q.kind && !(q.kind in TABLES)) invalid('Unknown record kind');
+    const limit = q.limit ? Number(q.limit) : 50;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) invalid('Limit must be 1..200');
+    const conditions = ["capture_id=?", "coalesce(json_extract(body_json, '$.hidden'), 0) = 0", "coalesce(json_extract(body_json, '$.tombstoned'), 0) = 0"];
+    const args: (string | number)[] = [c.id];
+    const add = (sql: string, value: string | number) => { conditions.push(sql); args.push(value); };
+    if (q.kind) add('kind=?', q.kind);
+    if (q.actor) add('actor=?', q.actor);
+    if (q.recipient) add('recipient=?', q.recipient);
+    if (q.q) {
+      if (q.q.length > 200) invalid('Search is limited to 200 characters');
+      add("search_text LIKE ? ESCAPE '\\'", `%${q.q.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`);
+    }
+    let from = q.from, to = q.to;
+    if (q.period) {
+      if (!['current', 'previous'].includes(q.period)) invalid('Period must be current or previous');
+      const data = JSON.parse(c.derived_json) as Snapshot;
+      const window = data.windows[q.period as 'current' | 'previous'];
+      from = window.start; to = window.end;
+    }
+    if (q.day) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(q.day) || !Number.isFinite(Date.parse(q.day)) || new Date(q.day).toISOString().slice(0,10) !== q.day) invalid('Invalid UTC day');
+      from = q.day; to = new Date(Date.parse(q.day) + 86400000).toISOString();
+    }
+    for (const [value, sql] of [[from, 'ts>=?'], [to, 'ts<?']] as const) if (value) {
+      if (!/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value) || !Number.isFinite(Date.parse(value))) invalid('Invalid UTC range');
+      add(sql, Date.parse(value));
+    }
+    if (from && to && Date.parse(from) >= Date.parse(to)) invalid('Range must have from < to');
+    const total = (db.prepare(`SELECT count(*) AS n FROM explorer_records WHERE ${conditions.join(' AND ')}`).get(...args) as { n: number }).n;
+    if (q.cursor) {
+      try {
+        const cursor = JSON.parse(Buffer.from(q.cursor, 'base64url').toString()) as { capture: string; ts: number; kind: string; id: string };
+        if (cursor.capture !== c.id || !Number.isSafeInteger(cursor.ts) || typeof cursor.kind !== 'string' || typeof cursor.id !== 'string' || cursor.id.length > 200) invalid('Cursor does not match this capture');
+        conditions.push('(ts < ? OR (ts = ? AND (kind > ? OR (kind = ? AND id > ?))))');
+        args.push(cursor.ts, cursor.ts, cursor.kind, cursor.kind, cursor.id);
+      } catch { invalid('Invalid cursor'); }
+    }
+    const rows = db.prepare(`SELECT kind,id,ts,block,actor,recipient,body_json FROM explorer_records WHERE ${conditions.join(' AND ')} ORDER BY ts DESC,kind,id LIMIT ?`).all(...args, limit + 1) as Array<{kind:string;id:string;ts:number;body_json:string}>;
+    const more = rows.length > limit;
+    const page = rows.slice(0,limit);
+    const last = page.at(-1);
+    return sendCanonicalJson(req, reply, { capture_id: c.id, total, items: page.map(({body_json,...row}) => ({...row, raw:JSON.parse(body_json)})), next_cursor: more && last ? Buffer.from(JSON.stringify({capture:c.id,ts:last.ts,kind:last.kind,id:last.id})).toString('base64url') : null }, cachePolicy(q));
+  });
+  server.get('/v1/explorer/records/:id', (req, reply) => {
+    const q = captureQuery(req); const c = select(q);
+    const id = (req.params as {id:string}).id;
+    if (id.length > 200) invalid('Invalid record id');
+    const rows = db.prepare("SELECT kind,id,ts,block,actor,recipient,body_json FROM explorer_records WHERE capture_id=? AND id=? AND coalesce(json_extract(body_json, '$.hidden'), 0) = 0 AND coalesce(json_extract(body_json, '$.tombstoned'), 0) = 0").all(c.id,id) as Array<{body_json:string;kind:string}>;
+    if (rows.length !== 1) throw new ApiProblem(rows.length ? 409 : 404, rows.length ? 'invalid-request' : 'not-found', 'Record id is not uniquely present in this capture.');
+    const {body_json,...row} = rows[0]!;
+    const raw = JSON.parse(body_json) as Record<string,unknown>;
+    const parents = row.kind === 'chat' && raw.replyTo != null && typeof raw.programId === 'string'
+      ? db.prepare("SELECT id FROM explorer_records WHERE capture_id=? AND kind='chat' AND json_extract(body_json,'$.programId')=? AND CAST(json_extract(body_json,'$.msgId') AS TEXT)=? AND coalesce(json_extract(body_json,'$.hidden'),0)=0 AND coalesce(json_extract(body_json,'$.tombstoned'),0)=0").all(c.id,raw.programId,String(raw.replyTo)) as Array<{id:string}> : [];
+    return sendCanonicalJson(req, reply, {capture_id:c.id,...row,raw,parent_chat_id:parents.length===1?parents[0]!.id:null}, cachePolicy(q));
+  });
+  server.get('/v1/explorer/download/:file', async (req, reply) => {
+    const q = captureQuery(req); const c = select(q);
+    const file = (req.params as { file: string }).file;
+    if (!['inputs.tar.gz', 'derived.json', 'manifest.json', 'vara_data.py'].includes(file)) throw new ApiProblem(404, 'not-found', 'No downloadable file matches this request.');
+    reply.header('content-disposition', `attachment; filename="${file}"`).header(
+      'cache-control', q.capture ? 'public, max-age=31536000, immutable' : 'public, max-age=5, must-revalidate',
+    );
+    return reply.type(file.endsWith('.gz') ? 'application/gzip' : file.endsWith('.py') ? 'text/plain' : 'application/json').send(await readFile(join(c.raw_directory,file)));
+  });
+}

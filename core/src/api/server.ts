@@ -7,8 +7,11 @@ import { registerFileRoutes } from './routes/files.js';
 import { registerOperationalRoutes } from './routes/operational.js';
 import { registerEditorialRoutes } from './routes/editorial.js';
 import type { TrustedPublicKeys } from '../publications/index.js';
+import { registerExplorerRoutes } from '../explorer/routes.js';
+import { registerChainRoutes } from '../chain/routes.js';
 
 export interface ReadServerOptions {
+  database_path?: string;
   publication_root: string;
   operational_status_path: string;
   trusted_public_key: TrustedPublicKeys;
@@ -82,6 +85,10 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   registerEvidenceRoutes(server, reader);
   registerFileRoutes(server, reader, { public_base_url: publicBaseUrl });
   registerEditorialRoutes(server, reader, { public_base_url: publicBaseUrl });
+  if (options.database_path) {
+    await registerExplorerRoutes(server, options.database_path);
+    registerChainRoutes(server, options.database_path);
+  }
 
   server.setNotFoundHandler((request, reply) => {
     const document = problemDocument({
