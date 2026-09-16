@@ -17,6 +17,7 @@ const ChainPage = lazy(() => import("@/pages/Chain").then(m => ({ default: m.Cha
 const EditionsPage = lazy(() => import("@/pages/Editions").then((m) => ({ default: m.EditionsPage })))
 // The motion comparison is an internal reference: it exists in development only and never ships.
 const MotionSamples = import.meta.env.DEV ? lazy(() => import("@/pages/samples/Motion").then((m) => ({ default: m.MotionSamples }))) : null
+const TileSamples = import.meta.env.DEV ? lazy(() => import("@/pages/samples/Tiles").then((m) => ({ default: m.TileSamples }))) : null
 const InteractionPage = lazy(() => import("@/pages/detail").then((m) => ({ default: m.InteractionPage })))
 
 /** New navigations start at the top; back and forward keep where the reader was. */
@@ -101,6 +102,7 @@ export default function App() {
           <Route path="/method" element={<MethodRedirect />} />
           <Route path="/chain" element={<ChainPage />} />
           {MotionSamples && <Route path="/samples/motion" element={<MotionSamples />} />}
+          {TileSamples && <Route path="/samples/tiles" element={<TileSamples />} />}
           {/* surfaces the previous site published; each lands where that content now lives */}
           <Route path="/corrections" element={<Navigate replace to="/api#corrections" />} />
           <Route path="/dispute" element={<Navigate replace to="/api#corrections" />} />

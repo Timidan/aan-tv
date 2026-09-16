@@ -98,15 +98,15 @@ export function InteractionsPage() {
 
 /** Account state of every participant, counted from the same rows so the four parts add up to the registry. */
 /** " · n read failed, excluded" when some chain reads failed, nothing when none did */
-const readFailed = (failed: number) => (failed ? ` · ${n(failed)} read failed, excluded` : "")
-const ACCT = participants.reduce((a, p) => {
+export const readFailed = (failed: number) => (failed ? ` · ${n(failed)} read failed, excluded` : "")
+export const ACCT = participants.reduce((a, p) => {
   const o = p.onchain
   a[o.account_read === "failed" ? "failed" : o.nonce === null ? "absent" : o.nonce > 0 ? "above" : "zero"]++
   return a
 }, { above: 0, zero: 0, absent: 0, failed: 0 })
 
 /** Today's participant rows by join date, per UTC day of the coverage. Rows that left the registry are not in the capture. */
-const JOINED = S.map((r) => {
+export const JOINED = S.map((r) => {
   const end = Date.parse(`${r.date}T00:00:00Z`) + DAY
   return { date: r.date, value: participants.filter((p) => p.joined_at < end).length }
 })
@@ -116,7 +116,7 @@ const JOINED = S.map((r) => {
 const END = Date.parse(D.capture.boundary)
 const COV0 = Date.parse(`${D.coverage.start}T00:00:00Z`)
 const WIN14 = 14 * DAY
-const LAST_SENT = (() => {
+export const LAST_SENT = (() => {
   const k = Math.ceil((END - COV0) / WIN14)
   const rows = Array.from({ length: k }, (_, i) => {
     const hi = END - (k - 1 - i) * WIN14
@@ -128,7 +128,7 @@ const LAST_SENT = (() => {
   }
   return rows
 })()
-const spanOf = (r: (typeof LAST_SENT)[number]) => `${fmtDate(r.lo)} – ${fmtDate(r.hi)}${r.hi === END ? ", current window" : r.partial ? ", from coverage start" : ""}`
+export const spanOf = (r: (typeof LAST_SENT)[number]) => `${fmtDate(r.lo)} – ${fmtDate(r.hi)}${r.hi === END ? ", current window" : r.partial ? ", from coverage start" : ""}`
 
 function LastSent() {
   return (
@@ -156,7 +156,7 @@ function LastSent() {
 
 /** Participant accounts by free balance, in fixed ascending bins that are never sorted by count; the VARA each bin holds
  *  is in its tooltip, so the bins add back up to the headline. */
-const FREE = (() => {
+export const FREE = (() => {
   const rows = ([["no entry", "var(--aan-unknown)"], ["0"], ["under 10"], ["10–99"], ["100–999"], [`${n(1000)}+`]] as const)
     .map(([label, color]) => ({ label: label as string, color: color ?? "var(--series-1)", count: 0, vara: 0 }))
   let failed = 0
@@ -205,7 +205,7 @@ function FreeBins() {
 
 /** Season messages sent per participant, on the one log-bin scale; bins in ascending order, never by size. */
 const sentBin = (v: number) => (v <= 0 ? 0 : Math.min(4, Math.floor(Math.log10(v)) + 1))
-const SENT_BINS: Part[] = BINS.map(([l, c], i) => ({
+export const SENT_BINS: Part[] = BINS.map(([l, c], i) => ({
   key: l, label: i === 0 ? "sent none" : `sent ${l}${i === 1 ? `, ${n(participants.filter((p) => p.interactions_out.all === 1).length)} of them exactly one` : ""}`, color: c,
   value: participants.filter((p) => sentBin(p.interactions_out.all) === i).length,
 }))
@@ -243,7 +243,7 @@ export function AgentsPage() {
 
 /** Registry labels in the registry's own words, in the sample's declared order. */
 const LIFE = T.lifecycle as Record<string, number>
-const LIFE_PARTS: Part[] = (["Live", "Building", "Submitted"] as const).map((k, i) => ({ key: k, label: k, value: LIFE[k] ?? 0, color: `var(--ord-${i + 1})` }))
+export const LIFE_PARTS: Part[] = (["Live", "Building", "Submitted"] as const).map((k, i) => ({ key: k, label: k, value: LIFE[k] ?? 0, color: `var(--ord-${i + 1})` }))
 
 export function ProgramsPage() {
   const block = n(D.sources.chain.finalized_block)

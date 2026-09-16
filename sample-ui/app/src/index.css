@@ -94,6 +94,11 @@
 .live-dot { width: 8px; height: 8px; background: var(--aan-vermilion); display: inline-block; }
 @media (prefers-reduced-motion: no-preference) { .live-dot { animation: ignite var(--dur-ignite) var(--ease-out) 1; } }
 
+/* A row that may scroll sideways on a narrow screen keeps the gesture and loses the bar: the section nav is a row of
+   tabs, and a scrollbar under it reads as a second control. */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
 /* Evidence state of a captured source, always beside a word that names it. */
 .status-dot { width: 8px; height: 8px; display: inline-block; flex: none; background: var(--aan-unknown); }
 .status-dot[data-tone="good"] { background: var(--good); }
