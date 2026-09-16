@@ -3,7 +3,7 @@ import { Crumb, Ext, KV, Note, PageMeta, Shell, status } from "@/Shell"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { ListSkeleton, Skel } from "@/components/skeleton"
 import { QuietState } from "@/components/quiet"
-import { CAPTURE_ID, explorerUrl, useExplorer, useJson } from "@/lib/api"
+import { CAPTURE_ID, explorerUrl, useJson } from "@/lib/api"
 import { Strip } from "@/components/strip"
 import { HourBars } from "@/components/hourbars"
 import { Letters, Reveal } from "@/components/motion"
@@ -33,7 +33,8 @@ export function EditionsPage() {
   const full = S.filter((r) => !r.partial)
   const dayRow = full[full.length - 1] ?? S[S.length - 1]!
   const day = dayRow.date
-  const summary = useExplorer<DaySummary>(`/records/summary?day=${day}`)
+  // capture first: the same cache-key reason as the day panel
+  const summary = useJson<DaySummary>(`/v1/explorer/records/summary?capture=${CAPTURE_ID}&day=${day}`)
   const number = at >= 0 ? list.length - at : list.length || 1
   const boundary = D.capture.boundary
   const prevBoundary = previous.data?.capture.boundary ?? null

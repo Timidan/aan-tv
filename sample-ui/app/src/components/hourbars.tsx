@@ -7,7 +7,9 @@ import { plural } from "@/lib/data"
 const hh = (h: number) => String(h).padStart(2, "0")
 const span = (h: number) => `${hh(h)}:00–${hh(h + 1)}:00`
 
-export function HourBars({ hours, height = 40 }: { hours: number[]; height?: number }) {
+export function HourBars({ hours, height = 40 }: { hours?: number[]; height?: number }) {
+  // a summary read before the hours existed has none: draw nothing rather than throw
+  if (!Array.isArray(hours) || hours.length !== 24) return null
   const max = Math.max(0, ...hours)
   const busiest = hours.indexOf(max)
   return (

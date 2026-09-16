@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { CAPTURE_ID, explorerUrl, useExplorer, type RecordPage } from "@/lib/api"
+import { CAPTURE_ID, explorerUrl, useExplorer, useJson, type RecordPage } from "@/lib/api"
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
@@ -42,7 +42,9 @@ const btn = "h-7 rounded-sm border border-border px-2.5 font-mono text-[12px] te
 
 /** One UTC day, summed above its rows: the counts, then who received messages and who sent them, A–Z. */
 function DayPanel({ day }: { day: string }) {
-  const { data, loading, error } = useExplorer<DaySummary>(`/records/summary?day=${day}`)
+  // the capture goes first in this URL on purpose: the summary is cached as immutable per capture, and its shape grew
+  // (by_hour), so the older URL shape would keep serving a browser its stale copy
+  const { data, loading, error } = useJson<DaySummary>(`/v1/explorer/records/summary?capture=${CAPTURE_ID}&day=${day}`)
   // an anchor keeps the page's own filters, so the panel is still there when the page lands on the list
   const { search } = useLocation()
   const label = `${new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} ${fmtDay(day, true)}`
