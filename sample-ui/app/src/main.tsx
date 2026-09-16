@@ -2,7 +2,7 @@ import { StrictMode, useEffect, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import './index.css'
-import { initializeData } from './lib/data'
+import { initializeData, setPrice } from './lib/data'
 import { CAPTURE_ID, fetchJson, setCapture } from './lib/api'
 import { BootSkeleton } from './components/skeleton'
 
@@ -15,7 +15,9 @@ function Bootstrap() {
       const pinned = new URLSearchParams(location.search).get('capture')
       if (pinned) setCapture(pinned, true) // a shared link names its capture; the id is validated before it reaches a URL
       else setCapture((await fetchJson<{capture_id:string}>('/v1/explorer/current')).capture_id)
+      const price = fetchJson<{ usd: number; read_at: string; source: string; stale: boolean }>('/v1/explorer/price').catch(() => null)
       const data = await fetchJson<unknown>(`/v1/explorer/catalog?capture=${CAPTURE_ID}`)
+      setPrice(await price)
       if (!active) return
       initializeData(data)
       const app = await import('./App')

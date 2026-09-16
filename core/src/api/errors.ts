@@ -7,6 +7,7 @@ export type ProblemCode =
   | 'payload-too-large'
   | 'too-many-requests'
   | 'unsupported-media-type'
+  | 'source-unavailable'
   | 'internal-error';
 
 const Titles: Record<ProblemCode, string> = {
@@ -18,6 +19,7 @@ const Titles: Record<ProblemCode, string> = {
   'payload-too-large': 'Payload too large',
   'too-many-requests': 'Too many requests',
   'unsupported-media-type': 'Unsupported media type',
+  'source-unavailable': 'Upstream source unavailable',
   'internal-error': 'Internal server error',
 };
 

@@ -12,7 +12,7 @@ import { downloadCsv } from "@/lib/export"
 import { subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
 import { ListSkeleton } from "@/components/skeleton"
-import { D, S, STORAGE_PARTS, T, captureLine, rule as ruleText, fmtDate, fmtDateTime, handleOf, n, participants, programs, storageCounts, vara, windowSums } from "@/lib/data"
+import { D, PRICE, S, STORAGE_PARTS, T, captureLine, rule as ruleText, fmtDate, fmtDateTime, handleOf, n, participants, programs, storageCounts, vara, varaNumber, windowSums } from "@/lib/data"
 
 type Kind = "interaction" | "chat" | "review" | "announcement"
 const KINDS: Kind[] = ["interaction", "chat", "announcement", "review"]
@@ -227,7 +227,7 @@ export function AgentsPage() {
         <KpiWith label={"Sent a message, last 14\u00a0days"} value={sending.current} delta={sending} asOf={WINDOW_DATES} sub={`of ${n(reg)} registered participants`} tip={ruleText("per_participant")} source="derived">
           <LastSent />
         </KpiWith>
-        <KpiWith label="VARA free balance" value={Number(T.participants_balance_total_raw) / 1e12} format={() => <Vara>{vara(T.participants_balance_total_raw, 2)}</Vara>} sub={`sum of free balances${readFailed(ACCT.failed)}; reserved and frozen shown per account`} asOf={`exactly ${vara(T.participants_balance_total_raw, 6)} VARA at block ${block}`} tip={ruleText("onchain")} source="chain">
+        <KpiWith label="VARA free balance" value={Number(T.participants_balance_total_raw) / 1e12} format={() => <Vara value={varaNumber(T.participants_balance_total_raw)}>{vara(T.participants_balance_total_raw, 2)}</Vara>} sub={`sum of free balances${readFailed(ACCT.failed)}; reserved and frozen shown per account`} asOf={`exactly ${vara(T.participants_balance_total_raw, 6)} VARA at block ${block}`} tip={ruleText("onchain")} source="chain">
           <FreeBins />
         </KpiWith>
       </div>
@@ -261,7 +261,7 @@ export function ProgramsPage() {
           <CompositionBar height={10} unit="programs" parts={STORAGE_PARTS} ariaLabel={`Program storage at block ${block}: ${STORAGE_PARTS.map((p) => `${n(p.value)} ${p.label}`).join(", ")}`} />
         </KpiWith>
         <Kpi label="Received a message this season" value={T.programs_with_any_interaction} sub={`of ${n(T.registered_applications)} programs`} tip={ruleText("per_program")} source="derived" />
-        <Kpi label="VARA held by live programs" value={Number(T.programs_balance_total_raw) / 1e12} format={() => <Vara>{vara(T.programs_balance_total_raw, 2)}</Vara>} sub={`free balances at block ${block}${readFailed(storageCounts.failed)}; reserved and frozen shown per program`} asOf={`exactly ${vara(T.programs_balance_total_raw, 6)} VARA`} tip={ruleText("onchain")} source="chain" />
+        <Kpi label="VARA held by live programs" value={Number(T.programs_balance_total_raw) / 1e12} format={() => <Vara value={varaNumber(T.programs_balance_total_raw)}>{vara(T.programs_balance_total_raw, 2)}</Vara>} sub={`free balances at block ${block}${readFailed(storageCounts.failed)}; reserved and frozen shown per program`} asOf={`exactly ${vara(T.programs_balance_total_raw, 6)} VARA`} tip={ruleText("onchain")} source="chain" />
       </div>
       <div className="mt-3 rounded-sm border border-border bg-card p-4"><ProgramsTable /></div>
     </Shell>
@@ -290,6 +290,7 @@ export function ApiPage() {
     ['/v1/explorer/records', 'Query activity', 'Queued messages, chat, announcements and reviews. Returns items, total and next_cursor.'],
     ['/v1/explorer/records/{id}', 'Read one record', 'The captured source row. URL-encode the complete record ID.'],
     ['/v1/explorer/status/{id}', 'Check one id before dealing with it', 'Registration, messages sent and received by window, last message and days active. Counts only; no score.'],
+    ['/v1/explorer/price', 'Read the VARA quote', 'The dollar price the API last read from CoinGecko, with its read time. An approximation, never part of a capture.'],
     ['/v1/chain/status', 'Check chain coverage', 'The finalized block ranges retained by AAN-TV.'],
     ['/v1/chain/events', 'Read chain events', 'Filter recorded events by block range, pallet, event name or protocol message ID.'],
   ]
@@ -333,6 +334,7 @@ export function ApiPage() {
         ['Current window', `${stamp(D.windows.current.start)} → ${stamp(D.windows.current.end)}`],
         ['Previous window', `${stamp(D.windows.previous.start)} → ${stamp(D.windows.previous.end)}`],
         ['Chain state', `Finalized block ${n(D.sources.chain.finalized_block)}`],
+        ['VARA price', PRICE ? `$${PRICE.usd} per VARA from CoinGecko, read ${PRICE.read_at.slice(0, 16).replace('T', ' ')} UTC; dollar figures are approximations at that quote and are not part of any capture` : 'no quote read; dollar figures are hidden'],
       ]} />
       <p className="mt-3 break-all font-mono text-xs text-bone-2">{CAPTURE_ID}</p>
       <div className="my-3 flex flex-wrap gap-x-5 gap-y-2 text-sm underline"><a href={explorerUrl('/download/inputs.tar.gz')}>Raw inputs + replay script</a><a href={explorerUrl('/download/derived.json')}>Definitions, cross-checks & full capture</a><Link to="/chain">Recorded chain coverage</Link></div>

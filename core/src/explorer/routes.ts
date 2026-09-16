@@ -78,6 +78,25 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
       windows: w, note: 'Counts of retained indexer rows in this capture; a zero is a recorded zero, not proof the chain was idle. No score, rank or trust label is implied.',
     }, cachePolicy(q));
   });
+  /** The VARA price in dollars, read from CoinGecko at most every five minutes and served with its read time: a live
+   *  quote for approximations beside amounts, never part of a capture. A read that fails keeps the last quote, marked stale. */
+  let quote: { usd: number; read_at: string } | null = null;
+  let attempted = 0;
+  server.get('/v1/explorer/price', async (req, reply) => {
+    stringQuery(req, new Set());
+    const now = Date.now();
+    const age = quote ? now - Date.parse(quote.read_at) : Infinity;
+    if (age > 300_000 && now - attempted > 60_000) {
+      attempted = now;
+      try {
+        const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=vara-network&vs_currencies=usd', { signal: AbortSignal.timeout(2_500), headers: { accept: 'application/json' } });
+        const usd = response.ok ? Number(((await response.json()) as { 'vara-network'?: { usd?: unknown } })['vara-network']?.usd) : NaN;
+        if (Number.isFinite(usd) && usd > 0) quote = { usd, read_at: new Date(now).toISOString() };
+      } catch { /* the last quote stands, marked stale below */ }
+    }
+    if (!quote) throw new ApiProblem(503, 'source-unavailable', 'No VARA price has been read from CoinGecko yet.');
+    return sendCanonicalJson(req, reply, { symbol: 'VARA', quote: 'USD', usd: quote.usd, source: 'coingecko', read_at: quote.read_at, stale: now - Date.parse(quote.read_at) > 300_000 }, 'none');
+  });
   server.get('/v1/explorer/records', (req, reply) => {
     const allowed = ['capture', 'kind', 'day', 'from', 'to', 'period', 'q', 'actor', 'recipient', 'cursor', 'limit'];
     const q = stringQuery(req, new Set(allowed));

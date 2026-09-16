@@ -191,6 +191,19 @@ const SHORT: Record<string, string> = {
 /** The short form of a capture rule, by key; a rule with no short form falls back to its own first sentence. */
 export const rule = (key: string) => SHORT[key] ?? brief(D.rules[key] ?? "")
 
+/** The VARA quote the API read from CoinGecko, if it could: an approximation shown beside amounts, never part of a capture. */
+export let PRICE: { usd: number; read_at: string; source: string; stale: boolean } | null = null
+export const setPrice = (p: typeof PRICE) => { PRICE = p }
+/** A raw 12-decimal amount as a number of VARA. */
+export const varaNumber = (raw: string | number | null | undefined) => { try { return Number(BigInt(String(raw ?? 0)) / 1000000n) / 1e6 } catch { return Number(raw ?? 0) / 1e12 } }
+/** Dollars at the read quote: "$89.72", or two significant figures below a cent ("$0.000062"); null without a quote. */
+export const usd = (vara: number) => {
+  if (!PRICE) return null
+  const d = vara * PRICE.usd
+  if (d === 0) return "$0"
+  return d >= 0.01 ? `$${d.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/,/g, "\u00a0")}` : `$${Number(d.toPrecision(2))}`
+}
+
 /** Thousands grouped with a no-break space, so a number never wraps: "36 088 546". */
 export const n = (x: number | string) => Math.round(Number(x)).toLocaleString("en-US").replace(/,/g, "\u00a0")
 /** "1 message", "2 messages": a count and its word, through n(). */

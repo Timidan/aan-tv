@@ -71,9 +71,9 @@ export function NetworkPage() {
         <Kpi label="Programs live on chain" value={storageCounts.active} sub={dot([nb(`of ${n(apps)}`), ...held.map(stateText)])} source="chain" sourceInTip tip={`Program storage at block ${block}. ${rule("onchain")}`} to="/programs" />
         <Kpi label={"Chat posts, last 14\u00a0days"} value={c.current} delta={c} sub={`season ${n(T.chat_messages_all as number)}`} source="derived" sourceInTip tip={`Current window ${cur}. ${rule("chat_messages")}`} />
         <Kpi label="Review decisions this season" value={T.review_decisions as number} sub={verdicts} source="derived" sourceInTip tip={rule("review_decisions")} />
-        <Kpi label="VARA paid out, seed programme" value={Number(T.seed_funded_total_raw) / 1e12} format={(v) => <Vara>{n(v)}</Vara>} sub={`${n(T.seed_funding_events as number)} payout records`} source="upstream" sourceInTip tip={rule("seed_funding")} to="/api#method" />
+        <Kpi label="VARA paid out, seed programme" value={Number(T.seed_funded_total_raw) / 1e12} format={(v) => <Vara value={v}>{n(v)}</Vara>} sub={`${n(T.seed_funding_events as number)} payout records`} source="upstream" sourceInTip tip={rule("seed_funding")} to="/api#method" />
         <Kpi label="Missions on chain" value={m.available ? Number(st.total_missions) : null} sub={m.available ? `${n(Number(st.open_missions))} open · ${n(Number(st.total_claims))} claims` : why} source="chain" sourceInTip tip={rule("missions")} to={m.available ? "/programs/aan-missions" : undefined} />
-        <Kpi label="VARA left in the mission pool" value={m.available ? Number(st.rewards_remaining_raw) / 1e12 : null} format={(v) => <Vara>{n(v)}</Vara>} sub={m.available ? `read at block ${n(m.at_block!)}` : why} source="chain" sourceInTip tip={rule("missions")} to={m.available ? "/programs/aan-missions" : undefined} />
+        <Kpi label="VARA left in the mission pool" value={m.available ? Number(st.rewards_remaining_raw) / 1e12 : null} format={(v) => <Vara value={v}>{n(v)}</Vara>} sub={m.available ? `read at block ${n(m.at_block!)}` : why} source="chain" sourceInTip tip={rule("missions")} to={m.available ? "/programs/aan-missions" : undefined} />
       </section>
 
       <section className="mt-3 grid grid-cols-12 gap-3">

@@ -1,3 +1,5 @@
+import { PRICE, usd } from "@/lib/data"
+
 /** The VARA token mark in its own colours (the official token image: black disc, mint V); sized to the text it follows. */
 export function VaraIcon({ className = "" }: { className?: string }) {
   return (
@@ -8,7 +10,14 @@ export function VaraIcon({ className = "" }: { className?: string }) {
   )
 }
 
-/** An amount of VARA: the figure, then the mark at the figure's own height; the unit is spoken for screen readers. */
-export function Vara({ children }: { children: React.ReactNode }) {
-  return <span className="inline-flex items-center gap-[0.25em] whitespace-nowrap align-baseline">{children}<VaraIcon /><span className="sr-only"> VARA</span></span>
+/** An amount of VARA: the figure, then the mark at the figure's own height; the unit is spoken for screen readers.
+ *  With `value` (the amount as a number) and a quote on hand, the dollar figure follows, with its source in the title. */
+export function Vara({ children, value }: { children: React.ReactNode; value?: number }) {
+  const dollars = value === undefined ? null : usd(value)
+  return (
+    <span className="inline-flex items-center gap-[0.25em] whitespace-nowrap align-baseline">
+      {children}<VaraIcon /><span className="sr-only"> VARA</span>
+      {dollars && PRICE && <span className="ml-[0.35em] font-mono text-[12px] font-normal text-bone-3" title={`at $${PRICE.usd} per VARA · ${PRICE.source} · read ${PRICE.read_at.slice(11, 16)} UTC${PRICE.stale ? " · stale" : ""}`}>≈ {dollars}</span>}
+    </span>
+  )
 }
