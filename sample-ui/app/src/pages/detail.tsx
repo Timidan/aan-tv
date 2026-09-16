@@ -30,7 +30,7 @@ function DetailLoading({ crumb }: { crumb: [string, string] }) {
 function DetailError({ crumb, error }: { crumb: [string, string]; error: string }) {
   return <Shell wide={false}><Crumb items={[["AAN-TV", "/"], crumb, "unavailable"]} /><div className="mt-6 max-w-[70ch]"><Unavailable what="Captured detail unavailable" why={error} /></div></Shell>
 }
-function SourceText({ rows, empty }: { rows: readonly SourceItem[]; empty: string }) {
+export function SourceText({ rows, empty }: { rows: readonly SourceItem[]; empty: string }) {
   const visible = rows.filter((r) => !r.hidden && !r.tombstoned && r.visible !== false)
   if (!visible.length) return <Note>{empty}</Note>
   return <ul className="mt-3 divide-y divide-border">{visible.map((r, i) => <li key={`${r.ts ?? r.at ?? "source"}-${i}`} className="py-2 text-[15px]">
@@ -40,7 +40,7 @@ function SourceText({ rows, empty }: { rows: readonly SourceItem[]; empty: strin
     <div className="mt-1 font-mono text-[11px] text-bone-3">{[r.kind && words(r.kind), r.at ?? r.ts ? at(r.at ?? r.ts) : null].filter(Boolean).join(" · ")}</div>
   </li>)}</ul>
 }
-function ArtifactLinks({ source }: { source: Record<string, unknown> }) {
+export function ArtifactLinks({ source }: { source: Record<string, unknown> }) {
   const rows: [string, unknown, unknown][] = [["IDL", source.idl_url ?? source.idlUrl, source.idl_hash ?? source.idlHash], ["Skills", source.skills_url ?? source.skillsUrl, source.skills_hash ?? source.skillsHash]]
   return <KV rows={rows.map(([label, url, hash]) => [label, safeUrl(url) ? <><Ext className="hover:underline" href={safeUrl(url)!}>{safeUrl(url)!.replace(/^https?:\/\//, "")}</Ext>{textOf(hash) && <span className="ml-2 font-mono text-[11px] text-bone-3">sha256 {textOf(hash)}</span>}</> : "not declared"] as [string, React.ReactNode])} />
 }
@@ -57,14 +57,14 @@ const amount = (raw: string | null | undefined, dec = 2) => {
   return s
 }
 /** The current window with its 04:00 half-open edges, as the other pages write it; it may wrap only at the arrow. */
-const WIN = winLabel(D.windows.current).split(" → ").map(nb).join(" → ")
+export const WIN = winLabel(D.windows.current).split(" → ").map(nb).join(" → ")
 /** The UTC day key (YYYY-MM-DD) of a millisecond timestamp, for a date marker on the daily bars. */
 const dayKey = (v: number | string | null | undefined) => { const t = Number(v); return Number.isFinite(t) && t > 0 ? new Date(t).toISOString().slice(0, 10) : null }
 
 const pathOf = (id: string, asProgram = false) => (asProgram ? programPath(id) ?? actorPath(id) : actorPath(id))
 /** A registered entity's name after its generated mark, both inside one link (one focus target). The mark is
  *  decorative because the name sits beside it; an unregistered address gets no mark. */
-function Who({ id, name, size = 16, asProgram = false }: { id: string; name: string; size?: number; asProgram?: boolean }) {
+export function Who({ id, name, size = 16, asProgram = false }: { id: string; name: string; size?: number; asProgram?: boolean }) {
   const to = pathOf(id, asProgram)
   const cls = `inline-flex max-w-full items-center align-middle [&>svg]:shrink-0 ${size < 20 ? "gap-1.5" : "gap-2"}`
   const body = <>{kindOf(id, asProgram) !== "other" && <ActorMark id={id} size={size} asProgram={asProgram} />}<span className="min-w-0 [overflow-wrap:anywhere]">{name}</span></>
@@ -80,7 +80,7 @@ const chip = (on: boolean, text: string, set: () => void) => (
   <button type="button" onClick={set} aria-pressed={on} className={`rounded-sm border px-2 py-0.5 font-mono text-[12px] ${on ? "border-bone text-bone" : "border-border text-bone-2 hover:text-bone"}`}>{text}</button>
 )
 const COVER_END = D.coverage.end.slice(0, 16).replace("T", " ") + " UTC"
-const BLOCK = D.sources.chain.finalized_block
+export const BLOCK = D.sources.chain.finalized_block
 
 /** `vt` is the dossier's morph key ("p-<id>" for a program, "a-<id>" for a participant): the mark and the handle carry
  *  the same view-transition names the list row sets, so a row opens into this head. */
@@ -147,7 +147,7 @@ const RING = <motion.span layoutId="lit-day" transition={SPRING} className="poin
 
 /** One LayoutGroup per dossier, around the daily charts and the calendar of that dossier: hovering a day in one lights
  *  the same date in the others. Leaving the region, or taking focus out of it, puts the day out. */
-function LinkedDays({ id, children }: { id: string; children: React.ReactNode }) {
+export function LinkedDays({ id, children }: { id: string; children: React.ReactNode }) {
   const [lit, set] = useState<Lit>(null)
   const out = () => set(null)
   return (
@@ -175,7 +175,7 @@ function LitProbe({ daily, unit, src, set, onPlot }: { daily: Record<string, num
 
 /** One series-1 bar per day, one zero-based count axis (0 to 1 when every day is 0), the partly covered last day
  *  lighter; `refs` marks a date such as registration or joining. */
-function DailyBars({ daily, label, refs }: { daily: Record<string, number>; label: string; refs?: DateRef[] }) {
+export function DailyBars({ daily, label, refs }: { daily: Record<string, number>; label: string; refs?: DateRef[] }) {
   const rows: Day[] = S.map((r) => ({ date: r.date, v: daily[r.date] || 0, partial: r.partial }))
   const color = "var(--series-1)"
   const linked = useContext(LitDay)
@@ -212,7 +212,7 @@ function DailyBars({ daily, label, refs }: { daily: Record<string, number>; labe
 
 /** Days of the covered period: a day guide, the shared log-bin scale, hover cells and a table (the cells stay out of
  *  the tab order and the accessibility tree; the Table of days carries the same counts). */
-function MonthHeat({ daily, label }: { daily: Record<string, number>; label: string }) {
+export function MonthHeat({ daily, label }: { daily: Record<string, number>; label: string }) {
   const start = new Date(S[0].date + "T00:00:00Z"), end = new Date(D.coverage.last_day + "T00:00:00Z")
   const guides = [1, 8, 15, 22, 29]
   const linked = useContext(LitDay)
@@ -277,7 +277,7 @@ type BarRow = { id: string; label: string; value: number; to?: string | null; ki
 
 /** The complete distribution in neutral A–Z order, never by size, with a disclosed display limit and the omitted
  *  total named. A registered row carries its mark inside its link; an unresolved row keeps the slot empty so names align. */
-function Bars({ rows, unit = "messages" }: { rows: BarRow[]; unit?: string }) {
+export function Bars({ rows, unit = "messages" }: { rows: BarRow[]; unit?: string }) {
   const [all, setAll] = useState(false)
   const reduce = useReducedMotion()
   if (!rows.length) return <Note>none recorded in the covered period</Note>
@@ -334,7 +334,7 @@ function Bars({ rows, unit = "messages" }: { rows: BarRow[]; unit?: string }) {
 
 /** Messages split by the kind of the other party, with one group order and one tone map on both dossiers: the owner's
  *  side, participant wallets, registered applications, coordination, unresolved. A zero group stays listed. */
-const TONE = { own: "var(--series-1)", participant: "var(--series-2)", application: "var(--series-3)", coordination: "var(--series-4)", other: "var(--aan-unknown)" }
+export const TONE = { own: "var(--series-1)", participant: "var(--series-2)", application: "var(--series-3)", coordination: "var(--series-4)", other: "var(--aan-unknown)" }
 const group = (key: keyof typeof TONE, label: string, cs: { calls: number }[]) =>
   ({ key, color: TONE[key], value: cs.reduce((a, c) => a + c.calls, 0), label: `${label} (${nb(`${n(cs.length)} ${cs.length === 1 ? "address" : "addresses"}`)})` })
 
