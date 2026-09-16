@@ -7,7 +7,7 @@ import { Kpi } from "@/components/kpi"
 import { ActivityChart, winLabel } from "@/components/charts"
 import { AgentsTable, ProgramsTable } from "@/components/tables"
 import { BINS, CompositionBar, CumulativeStep, Row, TICK, dot, nb, type Part } from "@/components/viz"
-import { Crumb, Ext, KV, Note, Shell, SourceTag, Title } from "@/Shell"
+import { Crumb, Ext, KV, Note, Shell, Title } from "@/Shell"
 import { downloadCsv } from "@/lib/export"
 import { subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
@@ -30,12 +30,11 @@ const btn = "h-7 rounded-sm border border-border px-2.5 font-mono text-[12px] te
 
 /** A Kpi tile with a drawing between its figures and its source tag. */
 // ponytail: Kpi has no children slot, so its own frame is dissolved (display: contents) into this one; give Kpi a children prop and drop this.
-function KpiWith({ source, children, ...k }: Parameters<typeof Kpi>[0] & { children: React.ReactNode }) {
+function KpiWith({ children, ...k }: Parameters<typeof Kpi>[0] & { children: React.ReactNode }) {
   return (
     <div className="rounded-sm border border-border bg-card p-3.5 [&>div:first-child]:contents">
       <Kpi {...k} />
       <div className="mt-2 min-w-0">{children}</div>
-      {source && <div className="mt-1.5"><SourceTag source={source} /></div>}
     </div>
   )
 }

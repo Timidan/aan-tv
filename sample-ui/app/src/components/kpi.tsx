@@ -1,6 +1,6 @@
 import { Link } from "react-router"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { SourceTag, Unavailable } from "@/Shell"
+import { Unavailable } from "@/Shell"
 import { SOURCE_LABEL, STORAGE_STATE, n, type Source } from "@/lib/data"
 
 export function Spark({ values, color = "var(--series-1)", height = 28, labels }: { values: number[]; color?: string; height?: number; labels?: string[] }) {
@@ -29,7 +29,7 @@ export function Quiet({ children }: { children: React.ReactNode }) {
   return <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-bone"><span aria-hidden style={{ color: STORAGE_STATE.absent.tone }}>{STORAGE_STATE.absent.glyph}</span>{children}</span>
 }
 
-export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkColor, tip, to, source, asOf, sourceInTip = false }: {
+export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkColor, tip, to, source, asOf }: {
   label: string
   /** null means we could not take the reading; it never renders as 0. */
   value: number | null
@@ -44,8 +44,7 @@ export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkC
   to?: string
   source?: Source
   asOf?: string
-  /** on a dense page the source goes into the "?" tooltip instead of a line of its own */
-  sourceInTip?: boolean
+  /** named at the top of the "?" tooltip; never a line of its own on the tile */
   /** accepted for call-site compatibility; there is no entrance animation to stagger. */
   i?: number
 }) {
@@ -58,7 +57,7 @@ export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkC
             <TooltipTrigger asChild>
               <button type="button" aria-label={`How ${label.toLowerCase()} is computed`} className="-m-1.5 grid size-6 shrink-0 place-items-center rounded-[2px] leading-none text-bone-3 hover:text-bone">?</button>
             </TooltipTrigger>
-            <TooltipContent side="bottom" className="max-w-sm leading-relaxed">{sourceInTip && source && <div className="mb-1 font-mono text-[11px] text-bone-2">{SOURCE_LABEL[source]}</div>}{tip}</TooltipContent>
+            <TooltipContent side="bottom" className="max-w-sm leading-relaxed">{source && <div className="mb-1 font-mono text-[11px] text-bone-2">{SOURCE_LABEL[source]}</div>}{tip}</TooltipContent>
           </Tooltip>
         )}
       </div>
@@ -78,7 +77,6 @@ export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkC
           {spark && <div className="mt-2"><Spark values={spark} color={sparkColor} /></div>}
         </>
       )}
-      {source && !sourceInTip && <div className="mt-auto pt-1.5"><SourceTag source={source} /></div>}
     </>
   )
   const cls = "flex flex-col rounded-sm border border-border bg-card p-3.5"

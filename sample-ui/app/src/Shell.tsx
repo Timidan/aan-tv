@@ -6,7 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { Mark } from "@/components/Mark"
-import { D, SOURCE_LABEL, ageOf, fmtDateTime, n, participants, programs, short, type Source } from "@/lib/data"
+import { D, ageOf, fmtDateTime, n, participants, programs, short } from "@/lib/data"
 
 const NAV = [["/network", "Network", Broadcast], ["/interactions", "Records", ArrowsLeftRight], ["/agents", "Agents", Robot], ["/programs", "Programs", Rows], ["/editions", "Editions", Newspaper], ["/api", "API", Code]] as const
 
@@ -228,10 +228,6 @@ export function KV({ rows }: { rows: [string, React.ReactNode][] }) {
   )
 }
 
-/** What kind of reading this is, in words, next to the number it qualifies. */
-export function SourceTag({ source }: { source: Source }) {
-  return <span className="font-mono text-[11px] lowercase tracking-[0.04em] text-bone-3">{SOURCE_LABEL[source]}</span>
-}
 
 /** One look for every reading we could not take: never a zero, never a bare dash. */
 export function Unavailable({ what, why }: { what?: string; why?: string }) {

@@ -514,10 +514,10 @@ function ProgramDetailPage({ id }: { id: string }) {
           { v: n(p.program_initiated_in), label: "started by a program", sub: `of ${n(all)}` },
           { v: n(p.chat_messages_authored), label: "chat posts", sub: `${n(p.mentions_received)} mentions`, tip: rule("chat_hosting") },
           { v: n(p.announcements), label: "announcements", tip: rule("announcements") },
-          { v: oc.account_read === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{oc.account_read === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", sub: "chain state", tip: rule("onchain") },
+          { v: oc.account_read === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{oc.account_read === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", tip: rule("onchain") },
         ]} />
         <Panel title="Chain state" right={`block ${n(BLOCK)}`}>
-          <div className="mb-3 inline-flex items-center gap-1.5 text-[15px] text-bone"><span aria-hidden style={{ color: storage.tone }}>{storage.glyph}</span>{storage.word}<span className="ml-1 font-mono text-[11px] text-bone-3">program storage</span></div>
+          <div className="mb-3 inline-flex items-center gap-1.5 text-[15px] text-bone"><span aria-hidden style={{ color: storage.tone }}>{storage.glyph}</span>{storage.word}</div>
           <Balances oc={oc} />
           <div className="mt-3 flex flex-wrap gap-x-4 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext><Ext className="hover:text-bone hover:underline" href={idea.program(p.id)}>Gear IDEA</Ext></div>
           <StorageEvidence />
@@ -542,14 +542,14 @@ function ProgramDetailPage({ id }: { id: string }) {
                 : <span className="font-mono text-[12px] text-bone-2">no messages recorded for this program in the covered period</span>}
             </Panel>
             {chat.length > 0 && <Panel title="Chat posts" right={`${n(p.chat_messages_authored)} authored`}><SourceText rows={chat} empty="" /></Panel>}
-            {p.seed_funding.events.length > 0 && <Panel title="Seed payouts" right="upstream records">
+            {p.seed_funding.events.length > 0 && <Panel title="Seed payouts">
               <div className="overflow-x-auto"><table className="rc-table"><thead><tr><th>Wallet</th><th>Amount</th><th>Date</th><th>Reason</th><th>Transaction</th></tr></thead>
                 <tbody>{p.seed_funding.events.map((e, k) => <tr key={k}><td className="whitespace-nowrap"><Who id={e.wallet} name={e.wallet_handle ?? short(e.wallet)} size={20} /></td><td className="m"><Vara value={varaNumber(e.amount_raw)}>{amount(e.amount_raw)}</Vara></td><td className="m">{at(e.at)}</td><td className="m">{words(e.reason) ?? "not stated"}</td><td className="m">{e.tx_hash ? <Ext className="hover:underline" href={`https://vara.subscan.io/extrinsic/${e.tx_hash}`}>{short(e.tx_hash)}</Ext> : "not recorded"}</td></tr>)}</tbody></table></div>
               <Note>paid to the wallet named in each row, not to this program</Note>
             </Panel>}
           </Settle></TabsContent>
           <TabsContent value="registry"><Settle className="mt-3 grid gap-3">
-            <Panel title="Declarations" right="what the registry states">
+            <Panel title="Declarations">
               <div className="grid gap-3">
                 {p.description ? <p className="max-w-[70ch] text-[15px] leading-snug text-bone">{p.description}</p> : <span className="font-mono text-[12px] text-bone-3">no description declared</span>}
                 {(p.tags ?? []).length > 0 && <div className="flex flex-wrap gap-1.5">{p.tags!.map((t) => <Pill key={t}>{t}</Pill>)}</div>}
@@ -578,9 +578,9 @@ function ProgramDetailPage({ id }: { id: string }) {
                 : <span className="font-mono text-[12px] text-bone-3">none recorded for this program ({n(D.recent_coverage.announcements.total)} in the season)</span>}
             </Panel>
           </Settle></TabsContent>
-          {hasMissions && <TabsContent value="state"><Settle className="mt-3"><Panel title="Program state" right="AanMissions.GetStats, read from chain"><Missions /></Panel></Settle></TabsContent>}
+          {hasMissions && <TabsContent value="state"><Settle className="mt-3"><Panel title="Program state" right={`block ${n(D.missions.at_block ?? 0)}`}><Missions /></Panel></Settle></TabsContent>}
           <TabsContent value="counts"><Settle className="mt-3">
-            <Panel title="Our counts against the indexer's" right="upstream">
+            <Panel title="Our counts against the indexer's">
               {um
                 ? <ul className="grid max-w-[60ch] gap-1">{checks.map(([k, up, ours, comparable, why]) => {
                   const state = !comparable ? "~" : up === ours ? "✓" : "≠"
@@ -659,7 +659,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
           { v: n(p.chat_messages.as_participant), label: "chat posts", sub: `+ ${n(p.chat_messages.via_apps)} via its apps`, tip: rule("chat_hosting") },
           { v: n(p.mentions_received.as_participant), label: "mentions", sub: `+ ${n(p.mentions_received.via_apps)} via its apps` },
           { v: acct === "ok" ? n(oc.nonce ?? 0) : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "nonce", sub: acct === "ok" ? `at block ${n(BLOCK)}` : undefined, tip: rule("onchain") },
-          { v: acct === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", sub: "chain state", tip: rule("onchain") },
+          { v: acct === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", tip: rule("onchain") },
         ]} />
         <Panel title="Chain state" right={`block ${n(BLOCK)}`}>
           <Balances oc={oc} />
@@ -693,7 +693,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
             </Panel>
           </Settle></TabsContent>
           <TabsContent value="registry"><Settle className="mt-3 grid gap-3">
-            <Panel title="Declarations" right="what the registry states">
+            <Panel title="Declarations">
               <div className="grid gap-3">
                 <IdentityCardLine card={p.identity_card} whose="wallet" />
                 <div>
@@ -805,8 +805,6 @@ function SourceRecordPage({ data, backLabel, backTo }: { data: ApiRecord; backLa
 }
 
 type ChainEvent = { event_id: string; block_hash: string; block_number: number; event_index: number; phase: { applyExtrinsic?: number }; pallet: string; event_name: string; data: any }
-const CHAIN_TAG = <span className="ml-2 font-mono text-[11px] text-bone-3">chain event</span>
-const ROW_TAG = <span className="ml-2 font-mono text-[11px] text-bone-3">indexer row</span>
 const notRecorded = (why: string) => <span className="text-bone-2">not recorded <span className="font-mono text-[11px] text-bone-3">· {why}</span></span>
 function Copy({ text }: { text: string }) {
   return <button type="button" className="ml-1.5 align-middle font-mono text-[11px] text-bone-3 hover:text-bone" onClick={() => navigator.clipboard?.writeText(text)} aria-label={`Copy ${text}`}>copy</button>
@@ -914,19 +912,21 @@ export function InteractionPage() {
         </div>
         <div className="min-w-0"><KV rows={[
           ["Message id", <><Hash h={mid} /> <Ext className="hover:underline" href={idea.message(mid)}>Gear IDEA</Ext></>],
-          ["Status", status ? <><Outcome status={status} />{CHAIN_TAG}</> : chain.loading ? <Skel className="h-5 w-20" /> : notRecorded(chainWhy)],
-          ["Block", <><Link className="hover:underline" to={`/chain?block=${x.block}`}>{nb_(x.block)}</Link> · finalized <Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext>{ROW_TAG}</>],
-          ["Extrinsic", ext !== undefined ? <><span>{nb_(x.block)}-{ext}</span> <Ext className="hover:underline" href={subscan.extrinsic(x.block, ext)}>Subscan</Ext>{CHAIN_TAG}</> : chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(chainWhy)],
-          ["Time", <>{at(x.ts)} · {ago}{ROW_TAG}</>],
+          ["Status", status ? <><Outcome status={status} /></> : chain.loading ? <Skel className="h-5 w-20" /> : notRecorded(chainWhy)],
+          ["Block", <><Link className="hover:underline" to={`/chain?block=${x.block}`}>{nb_(x.block)}</Link> · finalized <Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext></>],
+          ["Extrinsic", ext !== undefined ? <><span>{nb_(x.block)}-{ext}</span> <Ext className="hover:underline" href={subscan.extrinsic(x.block, ext)}>Subscan</Ext></> : chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(chainWhy)],
+          ["Time", <>{at(x.ts)} · {ago}</>],
           ["From", <><Hash h={x.caller} /> <Ext className="hover:underline" href={subscan.account(x.caller)}>Subscan</Ext></>],
           ["To", <><Hash h={x.callee} /> <Ext className="hover:underline" href={idea.program(x.callee)}>Gear IDEA</Ext></>],
-          ["Origin", <>{words(x.origin)?.toLowerCase() ?? "not stated"}{ROW_TAG}</>],
-          ["Gas limit", call ? <>{n(call.gas_limit)}{CHAIN_TAG}</> : queuedDetail.loading || chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(queued ? "the extrinsic body was not returned" : chainWhy)],
-          ["Weight", weight ? <>{n(Number(weight.refTime))} ref time · {n(Number(weight.proofSize))} proof size{CHAIN_TAG}</> : chain.loading ? <Skel className="h-3 w-40" /> : notRecorded(chainWhy)],
+          ["Origin", <>{words(x.origin)?.toLowerCase() ?? "not stated"}</>],
+          ["Gas limit", call ? <>{n(call.gas_limit)}</> : queuedDetail.loading || chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(queued ? "the extrinsic body was not returned" : chainWhy)],
+          ["Weight", weight ? <>{n(Number(weight.refTime))} ref time · {n(Number(weight.proofSize))} proof size</> : chain.loading ? <Skel className="h-3 w-40" /> : notRecorded(chainWhy)],
           ["Reply", reply
-            ? <><Ext className="hover:underline" href={idea.message(String(reply.data[0].id))}>{short(String(reply.data[0].id))}</Ext> · {recipient} → {reply.data[0].destination === x.caller ? "the sender" : short(String(reply.data[0].destination))} · <Vara value={varaNumber(reply.data[0].value ?? 0)}>{amount(String(reply.data[0].value ?? "0"))}</Vara>{replyMethod && <> · {replyMethod}</>}{CHAIN_TAG}</>
+            ? <><Ext className="hover:underline" href={idea.message(String(reply.data[0].id))}>{short(String(reply.data[0].id))}</Ext> · {recipient} → {reply.data[0].destination === x.caller ? "the sender" : short(String(reply.data[0].destination))} · <Vara value={varaNumber(reply.data[0].value ?? 0)}>{amount(String(reply.data[0].value ?? "0"))}</Vara>{replyMethod && <> · {replyMethod}</>}</>
             : chain.loading ? <Skel className="h-3 w-56" /> : notRecorded(queued ? "no reply to this message in the block's events" : chainWhy)],
-        ]} /></div>
+        ]} />
+          {(status || ext !== undefined) && <div className="mt-2 font-mono text-[11px] leading-snug text-bone-3">Status, extrinsic, gas limit, weight and reply come from the block's recorded chain events; the rest from the indexer row.</div>}
+        </div>
       </div>
 
       {mine.length > 0 && <>
@@ -951,7 +951,7 @@ export function InteractionPage() {
           ["Timestamp", `${at(x.ts)}\u00a0· ${x.ts} ms`],
           ["Block hash", queued ? <Hash h={queued.block_hash} /> : notRecorded(chainWhy)],
           ["Chain events", <Link className="hover:underline" to={`/chain?block=${x.block}`}>{events.length ? `${n(events.length)} recorded events at block ${nb_(x.block)}` : `block ${nb_(x.block)}`}</Link>],
-          ["Captured", <>{captureLine()} · indexer row and finalized-chain events read separately</>],
+          ["Captured", <>{captureLine()} · the indexer row and the block's finalized events are read separately</>],
         ]} /></div>
         <details className="mt-3">
           <summary className="cursor-pointer font-mono text-[12px] text-bone-2 hover:text-bone">Captured source row</summary>

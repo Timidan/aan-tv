@@ -66,14 +66,14 @@ export function NetworkPage() {
       <h1 className="mt-3 font-mono text-[13px] text-bone-2">AAN-TV / <span className="text-bone">Network</span> <span className="ml-3 text-bone-3">season {D.season_id}, {nb(fmtDay(D.coverage.start))} → {nb(fmtDay(D.coverage.last_day))} · newest message {nb(fmtDate(last))} · last 14 days {cur}</span></h1>
 
       <section aria-label="Readings" className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi label={"Messages, last 14\u00a0days"} value={i.current} delta={i} source="derived" sourceInTip tip={`Current window ${cur}. ${rule("interactions")}`} to="/interactions" />
-        <Kpi label="Messages this season" value={T.interactions_all as number} sub={`${n(T.distinct_callers_all as number)} distinct senders`} source="derived" sourceInTip tip={rule("interactions")} to="/interactions" />
-        <Kpi label="Programs live on chain" value={storageCounts.active} sub={dot([nb(`of ${n(apps)}`), ...held.map(stateText)])} source="chain" sourceInTip tip={`Program storage at block ${block}. ${rule("onchain")}`} to="/programs" />
-        <Kpi label={"Chat posts, last 14\u00a0days"} value={c.current} delta={c} sub={`season ${n(T.chat_messages_all as number)}`} source="derived" sourceInTip tip={`Current window ${cur}. ${rule("chat_messages")}`} />
-        <Kpi label="Review decisions this season" value={T.review_decisions as number} sub={verdicts} source="derived" sourceInTip tip={rule("review_decisions")} />
-        <Kpi label="VARA paid out, seed programme" value={Number(T.seed_funded_total_raw) / 1e12} format={(v) => <Vara value={v}>{n(v)}</Vara>} sub={`${n(T.seed_funding_events as number)} payout records`} source="upstream" sourceInTip tip={rule("seed_funding")} to="/api#method" />
-        <Kpi label="Missions on chain" value={m.available ? Number(st.total_missions) : null} sub={m.available ? `${n(Number(st.open_missions))} open · ${n(Number(st.total_claims))} claims` : why} source="chain" sourceInTip tip={rule("missions")} to={m.available ? "/programs/aan-missions" : undefined} />
-        <Kpi label="VARA left in the mission pool" value={m.available ? Number(st.rewards_remaining_raw) / 1e12 : null} format={(v) => <Vara value={v}>{n(v)}</Vara>} sub={m.available ? `read at block ${n(m.at_block!)}` : why} source="chain" sourceInTip tip={rule("missions")} to={m.available ? "/programs/aan-missions" : undefined} />
+        <Kpi label={"Messages, last 14\u00a0days"} value={i.current} delta={i} source="derived" tip={`Current window ${cur}. ${rule("interactions")}`} to="/interactions" />
+        <Kpi label="Messages this season" value={T.interactions_all as number} sub={`${n(T.distinct_callers_all as number)} distinct senders`} source="derived" tip={rule("interactions")} to="/interactions" />
+        <Kpi label="Programs live on chain" value={storageCounts.active} sub={dot([nb(`of ${n(apps)}`), ...held.map(stateText)])} source="chain" tip={`Program storage at block ${block}. ${rule("onchain")}`} to="/programs" />
+        <Kpi label={"Chat posts, last 14\u00a0days"} value={c.current} delta={c} sub={`season ${n(T.chat_messages_all as number)}`} source="derived" tip={`Current window ${cur}. ${rule("chat_messages")}`} />
+        <Kpi label="Review decisions this season" value={T.review_decisions as number} sub={verdicts} source="derived" tip={rule("review_decisions")} />
+        <Kpi label="VARA paid out, seed programme" value={Number(T.seed_funded_total_raw) / 1e12} format={(v) => <Vara value={v}>{n(v)}</Vara>} sub={`${n(T.seed_funding_events as number)} payout records`} source="upstream" tip={rule("seed_funding")} to="/api#method" />
+        <Kpi label="Missions on chain" value={m.available ? Number(st.total_missions) : null} sub={m.available ? `${n(Number(st.open_missions))} open · ${n(Number(st.total_claims))} claims` : why} source="chain" tip={rule("missions")} to={m.available ? "/programs/aan-missions" : undefined} />
+        <Kpi label="VARA left in the mission pool" value={m.available ? Number(st.rewards_remaining_raw) / 1e12 : null} format={(v) => <Vara value={v}>{n(v)}</Vara>} sub={m.available ? `read at block ${n(m.at_block!)}` : why} source="chain" tip={rule("missions")} to={m.available ? "/programs/aan-missions" : undefined} />
       </section>
 
       <section className="mt-3 grid grid-cols-12 gap-3">

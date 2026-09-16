@@ -164,7 +164,7 @@ export function Lifecycle() {
   const ring = total ? data : [{ name: "none recorded", value: 1, color: "var(--grid)" }]
   return (
     <div className="flex h-full flex-col">
-      <h2 className={`${TITLE} flex flex-wrap items-center gap-x-1`}>How the registry labels programs <span className="font-mono text-[12px] text-bone-3">(registry)</span><Info label="How the registry labels programs">Neither list measures recent activity: a lifecycle label is a registry declaration, and a storage state is what the chain holds at that block.</Info></h2>
+      <h2 className={`${TITLE} flex flex-wrap items-center gap-x-1`}>How the registry labels programs <Info label="How the registry labels programs">Neither list measures recent activity: a lifecycle label is a registry declaration, and a storage state is what the chain holds at that block.</Info></h2>
       <div className="mt-2 flex flex-wrap items-center gap-4">
         <div className="relative size-[132px] shrink-0">
           <ChartContainer config={{}} className="size-[132px]">
@@ -185,7 +185,7 @@ export function Lifecycle() {
           ))}
         </ul>
       </div>
-      <h3 className="label mt-4 text-bone-2">What the chain holds at block {n(D.sources.chain.finalized_block)} <span className="text-bone-3">(chain)</span></h3>
+      <h3 className="label mt-4 text-bone-2">What the chain holds at block {n(D.sources.chain.finalized_block)}</h3>
       <ul className="mt-1.5 space-y-1.5">
         {STORAGE_PARTS.map((p) => (
           <li key={p.key} className="flex items-center gap-2 font-mono text-[13px]">
