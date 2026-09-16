@@ -4,7 +4,8 @@ import { AnimatePresence, motion } from "motion/react"
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip"
 import { Unavailable } from "@/Shell"
 import { Spark } from "./kpi"
-import { TITLE, winLabel } from "./charts"
+import { Broadcast } from "@phosphor-icons/react"
+import { TITLE, TITLE_ICON, winLabel } from "./charts"
 import { Tip } from "./viz"
 import { ActorMark } from "./marks/ActorMark"
 import { KIND_WORD } from "./marks/GlyphMark"
@@ -445,7 +446,7 @@ export function Feed() {
   const kindWord = { interaction: "message", chat: "chat post", announcement: "announcement", review: "review decision" }
   return (
     <div className="flex h-full flex-col">
-      <h2 className={TITLE}>Latest recorded events</h2>
+      <h2 className={`${TITLE} flex items-center gap-1.5`}><Broadcast {...TITLE_ICON} />Latest recorded events</h2>
       <ul className="mt-3 divide-y divide-border">
         {items.map((it) => (
           <li key={it.ts + it.text} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 text-[14px] sm:flex-nowrap xl:flex-wrap">

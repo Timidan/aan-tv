@@ -5,6 +5,7 @@ import { openEvidenceReader } from '../evidence/database.js';
 import { ApiProblem } from '../api/errors.js';
 import { sendCanonicalJson } from '../api/cache.js';
 import { stringQuery } from '../api/routes/shared.js';
+import { registerCardRoutes } from './cards.js';
 import { ExplorerSchema, TABLES, type Snapshot } from './store.js';
 
 type Capture = { id: string; captured_at: string; imported_at: string; raw_directory: string; derived_json: string };
@@ -21,6 +22,7 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
     return row;
   };
   const captureQuery = (request: FastifyRequest) => stringQuery(request, new Set(['capture']));
+  registerCardRoutes(server, select, join(dirname(databasePath), 'cards'));
   const cachePolicy = (q: Record<string, string>) => q.capture ? 'immutable' as const : 'mutable' as const;
   server.get('/v1/explorer/schema', (req, reply) => {
     stringQuery(req, new Set());
@@ -163,7 +165,10 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
     const kinds = db.prepare("SELECT kind, count(*) AS n FROM explorer_records WHERE capture_id=? AND ts>=? AND ts<? AND coalesce(json_extract(body_json, '$.hidden'), 0) = 0 AND coalesce(json_extract(body_json, '$.tombstoned'), 0) = 0 GROUP BY kind").all(c.id, from, to) as { kind: string; n: number }[];
     const recipients = db.prepare("SELECT recipient AS id, count(*) AS messages, count(DISTINCT actor) AS senders FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<? GROUP BY recipient ORDER BY recipient").all(c.id, from, to);
     const senders = db.prepare("SELECT actor AS id, count(*) AS messages, count(DISTINCT recipient) AS recipients FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<? GROUP BY actor ORDER BY actor").all(c.id, from, to);
-    return sendCanonicalJson(req, reply, { capture_id: c.id, day, ...totals, by_kind: Object.fromEntries(kinds.map((k) => [k.kind, k.n])), recipients, senders }, cachePolicy(q));
+    // The day's shape by UTC hour, index 0 = 00:00-00:59; an hour with no message is a recorded zero, so all 24 are sent.
+    const by_hour = Array<number>(24).fill(0);
+    for (const row of db.prepare("SELECT CAST(strftime('%H', ts/1000, 'unixepoch') AS INTEGER) AS hour, count(*) AS n FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<? GROUP BY hour").all(c.id, from, to) as { hour: number; n: number }[]) by_hour[row.hour] = row.n;
+    return sendCanonicalJson(req, reply, { capture_id: c.id, day, ...totals, by_kind: Object.fromEntries(kinds.map((k) => [k.kind, k.n])), by_hour, recipients, senders }, cachePolicy(q));
   });
   server.get('/v1/explorer/records/:id', (req, reply) => {
     const q = captureQuery(req); const c = select(q);

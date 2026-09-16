@@ -2,6 +2,7 @@ import { Link } from "react-router"
 import { Crumb, Ext, KV, Note, PageMeta, Shell, status } from "@/Shell"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { ListSkeleton } from "@/components/skeleton"
+import { QuietState } from "@/components/quiet"
 import { CAPTURE_ID, explorerUrl, useExplorer, useJson } from "@/lib/api"
 import { Strip } from "@/components/strip"
 import { Letters, Reveal } from "@/components/motion"
@@ -96,15 +97,15 @@ export function EditionsPage() {
             {summary.loading ? <div className="mt-2"><ListSkeleton rows={3} /></div>
               : summary.data?.recipients.length
                 ? <div className="mt-2"><Bars rows={summary.data.recipients.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: programPath(r.id), kind: kindOf(r.id, true) }))} /><Note><Link className="underline" to={`/interactions?kind=interaction&day=${day}`}>every message of the day</Link></Note></div>
-                : <div className="mt-1 font-mono text-[12px] text-bone-3">none recorded</div>}
+                : <QuietState glyph="tape">none recorded</QuietState>}
           </div>
           <div className="mt-4">
             <div className="label">Announcements</div>
-            {onDay.announcements.length ? <ul className="mt-1 divide-y divide-border">{onDay.announcements.map((a, k) => <li key={k} className={li}><span className="text-bone">{a.title}</span><span className="font-mono text-[11px] text-bone-3">{a.handle ?? "unnamed"} · {words(a.kind)?.toLowerCase()}</span></li>)}</ul> : <div className="mt-1 font-mono text-[12px] text-bone-3">none recorded</div>}
+            {onDay.announcements.length ? <ul className="mt-1 divide-y divide-border">{onDay.announcements.map((a, k) => <li key={k} className={li}><span className="text-bone">{a.title}</span><span className="font-mono text-[11px] text-bone-3">{a.handle ?? "unnamed"} · {words(a.kind)?.toLowerCase()}</span></li>)}</ul> : <QuietState glyph="filament">none recorded</QuietState>}
           </div>
           <div className="mt-4">
             <div className="label">Review decisions</div>
-            {onDay.reviews.length ? <ul className="mt-1 divide-y divide-border">{onDay.reviews.map((d, k) => <li key={k} className={li}><span className="text-bone">{words(d.verdict)}</span><span className="font-mono text-[12px] text-bone-2">{programPath(d.program) ? <Link className="hover:underline" to={programPath(d.program)!}>{d.handle ?? handleOf(d.program)}</Link> : d.handle ?? handleOf(d.program)} · {words(d.old)} → {words(d.new)}</span></li>)}</ul> : <div className="mt-1 font-mono text-[12px] text-bone-3">none recorded</div>}
+            {onDay.reviews.length ? <ul className="mt-1 divide-y divide-border">{onDay.reviews.map((d, k) => <li key={k} className={li}><span className="text-bone">{words(d.verdict)}</span><span className="font-mono text-[12px] text-bone-2">{programPath(d.program) ? <Link className="hover:underline" to={programPath(d.program)!}>{d.handle ?? handleOf(d.program)}</Link> : d.handle ?? handleOf(d.program)} · {words(d.old)} → {words(d.new)}</span></li>)}</ul> : <QuietState glyph="rosette">none recorded</QuietState>}
           </div>
           {(onDay.registered.length > 0 || onDay.joined.length > 0) && <div className="mt-4">
             <div className="label">Registrations</div>
@@ -131,7 +132,7 @@ export function EditionsPage() {
             {since.reviews.length > 0 && <div className="mt-4"><div className="label">Review decisions</div><ul className="mt-1 divide-y divide-border">{since.reviews.map((d, k) => <li key={k} className={li}><span className="text-bone">{words(d.verdict)}</span><span className="font-mono text-[12px] text-bone-2">{d.handle ?? handleOf(d.program)} · {fmtDay(dayOf(d.at), true)}</span></li>)}</ul></div>}
             {since.announcements.length > 0 && <div className="mt-4"><div className="label">Announcements</div><ul className="mt-1 divide-y divide-border">{since.announcements.map((a, k) => <li key={k} className={li}><span className="text-bone">{a.title}</span><span className="font-mono text-[11px] text-bone-3">{a.handle ?? "unnamed"} · {fmtDay(dayOf(a.ts), true)}</span></li>)}</ul></div>}
           </>}
-          {!prev && !captures.loading && <div className="mt-3 font-mono text-[12px] text-bone-3">This is the first edition.</div>}
+          {!prev && !captures.loading && <div className="mt-2"><QuietState glyph="rosette">This is the first edition.</QuietState></div>}
         </section>
       </div>
 

@@ -71,3 +71,31 @@ test('status of one id counts retained messages by window and names its registra
     expect((await server.inject('/v1/explorer/status/nope')).statusCode).toBe(400);
   } finally { await server.close(); }
 });
+
+test('a day summary carries the hour-by-hour shape of its messages', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'aan-explorer-')); roots.push(root);
+  const path = join(root, 'evidence.sqlite'); const capture = 'capture_' + 'c'.repeat(64);
+  const program = '0x' + 'a'.repeat(64), wallet = '0x' + 'b'.repeat(64);
+  const database = await openEvidenceWriter(path);
+  try {
+    database.prepare('insert into explorer_captures values (?, ?, ?, ?, ?)').run(capture, '2026-09-12T00:00:00.000Z', '2026-09-12T00:01:00.000Z', root, JSON.stringify({ network: { name: 'Vara' }, season_id: 1, programs: {}, participants: {} }));
+    database.prepare('insert into explorer_current values (1, ?)').run(capture);
+    const insert = database.prepare('insert into explorer_records values (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    insert.run(capture, 'interaction', 'dawn', Date.parse('2026-09-11T03:20:00Z'), 1, wallet, program, 'dawn', JSON.stringify({ id: 'dawn' }));
+    insert.run(capture, 'interaction', 'dusk', Date.parse('2026-09-11T21:59:59Z'), 2, wallet, program, 'dusk', JSON.stringify({ id: 'dusk' }));
+    insert.run(capture, 'interaction', 'next', Date.parse('2026-09-12T03:20:00Z'), 3, wallet, program, 'next', JSON.stringify({ id: 'next' }));
+  } finally { database.close(); }
+  const server = Fastify();
+  server.setErrorHandler((error, _request, reply) => reply.code(error instanceof ApiProblem ? error.status : 500).send({ code: error instanceof ApiProblem ? error.code : 'internal-error' }));
+  await registerExplorerRoutes(server, path); await server.ready();
+  try {
+    const summary = await server.inject('/v1/explorer/records/summary?day=2026-09-11');
+    expect(summary.statusCode).toBe(200);
+    const body = summary.json();
+    expect(body).toMatchObject({ messages: 2, distinct_senders: 1, distinct_recipients: 1 });
+    expect(body.by_hour).toHaveLength(24);
+    expect(body.by_hour.reduce((sum: number, n: number) => sum + n, 0)).toBe(2);
+    expect(body.by_hour[3]).toBe(1); expect(body.by_hour[21]).toBe(1); expect(body.by_hour[0]).toBe(0);
+    expect(body.recipients).toEqual([{ id: program, messages: 2, senders: 1 }]);
+  } finally { await server.close(); }
+});

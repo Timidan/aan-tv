@@ -5,7 +5,8 @@ import { Kpi } from "@/components/kpi"
 import { motion } from "motion/react"
 import { Vara } from "@/components/vara"
 import { item, list } from "@/components/motion"
-import { ActivityChart, Last28, Lifecycle, Momentum, ProgramBars, TITLE, winLabel } from "@/components/charts"
+import { CheckCircle, Database } from "@phosphor-icons/react"
+import { ActivityChart, Last28, Lifecycle, Momentum, ProgramBars, TITLE, TITLE_ICON, winLabel } from "@/components/charts"
 import { AgentsTable, Feed, ProgramsTable } from "@/components/tables"
 import { CallGraph } from "@/components/graph"
 import { Info, MatchBar, nb } from "@/components/viz"
@@ -86,7 +87,7 @@ export function NetworkPage() {
         <Panel className="col-span-12 md:col-span-6"><Momentum /></Panel>
         <Panel className="col-span-12 md:col-span-6 xl:col-span-12">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h2 className={`${TITLE} flex items-center gap-1`}>Our counts against the indexer’s<Info label="Our counts against the indexer’s">The indexer's own per-app figures recomputed from the captured rows, beside the chain's account entries. Agreement between two derivations of the same rows is not independent verification of the chain.</Info></h2>
+            <h2 className={`${TITLE} flex items-center gap-1`}><CheckCircle {...TITLE_ICON} />Our counts against the indexer’s<Info label="Our counts against the indexer’s">The indexer's own per-app figures recomputed from the captured rows, beside the chain's account entries. Agreement between two derivations of the same rows is not independent verification of the chain.</Info></h2>
             <Link to="/api#method" className="font-mono text-[12px] text-bone-2 underline underline-offset-4 hover:text-bone">Rules and disagreements</Link>
           </div>
           <ul className="mt-3 grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -114,7 +115,7 @@ export function NetworkPage() {
         <Panel className="col-span-12 xl:col-span-9">
           <Tabs defaultValue="programs">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className={TITLE}>Programs and agents</h2>
+              <h2 className={`${TITLE} flex items-center gap-1`}><Database {...TITLE_ICON} />Programs and agents</h2>
               <TabsList className="h-7 rounded-md bg-secondary p-0.5 group-data-[orientation=horizontal]/tabs:h-7">
                 <TabsTrigger value="programs" className="h-6 px-3 font-mono text-[12px] data-[state=active]:bg-card">Programs · {n(apps)}</TabsTrigger>
                 <TabsTrigger value="agents" className="h-6 px-3 font-mono text-[12px] data-[state=active]:bg-card">Participants · {n(parts)}</TabsTrigger>

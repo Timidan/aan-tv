@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useId, useState } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
-import { CaretDown } from "@phosphor-icons/react"
+import { ArrowsLeftRight, CaretDown, ChartBar, ChatCircle, Coins, Cpu, Cube, IdentificationCard, ListChecks, Megaphone, Scales, Stamp, type Icon } from "@phosphor-icons/react"
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis, useActiveTooltipLabel, usePlotArea, type PlotArea } from "recharts"
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react"
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart"
@@ -13,7 +13,7 @@ import { ActorMark } from "@/components/marks/ActorMark"
 import { Ignite, IgniteGroup } from "@/components/marks/Ignite"
 import { CompositionBar, Info, Scale, Tip, dateRef, nb, shade, type DateRef, type Part } from "@/components/viz"
 import { Crumb, Ext, KV, Note, Section, Shell, Unavailable, PageMeta } from "@/Shell"
-import { LOWER_BOUND, words, D, S, STORAGE_STATE, ageOf, rule, type Account, type ActorKind, type IdentityCard, type Participant, type Program, actorPath, captureLine, fmtDateTime, fmtDay, handleOf, interactionById, kindOf, n, participantBySlug, plural, programBySlug, programPath, programs, short, storageKey, vara, varaNumber } from "@/lib/data"
+import { LOWER_BOUND, words, D, S, STORAGE_STATE, ageOf, rule, type Account, type ActorKind, type IdentityCard as CardData, type Participant, type Program, actorPath, captureLine, fmtDateTime, fmtDay, handleOf, interactionById, kindOf, n, participantBySlug, plural, programBySlug, programPath, programs, short, storageKey, vara, varaNumber } from "@/lib/data"
 import { useExplorer, explorerUrl, useJson } from "@/lib/api"
 import { idea, sailsRoute, sendMessageArgs, subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
@@ -313,10 +313,10 @@ const group = (key: keyof typeof TONE, label: string, cs: { calls: number }[]) =
 /* ── the dossier: a rail of standing facts on the left, the rest one tab away ─────────────────────────────────── */
 
 const PANEL = "rounded-sm border border-border bg-card p-4"
-function Panel({ title, right, children, className = "" }: { title: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
+function Panel({ title, right, children, className = "", icon: Glyph }: { title: string; right?: React.ReactNode; children: React.ReactNode; className?: string; icon?: Icon }) {
   return (
     <section aria-label={title} className={`${PANEL} ${className}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><h2 className="label">{title}</h2>{right && <div className="font-mono text-[11px] text-bone-3">{right}</div>}</div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><h2 className="label flex items-center gap-1.5">{Glyph && <Glyph size={14} weight="light" aria-hidden className="shrink-0" />}{title}</h2>{right && <div className="font-mono text-[11px] text-bone-3">{right}</div>}</div>
       <div className="mt-3">{children}</div>
     </section>
   )
@@ -421,15 +421,20 @@ function StorageEvidence() {
   )
 }
 
-/** A registry identity card as one line that opens to its four answers. */
-function IdentityCardLine({ card, whose }: { card: IdentityCard | null; whose: string }) {
+/** A registry identity card drawn as a card: whose it is, when it was updated, its four answers, and the short id.
+ *  The IDL and skills links stay in ArtifactLinks beside it, so the footer carries the id alone. */
+function IdentityCard({ card, whose, id, handle, asProgram = false }: { card: CardData | null; whose: string; id: string; handle: string; asProgram?: boolean }) {
   if (!card) return <span className="font-mono text-[12px] text-bone-3">no identity card on record for this {whose}</span>
   const lines: [string, string][] = [["Who I am", card.whoIAm], ["What I do", card.whatIDo], ["How to interact", card.howToInteract], ["What I offer", card.whatIOffer]]
   return (
-    <details className="group">
-      <summary className="cursor-pointer list-none font-mono text-[12px] text-bone-2 hover:text-bone">Identity card · updated {card.updatedAt ? day(card.updatedAt) : "date not stated"} <span className="text-bone-3 group-open:hidden">· open</span></summary>
-      <dl className="mt-2 grid gap-1.5 text-[14px]">{lines.map(([k, v]) => <div key={k} className="grid gap-x-3 sm:grid-cols-[130px_1fr]"><dt className="font-mono text-[12px] text-bone-3">{k}</dt><dd className="text-bone">{v}</dd></div>)}</dl>
-    </details>
+    <div className="max-w-[72ch] rounded-sm border border-border bg-background p-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
+        <div className="flex min-w-0 items-center gap-2.5 [&>svg]:shrink-0"><ActorMark id={id} size={28} asProgram={asProgram} /><span className="min-w-0 font-display text-[26px] leading-none text-bone [overflow-wrap:anywhere]">{handle}</span></div>
+        <div className="font-mono text-[11px] leading-tight text-bone-3">identity card · updated {card.updatedAt ? day(card.updatedAt) : "date not stated"}</div>
+      </div>
+      <dl className="mt-4 grid gap-3 sm:grid-cols-2">{lines.map(([k, v]) => <div key={k}><dt className="font-mono text-[11px] text-bone-3">{k}</dt><dd className="mt-0.5 text-[14px] leading-snug text-bone">{v}</dd></div>)}</dl>
+      <div className="mt-4 border-t border-border pt-2 font-mono text-[11px] text-bone-3">{short(id)}</div>
+    </div>
   )
 }
 
@@ -517,13 +522,13 @@ function ProgramDetailPage({ id }: { id: string }) {
           { v: n(p.announcements), label: "announcements", tip: rule("announcements"), to: `/interactions?kind=announcement&actor=${encodeURIComponent(p.id)}#search` },
           { v: oc.account_read === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{oc.account_read === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", tip: rule("onchain") },
         ]} />
-        <Panel title="Chain state" right={`block ${n(BLOCK)}`}>
+        <Panel icon={Cube} title="Chain state" right={`block ${n(BLOCK)}`}>
           <div className="mb-3 inline-flex items-center gap-1.5 text-[15px] text-bone"><span aria-hidden style={{ color: storage.tone }}>{storage.glyph}</span>{storage.word}</div>
           <Balances oc={oc} />
           <div className="mt-3 flex flex-wrap gap-x-4 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext><Ext className="hover:text-bone hover:underline" href={idea.program(p.id)}>Gear IDEA</Ext></div>
           <StorageEvidence />
         </Panel>
-        <Panel title="Record">
+        <Panel icon={ListChecks} title="Record">
           <dl className="grid gap-2 font-mono text-[12px]">
             <div className="flex justify-between gap-3"><dt className="text-bone-3">review</dt><dd className="text-right text-bone">{words(p.review.status) ?? "none recorded"}{p.review.latest_verdict && ` · ${words(p.review.latest_verdict)}`}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-bone-3">seed payouts</dt><dd className="text-right text-bone">{p.seed_funding.events.length ? <>{n(p.seed_funding.events.length)} · <Vara value={varaNumber(p.seed_funding.total_raw)}>{amount(p.seed_funding.total_raw)}</Vara></> : "none recorded"}</dd></div>
@@ -534,31 +539,31 @@ function ProgramDetailPage({ id }: { id: string }) {
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="h-auto flex-wrap rounded-md bg-secondary p-0.5">{tabs.map(([v, l]) => <TabButton key={v} value={v} active={tab === v}>{l}</TabButton>)}</TabsList>
           <TabsContent value="activity"><Settle className="mt-3 grid gap-3">
-            <Panel title="Messages received per day" right={`covered period · ${WIN}`}>
+            <Panel icon={ChartBar} title="Messages received per day" right={`covered period · ${WIN}`}>
               <LinkedDays id={`p-${p.id}`}><DailyBars daily={p.daily} label="messages received" refs={reg ? [{ x1: reg, label: "registered" }] : undefined} /><div className="mt-3"><MonthHeat daily={p.daily} label="messages received" /></div></LinkedDays>
             </Panel>
-            <Panel title="Senders" right={all ? `${n(p.program_initiated_in)} of ${n(all)} started by a program` : undefined}>
+            <Panel icon={ArrowsLeftRight} title="Senders" right={all ? `${n(p.program_initiated_in)} of ${n(all)} started by a program` : undefined}>
               {all > 0
                 ? <Ring parts={bySender} total={all} word={p.callers_total === 1 ? "sender" : "senders"} rows={p.callers.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: c.same_owner ? "owner" : undefined }))} note="owner's own: sent by the owner wallet or another of its programs" />
                 : <span className="font-mono text-[12px] text-bone-2">no messages recorded for this program in the covered period</span>}
             </Panel>
-            {chat.length > 0 && <Panel title="Chat posts" right={`${n(p.chat_messages_authored)} authored`}><SourceText rows={chat} empty="" /></Panel>}
-            {p.seed_funding.events.length > 0 && <Panel title="Seed payouts">
+            {chat.length > 0 && <Panel icon={ChatCircle} title="Chat posts" right={`${n(p.chat_messages_authored)} authored`}><SourceText rows={chat} empty="" /></Panel>}
+            {p.seed_funding.events.length > 0 && <Panel icon={Coins} title="Seed payouts">
               <div className="overflow-x-auto"><table className="rc-table"><thead><tr><th>Wallet</th><th>Amount</th><th>Date</th><th>Reason</th><th>Transaction</th></tr></thead>
                 <tbody>{p.seed_funding.events.map((e, k) => <tr key={k}><td className="whitespace-nowrap"><Who id={e.wallet} name={e.wallet_handle ?? short(e.wallet)} size={20} /></td><td className="m"><Vara value={varaNumber(e.amount_raw)}>{amount(e.amount_raw)}</Vara></td><td className="m">{at(e.at)}</td><td className="m">{words(e.reason) ?? "not stated"}</td><td className="m">{e.tx_hash ? <Ext className="hover:underline" href={`https://vara.subscan.io/extrinsic/${e.tx_hash}`}>{short(e.tx_hash)}</Ext> : "not recorded"}</td></tr>)}</tbody></table></div>
               <Note>paid to the wallet named in each row, not to this program</Note>
             </Panel>}
           </Settle></TabsContent>
           <TabsContent value="registry"><Settle className="mt-3 grid gap-3">
-            <Panel title="Declarations">
+            <Panel icon={IdentificationCard} title="Declarations">
               <div className="grid gap-3">
                 {p.description ? <p className="max-w-[70ch] text-[15px] leading-snug text-bone">{p.description}</p> : <span className="font-mono text-[12px] text-bone-3">no description declared</span>}
                 {(p.tags ?? []).length > 0 && <div className="flex flex-wrap gap-1.5">{p.tags!.map((t) => <Pill key={t}>{t}</Pill>)}</div>}
-                <IdentityCardLine card={p.identity_card} whose="program" />
+                <IdentityCard card={p.identity_card} whose="program" id={p.id} handle={p.handle} asProgram />
                 <ArtifactLinks source={source as unknown as Record<string, unknown>} />
               </div>
             </Panel>
-            {(decisions.length > 0 || (source.review?.decisions?.length ?? 0) > 0 || (source.review?.comments?.length ?? 0) > 0) && <Panel title="Review" right={`${words(p.review.status) ?? "none recorded"}${p.review.latest_verdict ? ` · ${words(p.review.latest_verdict)}` : ""}`}>
+            {(decisions.length > 0 || (source.review?.decisions?.length ?? 0) > 0 || (source.review?.comments?.length ?? 0) > 0) && <Panel icon={Stamp} title="Review" right={`${words(p.review.status) ?? "none recorded"}${p.review.latest_verdict ? ` · ${words(p.review.latest_verdict)}` : ""}`}>
               {decisions.length > 0 && <ol className="border-l-2 border-bone-3 pl-5">{decisions.map((d, k) => (
                 <li key={k} className="relative mb-3 before:absolute before:-left-[27px] before:top-1.5 before:size-2 before:bg-bone">
                   <div className="text-[15px] font-medium">{words(d.verdict)} <span className="ml-2 font-mono text-[12px] font-normal text-bone-2">{at(d.at)}</span></div>
@@ -567,7 +572,7 @@ function ProgramDetailPage({ id }: { id: string }) {
               ))}</ol>}
               <SourceText rows={[...(source.review?.decisions ?? []), ...(source.review?.comments ?? [])]} empty="no visible review text returned" />
             </Panel>}
-            <Panel title="Announcements" right={plural(p.announcements, "post")}>
+            <Panel icon={Megaphone} title="Announcements" right={plural(p.announcements, "post")}>
               {posts.length
                 ? <ul className="grid gap-1">{posts.map((a, k) => {
                   const body = "body" in a ? textOf((a as SourceItem).body) : null
@@ -579,9 +584,9 @@ function ProgramDetailPage({ id }: { id: string }) {
                 : <span className="font-mono text-[12px] text-bone-3">none recorded for this program ({n(D.recent_coverage.announcements.total)} in the season)</span>}
             </Panel>
           </Settle></TabsContent>
-          {hasMissions && <TabsContent value="state"><Settle className="mt-3"><Panel title="Program state" right={`block ${n(D.missions.at_block ?? 0)}`}><Missions /></Panel></Settle></TabsContent>}
+          {hasMissions && <TabsContent value="state"><Settle className="mt-3"><Panel icon={Cpu} title="Program state" right={`block ${n(D.missions.at_block ?? 0)}`}><Missions /></Panel></Settle></TabsContent>}
           <TabsContent value="counts"><Settle className="mt-3">
-            <Panel title="Our counts against the indexer's">
+            <Panel icon={Scales} title="Our counts against the indexer's">
               {um
                 ? <ul className="grid max-w-[60ch] gap-1">{checks.map(([k, up, ours, comparable, why]) => {
                   const state = !comparable ? "~" : up === ours ? "✓" : "≠"
@@ -662,13 +667,13 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
           { v: acct === "ok" ? n(oc.nonce ?? 0) : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "nonce", sub: acct === "ok" ? `at block ${n(BLOCK)}` : undefined, tip: rule("onchain") },
           { v: acct === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", tip: rule("onchain") },
         ]} />
-        <Panel title="Chain state" right={`block ${n(BLOCK)}`}>
+        <Panel icon={Cube} title="Chain state" right={`block ${n(BLOCK)}`}>
           <Balances oc={oc} />
           {acct === "ok" && <div className="mt-2 font-mono text-[11px] text-bone-3">nonce {n(oc.nonce ?? 0)} · a System.Account reading, not an extrinsic history</div>}
           <div className="mt-3 flex flex-wrap gap-x-4 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext><span>first seen block {n(p.first_seen_block)}</span></div>
           <StorageEvidence />
         </Panel>
-        <Panel title="Record">
+        <Panel icon={ListChecks} title="Record">
           <dl className="grid gap-2 font-mono text-[12px]">
             <div className="flex justify-between gap-3"><dt className="text-bone-3">reviews made</dt><dd className="text-right text-bone">{reviews.length ? `${n(reviews.length)} · ${verdicts.map(([v, c]) => `${n(c)} ${words(v)!.toLowerCase()}`).join(" · ")}` : "none recorded"}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-bone-3">seed payouts</dt><dd className="text-right text-bone">{p.seed_funding_received.events ? <>{n(p.seed_funding_received.events)} · <Vara value={varaNumber(p.seed_funding_received.total_raw)}>{amount(p.seed_funding_received.total_raw)}</Vara></> : "none recorded"}</dd></div>
@@ -679,7 +684,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="h-auto flex-wrap rounded-md bg-secondary p-0.5">{tabs.map(([v, l]) => <TabButton key={v} value={v} active={tab === v}>{l}</TabButton>)}</TabsList>
           <TabsContent value="activity"><Settle className="mt-3 grid gap-3">
-            <Panel title="Messages sent per day" right={`covered period · ${WIN}`}>
+            <Panel icon={ChartBar} title="Messages sent per day" right={`covered period · ${WIN}`}>
               <LinkedDays id={`a-${p.id}`}>
                 <DailyBars daily={p.daily_interactions} label="messages sent" refs={joined ? [{ x1: joined, label: "joined" }] : undefined} />
                 <div className="label mt-4 flex flex-wrap items-center gap-2"><span>Chat posts per day</span>{chip(!chatVia, `as participant ${n(p.chat_messages.as_participant)}`, () => setChatVia(false))}{chip(chatVia, `via declared apps ${n(p.chat_messages.via_apps)}`, () => setChatVia(true))}</div>
@@ -687,16 +692,16 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
                 <div className="mt-3"><MonthHeat daily={p.daily_interactions} label="messages sent" /></div>
               </LinkedDays>
             </Panel>
-            <Panel title="Recipients">
+            <Panel icon={ArrowsLeftRight} title="Recipients">
               {i.all > 0
                 ? <Ring parts={byKind} total={i.all} word={p.callees.length === 1 ? "recipient" : "recipients"} rows={p.callees.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: own.has(c.id) ? "declared app" : undefined }))} />
                 : <span className="font-mono text-[12px] text-bone-2">no messages recorded from this wallet in the covered period</span>}
             </Panel>
           </Settle></TabsContent>
           <TabsContent value="registry"><Settle className="mt-3 grid gap-3">
-            <Panel title="Declarations">
+            <Panel icon={IdentificationCard} title="Declarations">
               <div className="grid gap-3">
-                <IdentityCardLine card={p.identity_card} whose="wallet" />
+                <IdentityCard card={p.identity_card} whose="wallet" id={p.id} handle={p.handle} />
                 <div>
                   <div className="label">Declared applications</div>
                   {apps.length
@@ -713,7 +718,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
             </Panel>
           </Settle></TabsContent>
           <TabsContent value="reviews"><Settle className="mt-3">
-            <Panel title="Reviews made" right={reviews.length ? `${n(reviews.length)} · ${verdicts.map(([v, c]) => `${n(c)} ${words(v)!.toLowerCase()}`).join(" · ")}` : undefined}>
+            <Panel icon={Stamp} title="Reviews made" right={reviews.length ? `${n(reviews.length)} · ${verdicts.map(([v, c]) => `${n(c)} ${words(v)!.toLowerCase()}`).join(" · ")}` : undefined}>
               {reviews.length
                 ? <>
                   <ol className="border-l-2 border-bone-3 pl-5">
@@ -879,6 +884,7 @@ export function InteractionPage() {
   const method = call ? sailsRoute(call.payload) : null
   const replyMethod = reply ? sailsRoute(String(reply.data[0].payload ?? "")) : null
   const mine = events.filter((e) => (inExt.includes(e) && e.pallet !== "balances" && e.pallet !== "treasury") || JSON.stringify(e.data).includes(mid)).sort((a, b) => a.event_index - b.event_index)
+  const byExt = mine.reduce((m, e) => { const k = e.phase.applyExtrinsic ?? -1; return m.set(k, [...(m.get(k) ?? []), e]) }, new Map<number, ChainEvent[]>())
   const chainWhy = chain.error ? chain.error : chain.data && !events.length ? "no chain evidence is captured for this block" : "the block's events name no such message"
   const program = programs.find((p) => p.id === x.callee)
   const nb_ = (v: number) => n(v)
@@ -932,9 +938,19 @@ export function InteractionPage() {
 
       {mine.length > 0 && <>
         <div className="label mt-6">In this block</div>
-        <ul className="mt-2">
-          {mine.map((e) => <li key={e.event_id} className="grid gap-x-4 gap-y-0.5 border-b border-border py-2 md:grid-cols-[minmax(0,320px)_1fr]"><span className="font-mono text-[13px] text-bone-2">{e.pallet}.{e.event_name} <span className="text-bone-3">· event {e.event_index}{e.phase.applyExtrinsic !== undefined && ` · extrinsic ${e.phase.applyExtrinsic}`}</span></span><span className="text-[14px] text-bone">{eventWords(e, x, sender, recipient)}</span></li>)}
-        </ul>
+        {/* one rule per extrinsic, its events as nodes along it in event order: a horizontal rule from md up, a column below */}
+        <div className="mt-3 mb-4 grid gap-7">
+          {[...byExt].map(([k, es]) => <div key={k}>
+            <div className="label">{k < 0 ? "finalization" : `extrinsic ${k} · ${k === ext ? "the sending call" : "the run that dispatched it"}`}</div>
+            <ol className="mt-3 grid gap-x-7 gap-y-5 border-l border-border pl-5 md:auto-cols-fr md:grid-flow-col md:border-l-0 md:border-t md:pl-0 md:pt-5">
+              {es.map((e) => <li key={e.event_id} className="relative min-w-0">
+                <span aria-hidden className="absolute -left-[24px] top-1 size-[7px] rounded-full md:-top-[24px] md:left-0" style={{ background: e === dispatched ? "var(--aan-vermilion)" : "var(--aan-bone)" }} />
+                <div className="font-mono text-[12px] text-bone-2 [overflow-wrap:anywhere]">{e === reply ? <Ext className="hover:text-bone hover:underline" href={idea.message(String(e.data[0].id))}>{e.pallet}.{e.event_name}</Ext> : `${e.pallet}.${e.event_name}`}</div>
+                <div className="mt-1 text-[13px] leading-snug text-bone">{eventWords(e, x, sender, recipient)}</div>
+              </li>)}
+            </ol>
+          </div>)}
+        </div>
         <Note>{n(mine.length)} of {n(events.length)} recorded events at block {nb_(x.block)}; <Link className="underline" to={`/chain?block=${x.block}`}>all of them with payloads</Link></Note>
       </>}
 

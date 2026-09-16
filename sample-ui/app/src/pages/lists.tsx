@@ -17,6 +17,8 @@ import { downloadCsv } from "@/lib/export"
 import { subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
 import { ListSkeleton } from "@/components/skeleton"
+import { QuietState } from "@/components/quiet"
+import { ActorMark } from "@/components/marks/ActorMark"
 import { D, PRICE, S, STORAGE_PARTS, T, actorPath, captureLine, rule as ruleText, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, n, participants, programPath, programs, storageCounts, vara, varaNumber, windowSums } from "@/lib/data"
 
 type Kind = "interaction" | "chat" | "review" | "announcement"
@@ -30,6 +32,10 @@ const DAY = 86400000
 const CUR = D.windows.current
 /** One label for the window everywhere, with its half-open 04:00 edge. */
 const WINDOW_DATES = winLabel(CUR)
+
+/** A row's own mark, deciding as Who does: an address the capture does not hold gets none. */
+const mark = (id: string | null | undefined, asProgram = false) =>
+  id && kindOf(id, asProgram) !== "other" ? <ActorMark id={id} size={18} asProgram={asProgram} /> : null
 
 const btn = "h-7 rounded-sm border border-border px-2.5 font-mono text-[12px] text-bone-2 transition-colors hover:border-bone-3 hover:text-bone disabled:opacity-40 disabled:hover:border-border disabled:hover:text-bone-2"
 
@@ -53,10 +59,10 @@ function DayPanel({ day }: { day: string }) {
           { v: n(data.by_kind.announcement ?? 0), l: "announcements", to: `/interactions?kind=announcement&day=${day}#search` },
           { v: n(data.by_kind.review ?? 0), l: "review decisions", to: `/interactions?kind=review&day=${day}#search` },
         ]} />
-        {data.recipients.length > 0 && <div className="mt-4 grid gap-6 lg:grid-cols-2">
+        {data.recipients.length > 0 ? <div className="mt-4 grid gap-6 lg:grid-cols-2">
           <div id="day-recipients" className="scroll-mt-4"><div className="label">Programs that received messages</div><div className="mt-2"><Bars rows={data.recipients.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: programPath(r.id), kind: kindOf(r.id, true) }))} /></div></div>
           <div id="day-senders" className="scroll-mt-4"><div className="label">Senders</div><div className="mt-2"><Bars rows={data.senders.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: actorPath(r.id) ?? programPath(r.id), kind: kindOf(r.id) }))} /></div></div>
-        </div>}
+        </div> : <QuietState glyph="tape">none recorded</QuietState>}
       </>}
     </div>
   )
@@ -104,14 +110,18 @@ export function InteractionsPage() {
       {error && <p role="alert" className="text-warning">{error}</p>}
       {data && <>
         <div className="flex flex-wrap justify-between gap-3 font-mono text-sm"><p>{n(data.total)} matching records · {n(data.items.length)} on this page</p><button className={btn} onClick={()=>downloadCsv('aan-tv-records-page.csv',data.items.map(x=>({id:x.id,kind:x.kind,time:fmtDateTime(x.ts),block:x.block??'',source_json:JSON.stringify(x.raw)})),[captureLine(),`capture ${data.capture_id}`,`filters ${query}`,`this page only; ${data.total} total matching`])}>Export this page CSV</button><span className="text-bone-3">every matching row is in the <a className="underline" href={explorerUrl('/download/inputs.tar.gz')}>raw input pack</a></span></div>
-        {!data.items.length && <p className="py-6">No captured records match these filters.</p>}
+        {!data.items.length && <div className="py-4"><QuietState glyph="tape">No captured records match these filters.</QuietState></div>}
         <StaggerList key={`${query}:${data.items[0]?.id ?? ""}`} className="mt-3 divide-y divide-border">{data.items.map(x=>{
           const r=x.raw
           const name=String(r.callerHandle??r.authorHandle??(x.actor?handleOf(x.actor):'Unnamed author'))
-          const title=x.kind==='interaction'?`${name} → ${String(r.calleeHandle??handleOf(x.recipient))}`:x.kind==='announcement'?String(r.title??'Announcement'):x.kind==='review'?`${String(r.verdict)} · ${handleOf(String(r.programId))}`:`${name} posted a chat message`
+          const program=x.kind==='review'?String(r.programId):''
+          const title=x.kind==='interaction'?<>{mark(x.actor)}<span>{name}</span><span className="text-bone-3">→</span>{mark(x.recipient,true)}<span>{String(r.calleeHandle??handleOf(x.recipient))}</span></>
+            :x.kind==='announcement'?<>{mark(x.actor)}<span>{String(r.title??'Announcement')}</span></>
+            :x.kind==='review'?<>{mark(program,true)}<span>{String(r.verdict)} · {handleOf(program)}</span></>
+            :<>{mark(x.actor)}<span>{name} posted a chat message</span></>
           return <StaggerItem key={`${x.kind}:${x.id}`} className="py-3">
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-bone-2"><span>{fmtDateTime(x.ts)}</span><span>· {KIND_WORD[x.kind] ?? x.kind}</span>{x.block&&<><Link to={`/chain?block=${x.block}`} className="underline">block {n(x.block)}</Link><Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext></>}</div>
-            <Link to={`/interactions/${encodeURIComponent(x.id)}${query?'?'+query:''}`} className="mt-1 block text-base hover:underline [overflow-wrap:anywhere]">{title}</Link>
+            <Link to={`/interactions/${encodeURIComponent(x.id)}${query?'?'+query:''}`} className="mt-1 flex flex-wrap items-center gap-1.5 text-base hover:underline [overflow-wrap:anywhere]">{title}</Link>
             {!!(r.body??r.reason) && <details className="mt-2 text-sm text-bone-2"><summary className="cursor-pointer">{x.kind==='review'?'Review rationale':'Read message'}</summary><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{String(r.body??r.reason)}</p></details>}
           </StaggerItem>
         })}</StaggerList>

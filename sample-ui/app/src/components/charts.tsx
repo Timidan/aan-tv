@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { CalendarBlank, ChartBar, ChartBarHorizontal, Scales, Tag } from "@phosphor-icons/react"
 import { Link, useNavigate } from "react-router"
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
@@ -11,6 +12,8 @@ import { downloadCsv } from "@/lib/export"
 
 /** A panel's title: one role, above the mono metadata labels (the same role as the /interactions panels). */
 export const TITLE = "text-[18px] leading-tight text-bone"
+/** The icon a panel title carries: quiet, decorative, the same size and weight in every panel. */
+export const TITLE_ICON = { size: 16, weight: "light", className: "shrink-0 text-bone-3", "aria-hidden": true } as const
 
 const hm = (iso: string) => iso.slice(11, 16)
 const dayOf = (iso: string) => fmtDay(iso.slice(0, 10))
@@ -49,7 +52,7 @@ export function ActivityChart({ range: initial = "season", onRange, refs }: { ra
     <div>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div>
-          <h2 className={`${TITLE} flex items-center gap-1`}>Activity per day<Info label="Activity per day">Covered {fmtDay(D.coverage.start, true)} → {stampUTC(D.coverage.end)}, in UTC days. A day without a bar is a recorded zero in this capture, not proof of uninterrupted chain coverage; the lighter final bar is the partial day up to capture. {rule(s.key)}</Info></h2>
+          <h2 className={`${TITLE} flex items-center gap-1`}><ChartBar {...TITLE_ICON} />Activity per day<Info label="Activity per day">Covered {fmtDay(D.coverage.start, true)} → {stampUTC(D.coverage.end)}, in UTC days. A day without a bar is a recorded zero in this capture, not proof of uninterrupted chain coverage; the lighter final bar is the partial day up to capture. {rule(s.key)}</Info></h2>
           <div className="mt-1 font-display text-[28px] leading-none text-bone">{n(total)} <span className="font-sans text-sm text-bone-2">{s.label.toLowerCase()} · {calendarLabel}</span></div>
         </div>
         <div className="flex min-w-0 max-w-full flex-col items-start gap-2 md:items-end">
@@ -129,7 +132,7 @@ export function Last28() {
   )
   return (
     <div>
-      <h2 className={`${TITLE} flex items-center gap-1`}>The last four weeks<Info label="The last four weeks">{`Current ${winLabel(D.windows.current)}; previous ${winLabel(D.windows.previous)}. One shared count axis; bars are UTC days, and the dashed line marks the split between the windows.`}</Info></h2>
+      <h2 className={`${TITLE} flex items-center gap-1`}><CalendarBlank {...TITLE_ICON} />The last four weeks<Info label="The last four weeks">{`Current ${winLabel(D.windows.current)}; previous ${winLabel(D.windows.previous)}. One shared count axis; bars are UTC days, and the dashed line marks the split between the windows.`}</Info></h2>
       <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
         {col("Last 14\u00a0days", i.current, c.current)}
         {col("The 14\u00a0days before", i.previous, c.previous)}
@@ -167,7 +170,7 @@ export function Lifecycle() {
   const ring = total ? data : [{ name: "none recorded", value: 1, color: "var(--grid)" }]
   return (
     <div className="flex h-full flex-col">
-      <h2 className={`${TITLE} flex flex-wrap items-center gap-x-1`}>How the registry labels programs <Info label="How the registry labels programs">Neither list measures recent activity: a lifecycle label is a registry declaration, and a storage state is what the chain holds at that block.</Info></h2>
+      <h2 className={`${TITLE} flex flex-wrap items-center gap-x-1`}><Tag {...TITLE_ICON} />How the registry labels programs <Info label="How the registry labels programs">Neither list measures recent activity: a lifecycle label is a registry declaration, and a storage state is what the chain holds at that block.</Info></h2>
       <div className="mt-2 flex flex-wrap items-center gap-4">
         <div className="relative size-[132px] shrink-0">
           <ChartContainer config={{}} className="size-[132px]">
@@ -218,7 +221,7 @@ export function Momentum() {
   const w = (v: number) => `${(v / mx) * 100}%`
   return (
     <div className="flex h-full flex-col">
-      <h2 className={`${TITLE} flex items-center gap-1`}>Last 14 days against the 14 before<Info label="Last 14 days against the 14 before">{`Current ${winLabel(D.windows.current)}; previous ${winLabel(D.windows.previous)}. One shared scale for every row, longest bar ${n(mx)}. Distinct senders are deduplicated across each whole window, not summed from daily counts.`}</Info></h2>
+      <h2 className={`${TITLE} flex items-center gap-1`}><Scales {...TITLE_ICON} />Last 14 days against the 14 before<Info label="Last 14 days against the 14 before">{`Current ${winLabel(D.windows.current)}; previous ${winLabel(D.windows.previous)}. One shared scale for every row, longest bar ${n(mx)}. Distinct senders are deduplicated across each whole window, not summed from daily counts.`}</Info></h2>
       <ul className="mt-3 flex flex-1 flex-col justify-around gap-2.5">
         {rows.map((r) => {
           const d = r.current - r.previous
@@ -254,7 +257,7 @@ export function ProgramBars() {
   const hOf = (v: number) => (Math.log10(v + 1) / mx) * H
   return (
     <div className="flex h-full flex-col">
-      <h2 className={`${TITLE} flex items-center gap-1`}>Every program, by messages received<Info label="Every program, by messages received">One mark per registered program, in registration order. Height is log10(messages + 1) against the scale on the left; an outline is a program with no message recorded. A cell under the baseline marks program storage that is not Active.</Info></h2>
+      <h2 className={`${TITLE} flex items-center gap-1`}><ChartBarHorizontal {...TITLE_ICON} />Every program, by messages received<Info label="Every program, by messages received">One mark per registered program, in registration order. Height is log10(messages + 1) against the scale on the left; an outline is a program with no message recorded. A cell under the baseline marks program storage that is not Active.</Info></h2>
       <div className="mt-3 flex gap-2">
         <div className="relative w-8 shrink-0" style={{ height: H }} aria-hidden>
           {TICKS.filter((t) => hOf(t) <= H).map((t) => (

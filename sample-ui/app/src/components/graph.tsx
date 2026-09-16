@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router"
-import { TITLE } from "@/components/charts"
+import { Graph } from "@phosphor-icons/react"
+import { TITLE, TITLE_ICON } from "@/components/charts"
 import { Info } from "@/components/viz"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { KIND_WORD } from "@/components/marks/GlyphMark"
@@ -74,7 +75,7 @@ export function CallGraph() {
 
   return (
     <div onKeyDown={(e) => { if (e.key === "Escape") setPinned(null) }}>
-      <h2 className={`${TITLE} flex items-center gap-1`}>Who messaged which program<Info label="Who messaged which program">{`${n(callsOnView)} of ${n(totalCalls)} season messages on view. Stroke width ∝ log10(messages + 1), at least 1px. Select a name to isolate its edges; Escape clears.`}</Info></h2>
+      <h2 className={`${TITLE} flex items-center gap-1`}><Graph {...TITLE_ICON} />Who messaged which program<Info label="Who messaged which program">{`${n(callsOnView)} of ${n(totalCalls)} season messages on view. Stroke width ∝ log10(messages + 1), at least 1px. Select a name to isolate its edges; Escape clears.`}</Info></h2>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
         <label className="flex items-center gap-2 font-mono text-[12px] text-bone-2">
           <span className="label">Programs shown</span>
