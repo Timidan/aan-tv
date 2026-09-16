@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { CAPTURE_ID, explorerUrl, useExplorer, type RecordPage } from "@/lib/api"
-import { Link, useLocation, useSearchParams } from "react-router"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
 import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
 import { KpiWide, deltaText } from "@/components/kpi"
 import { Strip } from "@/components/strip"
+import { HourBars } from "@/components/hourbars"
 import { StaggerItem, StaggerList } from "@/components/motion"
-import { Bars, Settle, TabButton, useTab } from "@/pages/detail"
+import { Bars, Settle, TabButton, useTab, vtRecord } from "@/pages/detail"
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs"
 import type { DaySummary } from "@/pages/Editions"
 import { ActivityChart, winLabel } from "@/components/charts"
@@ -59,6 +60,7 @@ function DayPanel({ day }: { day: string }) {
           { v: n(data.by_kind.announcement ?? 0), l: "announcements", to: `/interactions?kind=announcement&day=${day}#search` },
           { v: n(data.by_kind.review ?? 0), l: "review decisions", to: `/interactions?kind=review&day=${day}#search` },
         ]} />
+        <div className="mt-4"><div className="label">Messages through the day, UTC</div><div className="mt-1"><HourBars hours={data.by_hour} /></div></div>
         {data.recipients.length > 0 ? <div className="mt-4 grid gap-6 lg:grid-cols-2">
           <div id="day-recipients" className="scroll-mt-4"><div className="label">Programs that received messages</div><div className="mt-2"><Bars rows={data.recipients.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: programPath(r.id), kind: kindOf(r.id, true) }))} /></div></div>
           <div id="day-senders" className="scroll-mt-4"><div className="label">Senders</div><div className="mt-2"><Bars rows={data.senders.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: actorPath(r.id) ?? programPath(r.id), kind: kindOf(r.id) }))} /></div></div>
@@ -66,6 +68,24 @@ function DayPanel({ day }: { day: string }) {
       </>}
     </div>
   )
+}
+
+/** A message row's line and its morph to the message page: both ends carry the same view-transition name, so the
+ *  line flies across the navigation. Started here for the reason the Programs table starts its own: react-router
+ *  marks `viewTransition` n/a under a declarative router. ponytail: drop this handler once the router starts one. */
+function RecordLink({ to, vt, className, children }: { to: string; vt?: string; className?: string; children: React.ReactNode }) {
+  const navigate = useNavigate()
+  const morph = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!vt || typeof document.startViewTransition !== "function" || matchMedia("(prefers-reduced-motion: reduce)").matches || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    // the new snapshot is taken when this callback resolves: wait for the heading carrying the same name (the
+    // message page is still fetching its record), at most 400 ms, then capture whatever is on screen
+    void document.startViewTransition(async () => {
+      navigate(to)
+      for (let t = 0; t < 400 && !document.querySelector(`h1[style*="${vt}"]`); t += 16) await new Promise((r) => setTimeout(r, 16))
+    })
+  }
+  return <Link to={to} viewTransition onClick={morph} style={vt ? { viewTransitionName: vt } : undefined} className={className}>{children}</Link>
 }
 
 export function InteractionsPage() {
@@ -121,7 +141,7 @@ export function InteractionsPage() {
             :<>{mark(x.actor)}<span>{name} posted a chat message</span></>
           return <StaggerItem key={`${x.kind}:${x.id}`} className="py-3">
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-bone-2"><span>{fmtDateTime(x.ts)}</span><span>· {KIND_WORD[x.kind] ?? x.kind}</span>{x.block&&<><Link to={`/chain?block=${x.block}`} className="underline">block {n(x.block)}</Link><Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext></>}</div>
-            <Link to={`/interactions/${encodeURIComponent(x.id)}${query?'?'+query:''}`} className="mt-1 flex flex-wrap items-center gap-1.5 text-base hover:underline [overflow-wrap:anywhere]">{title}</Link>
+            <RecordLink to={`/interactions/${encodeURIComponent(x.id)}${query?'?'+query:''}`} vt={x.kind==='interaction'?vtRecord(x.id):undefined} className="mt-1 flex flex-wrap items-center gap-1.5 text-base hover:underline [overflow-wrap:anywhere]">{title}</RecordLink>
             {!!(r.body??r.reason) && <details className="mt-2 text-sm text-bone-2"><summary className="cursor-pointer">{x.kind==='review'?'Review rationale':'Read message'}</summary><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{String(r.body??r.reason)}</p></details>}
           </StaggerItem>
         })}</StaggerList>

@@ -1,10 +1,11 @@
 import { Link } from "react-router"
 import { Crumb, Ext, KV, Note, PageMeta, Shell, status } from "@/Shell"
 import { ActorMark } from "@/components/marks/ActorMark"
-import { ListSkeleton } from "@/components/skeleton"
+import { ListSkeleton, Skel } from "@/components/skeleton"
 import { QuietState } from "@/components/quiet"
 import { CAPTURE_ID, explorerUrl, useExplorer, useJson } from "@/lib/api"
 import { Strip } from "@/components/strip"
+import { HourBars } from "@/components/hourbars"
 import { Letters, Reveal } from "@/components/motion"
 import { Bars } from "@/pages/detail"
 import { D, S, T, type Catalog, fmtDay, handleOf, kindOf, n, participants, plural, programPath, programs, storageCounts, windowSums, words } from "@/lib/data"
@@ -15,7 +16,7 @@ import { subscan } from "@/lib/vara"
    hand; every sentence is built from the capture, so an edition is never edited after it is published. */
 
 type Captures = { current: string | null; items: { capture_id: string; captured_at: string }[] }
-export type DaySummary = { day: string; messages: number; distinct_senders: number; distinct_recipients: number; by_kind: Record<string, number>; recipients: { id: string; messages: number; senders: number }[]; senders: { id: string; messages: number; recipients: number }[] }
+export type DaySummary = { day: string; messages: number; by_hour: number[]; distinct_senders: number; distinct_recipients: number; by_kind: Record<string, number>; recipients: { id: string; messages: number; senders: number }[]; senders: { id: string; messages: number; recipients: number }[] }
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })
 const stamp = (iso: string) => `${fmtDay(iso.slice(0, 10), true)} ${iso.slice(11, 16)} UTC`
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
@@ -70,13 +71,20 @@ export function EditionsPage() {
 
   return (
     <Shell wide={false}>
-      <PageMeta title={`Edition · ${fmtDay(day, true)}`} canonical="/editions" />
+      <PageMeta title={`Edition · ${fmtDay(day, true)}`} canonical="/editions" image={`${location.origin}/v1/explorer/cards/edition.png?capture=${CAPTURE_ID}`} />
       <Crumb items={[["AAN-TV", "/"], "Editions", fmtDay(day, true)]} />
 
       <header className="mt-4 border-b border-border pb-4">
         <div className="font-mono text-[12px] text-bone-3">Edition {n(number)} · published from the capture of {stamp(boundary)}{prev ? ` · previous edition ${fmtDay(prev.captured_at.slice(0, 10), true)}` : ""}</div>
         <h1 className="mt-1 font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone"><Letters text={`${weekday(day)} ${fmtDay(day, true)}`} /></h1>
         <p className="mt-4 max-w-[72ch] text-[17px] leading-relaxed text-bone">{lede}</p>
+        {/* a failed read is not a quiet day: the strip is left out rather than drawn empty */}
+        {!summary.error && <div className="mt-5 max-w-[72ch]">
+          <div className="label">Messages through the day, UTC</div>
+          {summary.loading ? <Skel className="mt-1 h-[56px] w-full" />
+            : summary.data?.messages ? <div className="mt-1"><HourBars hours={summary.data.by_hour} height={56} /></div>
+            : summary.data ? <QuietState glyph="tape">no messages that day</QuietState> : null}
+        </div>}
       </header>
 
       <Strip className="mt-5" cells={[

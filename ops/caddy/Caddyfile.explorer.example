@@ -27,6 +27,12 @@
 		reverse_proxy 127.0.0.1:3112
 	}
 
+	# Crawlers never run the app, so these four pages come from the API, which writes their link-preview tags into index.html.
+	@pages path /editions /programs/* /agents/* /interactions/*
+	handle @pages {
+		reverse_proxy 127.0.0.1:3111
+	}
+
 	handle {
 		root * /opt/aan-tv/sample-ui/app/dist
 		# hashed assets are immutable; the shell and its data files are revalidated

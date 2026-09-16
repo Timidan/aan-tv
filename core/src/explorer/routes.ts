@@ -6,10 +6,11 @@ import { ApiProblem } from '../api/errors.js';
 import { sendCanonicalJson } from '../api/cache.js';
 import { stringQuery } from '../api/routes/shared.js';
 import { registerCardRoutes } from './cards.js';
+import { registerShellRoutes } from './shell.js';
 import { ExplorerSchema, TABLES, type Snapshot } from './store.js';
 
 type Capture = { id: string; captured_at: string; imported_at: string; raw_directory: string; derived_json: string };
-export async function registerExplorerRoutes(server: FastifyInstance, databasePath: string): Promise<void> {
+export async function registerExplorerRoutes(server: FastifyInstance, databasePath: string, shell?: { web_root?: string; public_base_url: string }): Promise<void> {
   const db = await openEvidenceReader(databasePath);
   server.addHook('onClose', async () => { db.close(); });
   const invalid = (message: string): never => { throw new ApiProblem(400, 'invalid-request', message); };
@@ -23,6 +24,7 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
   };
   const captureQuery = (request: FastifyRequest) => stringQuery(request, new Set(['capture']));
   registerCardRoutes(server, select, join(dirname(databasePath), 'cards'));
+  if (shell?.web_root) registerShellRoutes(server, select, { web_root: shell.web_root, public_base_url: shell.public_base_url });
   const cachePolicy = (q: Record<string, string>) => q.capture ? 'immutable' as const : 'mutable' as const;
   server.get('/v1/explorer/schema', (req, reply) => {
     stringQuery(req, new Set());

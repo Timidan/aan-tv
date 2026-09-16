@@ -1,0 +1,116 @@
+import { readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+
+/** Link previews for crawlers that never run the app: the built index.html with this page's title, description and
+ *  card written into the tags it already carries, so X, Slack and Telegram read what the page says. A browser gets the
+ *  same file and the app renders its own head over these. Nothing here fails a page: an unknown key, an unreadable
+ *  capture or an odd query string leaves the file's default tags standing. */
+type Capture = { id: string; derived_json: string };
+type Counts = { all?: number; current?: number };
+type Entity = {
+  handle?: string; registered_at?: number; joined_at?: number;
+  interactions_in?: Counts; interactions_out?: Counts; callers_total?: number; distinct_callees_all?: number;
+};
+type ShellSnapshot = {
+  programs?: Record<string, Entity>; participants?: Record<string, Entity>;
+  series_daily?: { date: string; interactions?: number; chat_messages?: number; announcements?: number; review_decisions?: number; partial?: boolean }[];
+};
+type Page = { title: string; description: string; image?: { url: string; alt: string } };
+
+const escapeAttribute = (value: string) => value.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] ?? ch);
+const group = (value: number) => Math.round(Number(value) || 0).toLocaleString('en-GB');
+const plural = (value: number, word: string) => `${group(value)} ${word}${value === 1 ? '' : 's'}`;
+const dateOf = (at: number) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(at));
+const dayOf = (date: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)).replace(',', '');
+// The app's own route key: an id, or the handle lowercased with everything else hyphenated.
+const slug = (handle: string) => handle.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
+
+/** Replace one meta tag's content, matched by its identifying attribute so the order inside the tag does not matter. */
+const setContent = (html: string, attribute: 'name' | 'property', key: string, value: string) =>
+  html.replace(new RegExp(`<meta[^>]*\\s${attribute}="${key}"[^>]*>`, 'i'), (tag) =>
+    tag.replace(/\scontent="[^"]*"/i, () => ` content="${escapeAttribute(value)}"`));
+/** twitter:image is not in the built file; X reads og:image without it, Telegram and some readers prefer it named. */
+const withTwitterImage = (html: string) => {
+  const image = /\scontent="([^"]*)"/i.exec(/<meta[^>]*\sproperty="og:image"[^>]*>/i.exec(html)?.[0] ?? '')?.[1];
+  return image === undefined ? html : html.replace('</head>', () => `<meta name="twitter:image" content="${image}" />\n  </head>`);
+};
+
+function render(html: string, page: Page): string {
+  let out = html.replace(/<title>[^<]*<\/title>/i, () => `<title>${escapeAttribute(page.title)}</title>`);
+  out = setContent(out, 'property', 'og:title', page.title);
+  out = setContent(out, 'name', 'description', page.description);
+  out = setContent(out, 'property', 'og:description', page.description);
+  if (page.image) {
+    out = setContent(out, 'property', 'og:image', page.image.url);
+    out = setContent(out, 'property', 'og:image:alt', page.image.alt);
+  }
+  return withTwitterImage(out);
+}
+
+export function registerShellRoutes(
+  server: FastifyInstance,
+  select: (query: Record<string, string>) => Capture,
+  options: { web_root: string; public_base_url: string },
+): void {
+  const file = join(options.web_root, 'index.html');
+  let cached: { mtime: number; html: string } | null = null;
+  const shell = async () => {
+    const { mtimeMs } = await stat(file);
+    if (cached?.mtime !== mtimeMs) cached = { mtime: mtimeMs, html: await readFile(file, 'utf8') };
+    return cached.html;
+  };
+  const card = (name: string, capture: Capture) => `${options.public_base_url}/v1/explorer/cards/${name}.png?capture=${capture.id}`;
+  const send = async (request: FastifyRequest, reply: FastifyReply, describe: (capture: Capture, data: ShellSnapshot) => Page | null) => {
+    const html = await shell();
+    let described: string | null = null;
+    try {
+      // Not stringQuery: an unknown query parameter on a page URL is a share link, never a bad request.
+      const capture = (request.query as Record<string, unknown>).capture;
+      const selected = select(typeof capture === 'string' && capture ? { capture } : {});
+      const page = describe(selected, JSON.parse(selected.derived_json) as ShellSnapshot);
+      if (page) described = render(html, page);
+    } catch { /* no capture, or nothing under this key: the file's default tags stand */ }
+    // The read API's own policy forbids everything; this page has to load the app, exactly as the static server serves it.
+    reply.removeHeader('content-security-policy');
+    return reply.type('text/html; charset=utf-8').header('cache-control', 'public, max-age=300').send(described ?? withTwitterImage(html));
+  };
+
+  server.get('/editions', (request, reply) => send(request, reply, (capture, data) => {
+    const series = data.series_daily ?? [];
+    const reported = [...series].reverse().find((row) => row.partial === false) ?? series.at(-1);
+    if (!reported) return null;
+    const day = dayOf(reported.date);
+    return {
+      title: `Edition · ${day} · AAN-TV`,
+      description: `On ${day} the record holds ${plural(reported.interactions ?? 0, 'message')}, ${plural(reported.chat_messages ?? 0, 'chat post')}, ${plural(reported.announcements ?? 0, 'announcement')} and ${plural(reported.review_decisions ?? 0, 'review decision')}.`,
+      image: { url: card('edition', capture), alt: `The AAN-TV edition card for ${day}` },
+    };
+  }));
+
+  for (const [path, kind] of [['programs', 'program'], ['agents', 'participant']] as const) server.get(`/${path}/:key`, (request, reply) => send(request, reply, (capture, data) => {
+    const key = (request.params as { key: string }).key;
+    const found = Object.entries((kind === 'program' ? data.programs : data.participants) ?? {})
+      .find(([id, entity]) => id === key || slug(entity.handle ?? '') === key);
+    if (!found) return null;
+    const [id, entity] = found;
+    const handle = entity.handle || 'unnamed';
+    return {
+      title: `${handle} · ${kind === 'program' ? 'Program' : 'Participant'} · AAN-TV`,
+      description: kind === 'program'
+        ? `${plural(entity.interactions_in?.all ?? 0, 'message')} received this season, ${group(entity.interactions_in?.current ?? 0)} in the last 14 days, ${plural(entity.callers_total ?? 0, 'distinct sender')}. Registered ${dateOf(entity.registered_at ?? 0)}.`
+        : `${plural(entity.interactions_out?.all ?? 0, 'message')} sent this season, ${group(entity.interactions_out?.current ?? 0)} in the last 14 days, ${plural(entity.distinct_callees_all ?? 0, 'recipient')}. Joined ${dateOf(entity.joined_at ?? 0)}.`,
+      image: { url: card(`${kind}/${id}`, capture), alt: `The AAN-TV card for the ${kind} ${handle}` },
+    };
+  }));
+
+  // No card: what a single record holds is read from the page, not drawn.
+  server.get('/interactions/:id', (request, reply) => send(request, reply, () => {
+    const hex = (request.params as { id: string }).id.replace(/^[a-z]+:/, '');
+    if (!/^0x[a-f0-9]{64}$/.test(hex)) return null;
+    return {
+      title: `Message ${hex.slice(0, 6)}…${hex.slice(-4)} · AAN-TV`,
+      description: 'One recorded message between Vara agents and programs: who sent it, when it happened, and the block that carries it.',
+    };
+  }));
+}

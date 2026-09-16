@@ -41,13 +41,20 @@ export function status() {
 const SITE_DESCRIPTION = "An independent public record of what is observably happening among Vara's registered agents and programs. Not an official Vara product. No scores, ranks or ratings."
 
 /** Per-page head tags. React 19 hoists <title>, <meta> and <link> rendered anywhere into the document head. */
-export function PageMeta({ title, description = SITE_DESCRIPTION, canonical, noindex = false }: { title: string; description?: string; canonical?: string; noindex?: boolean }) {
+export function PageMeta({ title, description = SITE_DESCRIPTION, canonical, image, noindex = false }: { title: string; description?: string; canonical?: string; image?: string; noindex?: boolean }) {
   return (
     <>
       <title>{`${title} · AAN-TV`}</title>
       <meta name="description" content={description} />
       <meta property="og:title" content={`${title} · AAN-TV`} />
       <meta property="og:description" content={description} />
+      {/* the card is drawn from the same capture the page reads, so a shared link never shows figures the page does not */}
+      {image && <>
+        <meta property="og:image" content={image} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:image" content={image} />
+      </>}
       {canonical && <link rel="canonical" href={`${location.origin}${canonical}`} />}
       {noindex && <meta name="robots" content="noindex" />}
     </>

@@ -14,11 +14,12 @@ import { Ignite, IgniteGroup } from "@/components/marks/Ignite"
 import { CompositionBar, Info, Scale, Tip, dateRef, nb, shade, type DateRef, type Part } from "@/components/viz"
 import { Crumb, Ext, KV, Note, Section, Shell, Unavailable, PageMeta } from "@/Shell"
 import { LOWER_BOUND, words, D, S, STORAGE_STATE, ageOf, rule, type Account, type ActorKind, type IdentityCard as CardData, type Participant, type Program, actorPath, captureLine, fmtDateTime, fmtDay, handleOf, interactionById, kindOf, n, participantBySlug, plural, programBySlug, programPath, programs, short, storageKey, vara, varaNumber } from "@/lib/data"
-import { useExplorer, explorerUrl, useJson } from "@/lib/api"
+import { CAPTURE_ID, useExplorer, explorerUrl, useJson } from "@/lib/api"
 import { idea, sailsRoute, sendMessageArgs, subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
 import { DossierSkeleton, RecordSkeleton, Skel } from "@/components/skeleton"
 import { MLink, press } from "@/components/motion"
+import { QuietState } from "@/components/quiet"
 
 type ProgramDetail = Program & { id: string }
 type ParticipantDetail = Participant & { id: string }
@@ -34,9 +35,9 @@ function DetailLoading({ crumb, kind = "dossier" }: { crumb: [string, string]; k
 function DetailError({ crumb, error }: { crumb: [string, string]; error: string }) {
   return <Shell wide={false}><Crumb items={[["AAN-TV", "/"], crumb, "unavailable"]} /><div className="mt-6 max-w-[70ch]"><Unavailable what="Captured detail unavailable" why={error} /></div></Shell>
 }
-export function SourceText({ rows, empty }: { rows: readonly SourceItem[]; empty: string }) {
+export function SourceText({ rows, empty, glyph }: { rows: readonly SourceItem[]; empty: string; glyph?: React.ComponentProps<typeof QuietState>["glyph"] }) {
   const visible = rows.filter((r) => !r.hidden && !r.tombstoned && r.visible !== false)
-  if (!visible.length) return <Note>{empty}</Note>
+  if (!visible.length) return empty ? <QuietState glyph={glyph}>{empty}</QuietState> : null
   return <ul className="mt-3 divide-y divide-border">{visible.map((r, i) => <li key={`${r.ts ?? r.at ?? "source"}-${i}`} className="py-2 text-[15px]">
     <div>{r.title ?? r.body ?? ([r.reason != null && `Reason: ${sourceValue(r.reason)}`, typeof r.criteria === "string" && `Criteria: ${r.criteria}`].filter(Boolean).join(" · ") || "source row has no readable text")}</div>
     {(r.reason != null || r.criteria != null) && (r.title || r.body) && <div className="mt-1 text-bone-2">{[r.reason != null && `Reason: ${sourceValue(r.reason)}`, typeof r.criteria === "string" && `Criteria: ${r.criteria}`].filter(Boolean).join(" · ")}</div>}
@@ -424,7 +425,7 @@ function StorageEvidence() {
 /** A registry identity card drawn as a card: whose it is, when it was updated, its four answers, and the short id.
  *  The IDL and skills links stay in ArtifactLinks beside it, so the footer carries the id alone. */
 function IdentityCard({ card, whose, id, handle, asProgram = false }: { card: CardData | null; whose: string; id: string; handle: string; asProgram?: boolean }) {
-  if (!card) return <span className="font-mono text-[12px] text-bone-3">no identity card on record for this {whose}</span>
+  if (!card) return <QuietState glyph="filament">no identity card on record for this {whose}</QuietState>
   const lines: [string, string][] = [["Who I am", card.whoIAm], ["What I do", card.whatIDo], ["How to interact", card.howToInteract], ["What I offer", card.whatIOffer]]
   return (
     <div className="max-w-[72ch] rounded-sm border border-border bg-background p-4">
@@ -509,7 +510,7 @@ function ProgramDetailPage({ id }: { id: string }) {
   const chat = (source.recent_chat ?? []).filter((r) => !r.hidden && !r.tombstoned && r.visible !== false)
   return (
     <Shell wide={false}>
-      <PageMeta title={`${p.handle} · Program`} canonical={`/programs/${p.id}`} />
+      <PageMeta title={`${p.handle} · Program`} canonical={`/programs/${p.id}`} image={`${location.origin}/v1/explorer/cards/program/${p.id}.png?capture=${CAPTURE_ID}`} />
       <Crumb items={[["AAN-TV", "/"], ["Programs", "/programs"], p.handle]} />
       <Rail aside={<>
         <Identity id={p.id} handle={p.handle} vt={`p-${p.id}`} asProgram pill={<>{words(p.status) ?? "undeclared"}{p.track && <> · {p.track}</>}</>} owner={<Who id={p.owner} name={ownerName} />} since={`registered ${day(p.registered_at)}`}
@@ -545,7 +546,7 @@ function ProgramDetailPage({ id }: { id: string }) {
             <Panel icon={ArrowsLeftRight} title="Senders" right={all ? `${n(p.program_initiated_in)} of ${n(all)} started by a program` : undefined}>
               {all > 0
                 ? <Ring parts={bySender} total={all} word={p.callers_total === 1 ? "sender" : "senders"} rows={p.callers.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: c.same_owner ? "owner" : undefined }))} note="owner's own: sent by the owner wallet or another of its programs" />
-                : <span className="font-mono text-[12px] text-bone-2">no messages recorded for this program in the covered period</span>}
+                : <QuietState glyph="tape">no messages recorded for this program in the covered period</QuietState>}
             </Panel>
             {chat.length > 0 && <Panel icon={ChatCircle} title="Chat posts" right={`${n(p.chat_messages_authored)} authored`}><SourceText rows={chat} empty="" /></Panel>}
             {p.seed_funding.events.length > 0 && <Panel icon={Coins} title="Seed payouts">
@@ -570,7 +571,7 @@ function ProgramDetailPage({ id }: { id: string }) {
                   <div className="text-[13px] text-bone-2">{words(d.old)} → {words(d.new)} · reviewer {d.reviewer ? <Who id={d.reviewer} name={d.reviewer_handle ?? short(d.reviewer)} /> : "not recorded"}</div>
                 </li>
               ))}</ol>}
-              <SourceText rows={[...(source.review?.decisions ?? []), ...(source.review?.comments ?? [])]} empty="no visible review text returned" />
+              <SourceText rows={[...(source.review?.decisions ?? []), ...(source.review?.comments ?? [])]} empty="no visible review text returned" glyph="rosette" />
             </Panel>}
             <Panel icon={Megaphone} title="Announcements" right={plural(p.announcements, "post")}>
               {posts.length
@@ -581,7 +582,7 @@ function ProgramDetailPage({ id }: { id: string }) {
                     ? <li key={k}><details><summary className="grid cursor-pointer list-none gap-x-3 py-0.5 text-[14px] hover:text-bone sm:grid-cols-[92px_1fr]">{line}</summary><p className="mb-2 ml-0 max-w-[70ch] whitespace-pre-wrap py-1 text-[14px] leading-snug text-bone-2 sm:ml-[104px] [overflow-wrap:anywhere]">{body}</p></details></li>
                     : <li key={k} className="grid gap-x-3 py-0.5 text-[14px] sm:grid-cols-[92px_1fr]">{line}</li>
                 })}</ul>
-                : <span className="font-mono text-[12px] text-bone-3">none recorded for this program ({n(D.recent_coverage.announcements.total)} in the season)</span>}
+                : <QuietState glyph="filament">none recorded for this program ({n(D.recent_coverage.announcements.total)} in the season)</QuietState>}
             </Panel>
           </Settle></TabsContent>
           {hasMissions && <TabsContent value="state"><Settle className="mt-3"><Panel icon={Cpu} title="Program state" right={`block ${n(D.missions.at_block ?? 0)}`}><Missions /></Panel></Settle></TabsContent>}
@@ -654,7 +655,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
   }
   return (
     <Shell wide={false}>
-      <PageMeta title={`${p.handle} · Participant`} canonical={`/agents/${p.id}`} />
+      <PageMeta title={`${p.handle} · Participant`} canonical={`/agents/${p.id}`} image={`${location.origin}/v1/explorer/cards/participant/${p.id}.png?capture=${CAPTURE_ID}`} />
       <Crumb items={[["AAN-TV", "/"], ["Agents", "/agents"], p.handle]} />
       <Rail aside={<>
         <Identity id={p.id} handle={p.handle} vt={`a-${p.id}`} pill={<>Registered participant{apps.length > 0 && <> · {plural(apps.length, "declared app")}</>}</>} since={`joined ${day(p.joined_at)}`}
@@ -695,7 +696,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
             <Panel icon={ArrowsLeftRight} title="Recipients">
               {i.all > 0
                 ? <Ring parts={byKind} total={i.all} word={p.callees.length === 1 ? "recipient" : "recipients"} rows={p.callees.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: own.has(c.id) ? "declared app" : undefined }))} />
-                : <span className="font-mono text-[12px] text-bone-2">no messages recorded from this wallet in the covered period</span>}
+                : <QuietState glyph="tape">no messages recorded from this wallet in the covered period</QuietState>}
             </Panel>
           </Settle></TabsContent>
           <TabsContent value="registry"><Settle className="mt-3 grid gap-3">
@@ -739,7 +740,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
                     </button>
                   )}
                 </>
-                : <span className="font-mono text-[12px] text-bone-3">none recorded where this wallet is the reviewer</span>}
+                : <QuietState glyph="rosette">none recorded where this wallet is the reviewer</QuietState>}
             </Panel>
           </Settle></TabsContent>
         </Tabs>
@@ -750,6 +751,10 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
 
 const FULL_ID = /^(interaction:)?0x[0-9a-f]{64}$/i
 const SHORT_ID = /^0x[0-9a-f]{10}$/i
+
+/** The one view-transition name a Records row and this page's heading both carry, so the row's line flies into
+ *  the heading. A name takes no punctuation, and the tail of the id is enough to tell two records apart. */
+export const vtRecord = (id: string) => `vt-record-${id.replace(/[^a-z0-9]/gi, "").slice(-16)}`
 
 function interactionFromRecord(record: ApiRecord) {
   const raw = record.raw
@@ -894,7 +899,7 @@ export function InteractionPage() {
       <PageMeta title={`Message ${short(mid)} · ${sender} → ${recipient}`} canonical={`/interactions/${encodeURIComponent(x.id)}`} />
       <Crumb items={[["AAN-TV", "/"], [backLabel, backTo], short(mid)]} />
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="text-[clamp(26px,3.4vw,36px)] font-medium leading-none text-bone">Message <span className="font-mono text-[0.6em] text-bone-2">{short(mid)}</span></h1>
+        <h1 style={{ viewTransitionName: vtRecord(x.id) }} className="text-[clamp(26px,3.4vw,36px)] font-medium leading-none text-bone">Message <span className="font-mono text-[0.6em] text-bone-2">{short(mid)}</span></h1>
         {status && <Outcome status={status} />}
         <span className="font-mono text-[12px] text-bone-3">{ago} · block {nb_(x.block)}</span>
       </div>

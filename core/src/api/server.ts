@@ -16,6 +16,8 @@ export interface ReadServerOptions {
   operational_status_path: string;
   trusted_public_key: TrustedPublicKeys;
   public_base_url: string;
+  /** The built app's dist/: with it, the four page routes serve its index.html with per-page link-preview tags. */
+  web_root?: string;
   cors_origin?: string;
   body_limit_bytes?: number;
 }
@@ -86,7 +88,7 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   registerFileRoutes(server, reader, { public_base_url: publicBaseUrl });
   registerEditorialRoutes(server, reader, { public_base_url: publicBaseUrl });
   if (options.database_path) {
-    await registerExplorerRoutes(server, options.database_path);
+    await registerExplorerRoutes(server, options.database_path, { public_base_url: publicBaseUrl, ...(options.web_root ? { web_root: options.web_root } : {}) });
     registerChainRoutes(server, options.database_path);
   }
 
