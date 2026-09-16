@@ -323,19 +323,19 @@ function Panel({ title, right, children, className = "" }: { title: string; righ
 const Pill = ({ children }: { children: React.ReactNode }) => <span className="inline-flex items-center gap-1.5 rounded-sm border border-border px-2 py-0.5 font-mono text-[12px] text-bone-2">{children}</span>
 const day = (ms: number) => fmtDay(new Date(ms).toISOString().slice(0, 10), true)
 /** A tab trigger with the highlight as one shared-layout pill, so it slides between tabs instead of appearing. */
-function TabButton({ value, active, children }: { value: string; active: boolean; children: React.ReactNode }) {
+export function TabButton({ value, active, children }: { value: string; active: boolean; children: React.ReactNode }) {
   return (
     <TabsTrigger value={value} className="relative h-7 px-3 font-mono text-[12px] data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:border-transparent">
-      {active && <motion.span layoutId="dossier-tab" transition={SPRING} className="absolute inset-0 rounded-md bg-card" aria-hidden />}
+      {active && <motion.span layoutId="dossier-tab" transition={SPRING} className="tab-pill absolute inset-0 rounded-md" aria-hidden />}
       <span className="relative">{children}</span>
     </TabsTrigger>
   )
 }
 /** Tab content settles in from a few pixels below; under reduced motion only the opacity resolves. */
-const Settle = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={MOVE} className={className}>{children}</motion.div>
+export const Settle = ({ children, className = "" }: { children: React.ReactNode; className?: string }) => <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={MOVE} className={className}>{children}</motion.div>
 
 /** The tab in the URL hash, so a link into a dossier opens on the right tab; old section ids map onto tabs. */
-function useTab(tabs: string[], aliases: Record<string, string>) {
+export function useTab(tabs: string[], aliases: Record<string, string>) {
   const { hash } = useLocation()
   const navigate = useNavigate()
   const from = (h: string) => { const k = h.replace(/^#/, ""); return tabs.includes(k) ? k : aliases[k] ?? tabs[0]! }

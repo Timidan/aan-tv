@@ -152,6 +152,19 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
     const last = page.at(-1);
     return sendCanonicalJson(req, reply, { capture_id: c.id, total, items: page.map(({body_json,...row}) => ({...row, raw:JSON.parse(body_json)})), next_cursor: more && last ? Buffer.from(JSON.stringify({capture:c.id,ts:last.ts,kind:last.kind,id:last.id})).toString('base64url') : null }, cachePolicy(q));
   });
+  /** One UTC day of messages, summed: the count, the distinct senders, and each program that received one with its
+   *  count and senders. A static path, so it is matched before the record-id route. */
+  server.get('/v1/explorer/records/summary', (req, reply) => {
+    const q = stringQuery(req, new Set(['capture', 'day'])); const c = select(q);
+    const day = q.day ?? '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) invalid('Invalid UTC day');
+    const from = Date.parse(day), to = from + 86400000;
+    const totals = db.prepare("SELECT count(*) AS messages, count(DISTINCT actor) AS distinct_senders, count(DISTINCT recipient) AS distinct_recipients FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<?").get(c.id, from, to) as { messages: number; distinct_senders: number; distinct_recipients: number };
+    const kinds = db.prepare("SELECT kind, count(*) AS n FROM explorer_records WHERE capture_id=? AND ts>=? AND ts<? AND coalesce(json_extract(body_json, '$.hidden'), 0) = 0 AND coalesce(json_extract(body_json, '$.tombstoned'), 0) = 0 GROUP BY kind").all(c.id, from, to) as { kind: string; n: number }[];
+    const recipients = db.prepare("SELECT recipient AS id, count(*) AS messages, count(DISTINCT actor) AS senders FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<? GROUP BY recipient ORDER BY recipient").all(c.id, from, to);
+    const senders = db.prepare("SELECT actor AS id, count(*) AS messages, count(DISTINCT recipient) AS recipients FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<? GROUP BY actor ORDER BY actor").all(c.id, from, to);
+    return sendCanonicalJson(req, reply, { capture_id: c.id, day, ...totals, by_kind: Object.fromEntries(kinds.map((k) => [k.kind, k.n])), recipients, senders }, cachePolicy(q));
+  });
   server.get('/v1/explorer/records/:id', (req, reply) => {
     const q = captureQuery(req); const c = select(q);
     const id = (req.params as {id:string}).id;

@@ -30,7 +30,7 @@ export function Quiet({ children }: { children: React.ReactNode }) {
 }
 
 /** The "?" beside a label: the source first, then the rule, in the tooltip. */
-function Why({ label, tip, source }: { label: string; tip: string; source?: Source }) {
+export function Why({ label, tip, source }: { label: string; tip: string; source?: Source }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>

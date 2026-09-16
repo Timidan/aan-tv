@@ -107,7 +107,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
               </NavLink>
             ))}
           </nav>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[13px] text-bone-2 xl:justify-self-end">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-[13px] text-bone-2 xl:justify-end xl:justify-self-end xl:text-right">
             {/* search and the theme switch stay on one line; the status reading may wrap below them */}
             <div className="flex min-w-0 items-center gap-2">
             <form role="search" className="relative flex min-w-0 items-center gap-1" onSubmit={search} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSearchOpen(false) }}>

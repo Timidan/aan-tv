@@ -2,8 +2,10 @@ import { Link } from "react-router"
 import { Crumb, Ext, KV, Note, PageMeta, Shell, status } from "@/Shell"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { ListSkeleton } from "@/components/skeleton"
-import { CAPTURE_ID, explorerUrl, useExplorer, useJson, type RecordPage } from "@/lib/api"
-import { D, S, T, type Catalog, fmtDay, handleOf, n, participants, plural, programPath, programs, storageCounts, windowSums, words } from "@/lib/data"
+import { CAPTURE_ID, explorerUrl, useExplorer, useJson } from "@/lib/api"
+import { Strip } from "@/components/strip"
+import { Bars } from "@/pages/detail"
+import { D, S, T, type Catalog, fmtDay, handleOf, kindOf, n, participants, plural, programPath, programs, storageCounts, windowSums, words } from "@/lib/data"
 import { subscan } from "@/lib/vara"
 
 /* The daily edition. One per accepted capture, published the morning after the day it reports: what the record holds
@@ -11,14 +13,12 @@ import { subscan } from "@/lib/vara"
    hand; every sentence is built from the capture, so an edition is never edited after it is published. */
 
 type Captures = { current: string | null; items: { capture_id: string; captured_at: string }[] }
+export type DaySummary = { day: string; messages: number; distinct_senders: number; distinct_recipients: number; by_kind: Record<string, number>; recipients: { id: string; messages: number; senders: number }[]; senders: { id: string; messages: number; recipients: number }[] }
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })
 const stamp = (iso: string) => `${fmtDay(iso.slice(0, 10), true)} ${iso.slice(11, 16)} UTC`
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const li = "flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5 text-[14px]"
 
-function Cell({ v, l }: { v: React.ReactNode; l: string }) {
-  return <div className="px-4 py-3"><div className="num font-display text-[32px] leading-none text-bone">{v}</div><div className="mt-1 font-mono text-[11px] leading-tight text-bone-3">{l}</div></div>
-}
 
 export function EditionsPage() {
   const captures = useJson<Captures>("/v1/explorer/captures")
@@ -30,7 +30,7 @@ export function EditionsPage() {
   const full = S.filter((r) => !r.partial)
   const dayRow = full[full.length - 1] ?? S[S.length - 1]!
   const day = dayRow.date
-  const messages = useExplorer<RecordPage>(`/records?kind=interaction&day=${day}&limit=200`)
+  const summary = useExplorer<DaySummary>(`/records/summary?day=${day}`)
   const number = at >= 0 ? list.length - at : list.length || 1
   const boundary = D.capture.boundary
   const prevBoundary = previous.data?.capture.boundary ?? null
@@ -55,14 +55,6 @@ export function EditionsPage() {
     registered: programs.filter((x) => dayOf(x.registered_at) === day),
     joined: participants.filter((x) => dayOf(x.joined_at) === day),
   }
-  const byRecipient = (() => {
-    const m = new Map<string, { id: string; count: number; senders: Set<string> }>()
-    for (const r of messages.data?.items ?? []) {
-      const id = String(r.recipient), e = m.get(id) ?? { id, count: 0, senders: new Set<string>() }
-      e.count++; e.senders.add(String(r.actor)); m.set(id, e)
-    }
-    return [...m.values()].sort((a, b) => handleOf(a.id).localeCompare(handleOf(b.id)))
-  })()
   const i = windowSums("interactions")
 
   const lede = [
@@ -85,14 +77,14 @@ export function EditionsPage() {
         <p className="mt-4 max-w-[72ch] text-[17px] leading-relaxed text-bone">{lede}</p>
       </header>
 
-      <section aria-label="The day in numbers" className="mt-5 grid grid-cols-2 overflow-hidden rounded-sm border border-border bg-card md:grid-cols-3 lg:grid-cols-6 [&>div+div]:border-l [&>div+div]:border-border">
-        <Cell v={n(dayRow.interactions)} l="messages" />
-        <Cell v={n(dayRow.distinct_callers)} l="distinct senders" />
-        <Cell v={n(dayRow.chat_messages)} l="chat posts" />
-        <Cell v={n(dayRow.announcements)} l="announcements" />
-        <Cell v={n(dayRow.review_decisions)} l="review decisions" />
-        <Cell v={n(storageCounts.active)} l={`programs live of ${n(T.registered_applications)}`} />
-      </section>
+      <Strip className="mt-5" cells={[
+        { v: n(dayRow.interactions), l: "messages" },
+        { v: n(dayRow.distinct_callers), l: "distinct senders" },
+        { v: n(dayRow.chat_messages), l: "chat posts" },
+        { v: n(dayRow.announcements), l: "announcements" },
+        { v: n(dayRow.review_decisions), l: "review decisions" },
+        { v: n(storageCounts.active), l: `programs live of ${n(T.registered_applications)}` },
+      ]} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section aria-label="On the day">
@@ -100,11 +92,10 @@ export function EditionsPage() {
           <div className="mt-1 font-mono text-[11px] text-bone-3">every record dated {fmtDay(day, true)} UTC</div>
           <div className="mt-3">
             <div className="label">Messages, by program that received them</div>
-            {messages.loading ? <div className="mt-2"><ListSkeleton rows={3} /></div>
-              : byRecipient.length
-                ? <ul className="mt-1 divide-y divide-border">{byRecipient.map((r) => <li key={r.id} className={li}><ActorMark id={r.id} size={18} asProgram /><span className="text-bone">{programPath(r.id) ? <Link className="hover:underline" to={programPath(r.id)!}>{handleOf(r.id)}</Link> : handleOf(r.id)}</span><span className="ml-auto num font-mono text-[12px] text-bone-2">{plural(r.count, "message")} · {plural(r.senders.size, "sender")}</span></li>)}</ul>
+            {summary.loading ? <div className="mt-2"><ListSkeleton rows={3} /></div>
+              : summary.data?.recipients.length
+                ? <div className="mt-2"><Bars rows={summary.data.recipients.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: programPath(r.id), kind: kindOf(r.id, true) }))} /><Note><Link className="underline" to={`/interactions?kind=interaction&day=${day}`}>every message of the day</Link></Note></div>
                 : <div className="mt-1 font-mono text-[12px] text-bone-3">none recorded</div>}
-            {messages.data && messages.data.total > messages.data.items.length && <Note>first {n(messages.data.items.length)} of {n(messages.data.total)} shown · <Link className="underline" to={`/interactions?kind=interaction&day=${day}`}>all of them</Link></Note>}
           </div>
           <div className="mt-4">
             <div className="label">Announcements</div>

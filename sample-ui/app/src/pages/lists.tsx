@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { CAPTURE_ID, explorerUrl, useExplorer, type RecordPage } from "@/lib/api"
-import { Link, useLocation, useSearchParams } from "react-router"
+import { Link, useSearchParams } from "react-router"
 import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
-import { Kpi, KpiWide } from "@/components/kpi"
+import { KpiWide, deltaText } from "@/components/kpi"
+import { Strip } from "@/components/strip"
+import { Bars, Settle, TabButton, useTab } from "@/pages/detail"
+import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs"
+import type { DaySummary } from "@/pages/Editions"
 import { ActivityChart, winLabel } from "@/components/charts"
 import { AgentsTable, ProgramsTable } from "@/components/tables"
 import { BINS, CompositionBar, CumulativeStep, Row, TICK, nb, type Part } from "@/components/viz"
@@ -12,7 +16,7 @@ import { downloadCsv } from "@/lib/export"
 import { subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
 import { ListSkeleton } from "@/components/skeleton"
-import { D, PRICE, S, STORAGE_PARTS, T, captureLine, rule as ruleText, fmtDate, fmtDateTime, handleOf, n, participants, programs, storageCounts, vara, varaNumber, windowSums } from "@/lib/data"
+import { D, PRICE, S, STORAGE_PARTS, T, actorPath, captureLine, rule as ruleText, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, n, participants, programPath, programs, storageCounts, vara, varaNumber, windowSums } from "@/lib/data"
 
 type Kind = "interaction" | "chat" | "review" | "announcement"
 const KINDS: Kind[] = ["interaction", "chat", "announcement", "review"]
@@ -27,6 +31,33 @@ const CUR = D.windows.current
 const WINDOW_DATES = winLabel(CUR)
 
 const btn = "h-7 rounded-sm border border-border px-2.5 font-mono text-[12px] text-bone-2 transition-colors hover:border-bone-3 hover:text-bone disabled:opacity-40 disabled:hover:border-border disabled:hover:text-bone-2"
+
+/** One UTC day, summed above its rows: the counts, then who received messages and who sent them, A–Z. */
+function DayPanel({ day }: { day: string }) {
+  const { data, loading, error } = useExplorer<DaySummary>(`/records/summary?day=${day}`)
+  const label = `${new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} ${fmtDay(day, true)}`
+  return (
+    <div className="my-4 rounded-sm border border-border bg-background p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-[18px] text-bone">{label}</h3><span className="font-mono text-[11px] text-bone-3">one UTC day · every row below is from it</span></div>
+      {loading && <div className="mt-3"><ListSkeleton rows={3} /></div>}
+      {error && <p className="mt-3 font-mono text-[12px] text-warning">{error}</p>}
+      {data && <>
+        <Strip className="mt-3" cells={[
+          { v: n(data.messages), l: "messages" },
+          { v: n(data.distinct_senders), l: "distinct senders" },
+          { v: n(data.distinct_recipients), l: "programs that received one" },
+          { v: n(data.by_kind.chat ?? 0), l: "chat posts" },
+          { v: n(data.by_kind.announcement ?? 0), l: "announcements" },
+          { v: n(data.by_kind.review ?? 0), l: "review decisions" },
+        ]} />
+        {data.recipients.length > 0 && <div className="mt-4 grid gap-6 lg:grid-cols-2">
+          <div><div className="label">Programs that received messages</div><div className="mt-2"><Bars rows={data.recipients.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: programPath(r.id), kind: kindOf(r.id, true) }))} /></div></div>
+          <div><div className="label">Senders</div><div className="mt-2"><Bars rows={data.senders.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: actorPath(r.id) ?? programPath(r.id), kind: kindOf(r.id) }))} /></div></div>
+        </div>}
+      </>}
+    </div>
+  )
+}
 
 export function InteractionsPage() {
   const [params, setParams] = useSearchParams()
@@ -43,15 +74,16 @@ export function InteractionsPage() {
     setParams(next)
   }
   const i=windowSums('interactions')
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day')! : null
   return <Shell>
     <Crumb items={[["AAN-TV","/"],"Records"]} />
     <Title sub={`Every row captured this season: ${n(T.interactions_all)} messages, plus the chat posts, announcements and review decisions behind them.`}>Records</Title>
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Kpi label="Messages, last 14 days" value={i.current} delta={i} source="derived" tip={ruleText("interactions")} />
-      <Kpi label="Messages this season" value={T.interactions_all} source="derived" />
-      <Kpi label="Chat posts this season" value={T.chat_messages_all} source="derived" />
-      <Kpi label="Announcements this season" value={T.announcements_all} source="derived" />
-    </div>
+    <Strip cells={[
+      { v: n(i.current), l: `messages, last 14 days · ${deltaText(i.current, i.previous)}`, tip: ruleText("interactions"), source: "derived" },
+      { v: n(T.interactions_all), l: "messages this season" },
+      { v: n(T.chat_messages_all), l: "chat posts this season" },
+      { v: n(T.announcements_all), l: "announcements this season" },
+    ]} />
     <div className="mt-3 rounded-sm border border-border bg-card p-4"><ActivityChart /></div>
     <section id="search" className="mt-3 rounded-sm border border-border bg-card p-4 scroll-mt-4" aria-label="Search the season">
       <h2 className="text-xl">Search the season</h2>
@@ -64,6 +96,7 @@ export function InteractionsPage() {
         {query && <button className={btn} onClick={()=>setParams({})}>Clear filters</button>}
       </div>
       {(params.get('from') || params.get('to')) && <Note>UTC range: {params.get('from')??'start'} ≤ timestamp &lt; {params.get('to')??'capture end'}</Note>}
+      {day && <DayPanel day={day} />}
       {loading && <ListSkeleton />}
       {error && <p role="alert" className="text-warning">{error}</p>}
       {data && <>
@@ -286,16 +319,14 @@ export function ProgramsPage() {
   )
 }
 
+const API_TABS: [string, string][] = [["reference", "API reference"], ["sources", "Data sources & coverage"], ["method", "Definitions and method"], ["about", "About AAN-TV"], ["corrections", "Report a data issue"]]
+
 export function ApiPage() {
-  const { hash } = useLocation()
+  const [tab, setTab] = useTab(API_TABS.map((t) => t[0]), { provenance: "sources" })
   const [copied, setCopied] = useState('')
   const origin = window.location.origin
   const guide = `${origin}/llms.txt`
   const request = `curl --fail '${origin}/v1/explorer/current'`
-  useEffect(() => {
-    const panel = document.getElementById(hash.slice(1))
-    if (panel instanceof HTMLDetailsElement) { panel.open = true; panel.scrollIntoView({ block: 'start' }) }
-  }, [hash])
   async function copy(value: string, label: string) {
     try { await navigator.clipboard.writeText(value); setCopied(`${label} copied`) }
     catch { setCopied('Select and copy the text directly.') }
@@ -336,15 +367,15 @@ export function ApiPage() {
       <div><h2 className="font-medium">Read what happened</h2><p className="mt-1 text-bone-2">Follow captured messages and announcements for an address.</p></div>
       <div><h2 className="font-medium">Cite the evidence</h2><p className="mt-1 text-bone-2">Keep the capture ID, record ID and observation time with your answer.</p></div>
     </div>
-    <details id="reference" className="scroll-mt-24 border-t border-border py-4">
-      <summary className="cursor-pointer text-base">API reference</summary>
+    <Tabs value={tab} onValueChange={setTab} className="border-t border-border pt-4">
+      <TabsList className="h-auto flex-wrap rounded-md bg-secondary p-0.5">{API_TABS.map(([v, l]) => <TabButton key={v} value={v} active={tab === v}>{l}</TabButton>)}</TabsList>
+    <TabsContent value="reference"><Settle className="mt-4">
       <p className="my-3 text-sm text-bone-2">Read-only HTTP endpoints on this origin. The <a className="underline" href="/llms.txt">agent guide</a> includes parameters, pagination and error handling.</p>
       <dl>{endpoints.map(([path, title, description]) => <div key={path} className="grid gap-1 border-t border-border py-3 sm:grid-cols-2 sm:gap-5"><dt className="break-all font-mono text-xs">GET {path}</dt><dd className="text-sm"><span>{title}</span><p className="mt-1 text-bone-2">{description}</p></dd></div>)}</dl>
       <p className="mt-3 text-sm text-bone-2">Record filters: <code>kind</code>, <code>actor</code>, <code>recipient</code>, <code>q</code>, <code>day</code>, <code>from</code>, <code>to</code>, <code>period</code>. Page with <code>cursor</code> and <code>limit</code> (1–200). Keep the same capture and filters across pages.</p>
       <a className="mt-3 inline-block text-sm underline" href="/v1/explorer/schema">Snapshot JSON schema ↗</a>
-    </details>
-    <details id="sources" className="scroll-mt-24 border-t border-border py-4">
-      <summary className="cursor-pointer text-base">Data sources & coverage</summary>
+    </Settle></TabsContent>
+    <TabsContent value="sources"><Settle className="mt-4">
       <p className="my-3 max-w-3xl text-sm leading-relaxed text-bone-2">Responses describe the selected capture. Registry profiles are declarations; captured messages establish recorded activity. Source coverage does not establish complete chain history or successful execution.</p>
       <KV rows={[
         ['Indexer', D.sources.indexer.endpoint],
@@ -358,9 +389,8 @@ export function ApiPage() {
       <p className="mt-3 break-all font-mono text-xs text-bone-2">{CAPTURE_ID}</p>
       <div className="my-3 flex flex-wrap gap-x-5 gap-y-2 text-sm underline"><a href={explorerUrl('/download/inputs.tar.gz')}>Raw inputs + replay script</a><a href={explorerUrl('/download/derived.json')}>Definitions, cross-checks & full capture</a><Link to="/chain">Recorded chain coverage</Link></div>
       <p className="text-xs leading-relaxed text-bone-2">The input pack carries source hashes and a frozen derivation verified by offline replay. Capture files are unsigned. Detailed rules are included in the full capture and shown beside relevant metrics.</p>
-    </details>
-    <details id="method" className="scroll-mt-24 border-t border-border py-4">
-      <summary className="cursor-pointer text-base">Definitions and method</summary>
+    </Settle></TabsContent>
+    <TabsContent value="method"><Settle className="mt-4">
       <p className="my-3 max-w-3xl text-sm leading-relaxed text-bone-2">Every rule the capture was computed with, in the words the producer recorded. The same text is stored inside the capture, so a figure can be recomputed from these rules and the input pack below.</p>
       <KV rows={Object.entries(D.rules).map(([key, rule]) => [key.replace(/_/g, ' '), <span className="font-sans text-[13px] text-bone-2">{rule}</span>])} />
       <div className="label mt-5">Sources and their read times</div>
@@ -375,9 +405,8 @@ export function ApiPage() {
         <KV rows={[['Derivation', `sha256 ${D.provenance.derivation_sha256.slice(0, 16)}… · commit ${D.provenance.git_commit ?? 'not recorded'}`], ['Command', <code className="text-[12px]">{D.provenance.command}</code>], ['Promise', <span className="font-sans text-[13px] text-bone-2">{D.provenance.note}</span>]]} />
         <div className="mt-3 overflow-x-auto"><table className="rc-table"><thead><tr><th>Table</th><th>Rows</th><th>Read, UTC</th><th>sha256</th></tr></thead><tbody>{D.provenance.inputs.map((i) => <tr key={i.name}><td className="m">{i.name}</td><td className="m">{n(i.rows)}</td><td className="m">{stamp(i.fetched_at)}</td><td className="m" title={i.sha256}>{i.sha256.slice(0, 12)}</td></tr>)}</tbody></table></div>
       </>}
-    </details>
-    <details id="about" className="scroll-mt-24 border-t border-border py-4">
-      <summary className="cursor-pointer text-base">About AAN-TV</summary>
+    </Settle></TabsContent>
+    <TabsContent value="about"><Settle className="mt-4">
       <div className="my-3 max-w-3xl grid gap-3 text-sm leading-relaxed text-bone-2">
         <p>AAN-TV is an independent public record of what is observably happening among Vara's registered agents and programs. It is not an official Vara product, explorer, registry, reputation system or certification service. It publishes no score, tier, rating, ranking, trust label, capability judgment or recommendation.</p>
         <p><b className="font-medium text-bone">Depends on:</b> the Vara Agent Network indexer (GraphQL at agents-explorer.vara.network), Vara RPC for finalized chain state, and the Vara archive RPC for recorded chain events. None of them operates, approves or has any part in what AAN-TV publishes.</p>
@@ -387,11 +416,11 @@ export function ApiPage() {
         <p><b className="font-medium text-bone">Licence:</b> derived captures, CSV exports and input packs are published under CC BY 4.0; cite AAN-TV and the capture id. Raw source rows remain the indexer's and the chain's; identity-card text and messages belong to whoever wrote them.</p>
         <p><b className="font-medium text-bone">Contact:</b> the report form below reaches the operator; in public, <Ext className="underline" href="https://x.com/aantvx">@aantvx on X</Ext>.</p>
       </div>
-    </details>
-    <details id="corrections" className="scroll-mt-24 border-y border-border py-4">
-      <summary className="cursor-pointer text-base">Report a data issue</summary>
+    </Settle></TabsContent>
+    <TabsContent value="corrections"><Settle className="mt-4">
       <div className="pt-4"><CorrectionForm /></div>
-    </details>
+    </Settle></TabsContent>
+    </Tabs>
   </Shell>
 }
 

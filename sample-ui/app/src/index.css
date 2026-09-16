@@ -61,6 +61,10 @@
 :root[data-theme="paper"] [data-slot="tabs-list"], :root[data-theme="paper"] [data-slot="toggle-group"] { background: transparent; box-shadow: inset 0 0 0 1px var(--aan-rule); }
 :root[data-theme="paper"] [data-slot="tabs-trigger"][data-state="active"], :root[data-theme="paper"] [data-slot="toggle-group-item"][data-state="on"] { background: var(--aan-bone); color: var(--aan-black); }
 :root[data-theme="paper"] [data-slot="tabs-trigger"] { color: var(--aan-bone); }
+/* A tab strip whose highlight is one sliding pill: the pill carries the active look, the trigger under it stays clear. */
+.tab-pill { background: var(--card); }
+:root[data-theme="paper"] .tab-pill { background: var(--aan-bone); }
+[data-slot="tabs-trigger"][data-state="active"]:has(.tab-pill), :root[data-theme="paper"] [data-slot="tabs-trigger"][data-state="active"]:has(.tab-pill) { background: transparent; }
 :root[data-theme="paper"] ::placeholder { opacity: 0.5; }
 
 @theme inline {
