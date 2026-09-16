@@ -29,6 +29,33 @@ export function Quiet({ children }: { children: React.ReactNode }) {
   return <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-bone"><span aria-hidden style={{ color: STORAGE_STATE.absent.tone }}>{STORAGE_STATE.absent.glyph}</span>{children}</span>
 }
 
+/** The "?" beside a label: the source first, then the rule, in the tooltip. */
+function Why({ label, tip, source }: { label: string; tip: string; source?: Source }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" aria-label={`How ${label.toLowerCase()} is computed`} className="-m-1.5 grid size-6 shrink-0 place-items-center rounded-[2px] leading-none text-bone-3 hover:text-bone">?</button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" className="max-w-sm leading-relaxed">{source && <div className="mb-1 font-mono text-[11px] text-bone-2">{SOURCE_LABEL[source]}</div>}{tip}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** A wide tile: the figure and one short line on the left, its drawing on the right at a readable size with a legend.
+ *  Anything longer than a line belongs in the "?". */
+export function KpiWide({ label, value, sub, tip, source, legend, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tip?: string; source?: Source; legend?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="grid gap-4 rounded-sm border border-border bg-card p-4 sm:grid-cols-[minmax(0,200px)_1fr]">
+      <div>
+        <div className="label flex items-start justify-between gap-2"><span>{label}</span>{tip && <Why label={label} tip={tip} source={source} />}</div>
+        <div className="num mt-1 font-display text-[40px] leading-none text-bone">{value}</div>
+        {sub && <div className="mt-1 font-mono text-[11px] leading-snug text-bone-3">{sub}</div>}
+      </div>
+      <div className="min-w-0 self-center">{children}{legend && <div className="mt-1.5 font-mono text-[11px] leading-snug text-bone-3">{legend}</div>}</div>
+    </div>
+  )
+}
+
 export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkColor, tip, to, source, asOf }: {
   label: string
   /** null means we could not take the reading; it never renders as 0. */
@@ -52,14 +79,7 @@ export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkC
     <>
       <div className="label flex items-start justify-between gap-2">
         <span>{label}</span>
-        {tip && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button type="button" aria-label={`How ${label.toLowerCase()} is computed`} className="-m-1.5 grid size-6 shrink-0 place-items-center rounded-[2px] leading-none text-bone-3 hover:text-bone">?</button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" className="max-w-sm leading-relaxed">{source && <div className="mb-1 font-mono text-[11px] text-bone-2">{SOURCE_LABEL[source]}</div>}{tip}</TooltipContent>
-          </Tooltip>
-        )}
+        {tip && <Why label={label} tip={tip} source={source} />}
       </div>
       {quiet ? (
         <div className="mt-2"><Quiet>{quiet}</Quiet></div>

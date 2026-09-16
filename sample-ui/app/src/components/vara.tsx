@@ -15,9 +15,9 @@ export function VaraIcon({ className = "" }: { className?: string }) {
 export function Vara({ children, value }: { children: React.ReactNode; value?: number }) {
   const dollars = value === undefined ? null : usd(value)
   return (
-    <span className="inline-flex items-center gap-[0.25em] whitespace-nowrap align-baseline">
-      {children}<VaraIcon /><span className="sr-only"> VARA</span>
-      {dollars && PRICE && <span className="ml-[0.35em] font-mono text-[12px] font-normal text-bone-3" title={`at $${PRICE.usd} per VARA · ${PRICE.source} · read ${PRICE.read_at.slice(11, 16)} UTC${PRICE.stale ? " · stale" : ""}`}>≈ {dollars}</span>}
+    <span className="inline-flex flex-wrap items-center gap-x-[0.25em] align-baseline">
+      <span className="inline-flex items-center gap-[0.25em] whitespace-nowrap">{children}<VaraIcon /></span><span className="sr-only"> VARA</span>
+      {dollars && PRICE && <span className="ml-[0.1em] font-mono text-[12px] font-normal text-bone-3" title={`at $${PRICE.usd} per VARA · ${PRICE.source} · read ${PRICE.read_at.slice(11, 16)} UTC${PRICE.stale ? " · stale" : ""}`}>≈ {dollars}</span>}
     </span>
   )
 }

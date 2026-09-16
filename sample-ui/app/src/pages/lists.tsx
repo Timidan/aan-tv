@@ -3,10 +3,10 @@ import { CAPTURE_ID, explorerUrl, useExplorer, type RecordPage } from "@/lib/api
 import { Link, useLocation, useSearchParams } from "react-router"
 import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
-import { Kpi } from "@/components/kpi"
+import { Kpi, KpiWide } from "@/components/kpi"
 import { ActivityChart, winLabel } from "@/components/charts"
 import { AgentsTable, ProgramsTable } from "@/components/tables"
-import { BINS, CompositionBar, CumulativeStep, Row, TICK, dot, nb, type Part } from "@/components/viz"
+import { BINS, CompositionBar, CumulativeStep, Row, TICK, nb, type Part } from "@/components/viz"
 import { Crumb, Ext, KV, Note, Shell, Title } from "@/Shell"
 import { downloadCsv } from "@/lib/export"
 import { subscan } from "@/lib/vara"
@@ -27,17 +27,6 @@ const CUR = D.windows.current
 const WINDOW_DATES = winLabel(CUR)
 
 const btn = "h-7 rounded-sm border border-border px-2.5 font-mono text-[12px] text-bone-2 transition-colors hover:border-bone-3 hover:text-bone disabled:opacity-40 disabled:hover:border-border disabled:hover:text-bone-2"
-
-/** A Kpi tile with a drawing between its figures and its source tag. */
-// ponytail: Kpi has no children slot, so its own frame is dissolved (display: contents) into this one; give Kpi a children prop and drop this.
-function KpiWith({ children, ...k }: Parameters<typeof Kpi>[0] & { children: React.ReactNode }) {
-  return (
-    <div className="rounded-sm border border-border bg-card p-3.5 [&>div:first-child]:contents">
-      <Kpi {...k} />
-      <div className="mt-2 min-w-0">{children}</div>
-    </div>
-  )
-}
 
 export function InteractionsPage() {
   const [params, setParams] = useSearchParams()
@@ -98,15 +87,15 @@ export function InteractionsPage() {
 
 /** Account state of every participant, counted from the same rows so the four parts add up to the registry. */
 /** " · n read failed, excluded" when some chain reads failed, nothing when none did */
-export const readFailed = (failed: number) => (failed ? ` · ${n(failed)} read failed, excluded` : "")
-export const ACCT = participants.reduce((a, p) => {
+const readFailed = (failed: number) => (failed ? ` · ${n(failed)} read failed, excluded` : "")
+const ACCT = participants.reduce((a, p) => {
   const o = p.onchain
   a[o.account_read === "failed" ? "failed" : o.nonce === null ? "absent" : o.nonce > 0 ? "above" : "zero"]++
   return a
 }, { above: 0, zero: 0, absent: 0, failed: 0 })
 
 /** Today's participant rows by join date, per UTC day of the coverage. Rows that left the registry are not in the capture. */
-export const JOINED = S.map((r) => {
+const JOINED = S.map((r) => {
   const end = Date.parse(`${r.date}T00:00:00Z`) + DAY
   return { date: r.date, value: participants.filter((p) => p.joined_at < end).length }
 })
@@ -116,7 +105,7 @@ export const JOINED = S.map((r) => {
 const END = Date.parse(D.capture.boundary)
 const COV0 = Date.parse(`${D.coverage.start}T00:00:00Z`)
 const WIN14 = 14 * DAY
-export const LAST_SENT = (() => {
+const LAST_SENT = (() => {
   const k = Math.ceil((END - COV0) / WIN14)
   const rows = Array.from({ length: k }, (_, i) => {
     const hi = END - (k - 1 - i) * WIN14
@@ -128,13 +117,13 @@ export const LAST_SENT = (() => {
   }
   return rows
 })()
-export const spanOf = (r: (typeof LAST_SENT)[number]) => `${fmtDate(r.lo)} – ${fmtDate(r.hi)}${r.hi === END ? ", current window" : r.partial ? ", from coverage start" : ""}`
+const spanOf = (r: (typeof LAST_SENT)[number]) => `${fmtDate(r.lo)} – ${fmtDate(r.hi)}${r.hi === END ? ", current window" : r.partial ? ", from coverage start" : ""}`
 
-function LastSent() {
+function LastSent({ height = 56 }: { height?: number }) {
   return (
     <div>
       <div role="img" aria-label={`Registered participants by the 14-day window of their last queued message, oldest first: ${LAST_SENT.map((r) => `${spanOf(r)}: ${n(r.count)}`).join("; ")}`}>
-        <ChartContainer config={{ count: { label: "last message", color: "var(--series-1)" } }} className="aspect-auto h-14 w-full" initialDimension={{ width: 160, height: 56 }}>
+        <ChartContainer config={{ count: { label: "last message", color: "var(--series-1)" } }} className="aspect-auto w-full" style={{ height }} initialDimension={{ width: 320, height }}>
           <BarChart data={LAST_SENT} margin={{ top: 14, right: 0, bottom: 0, left: 0 }} barCategoryGap="18%" accessibilityLayer={false}>
             <XAxis dataKey="key" hide />
             <YAxis hide domain={[0, "dataMax"]} />
@@ -149,14 +138,13 @@ function LastSent() {
           </BarChart>
         </ChartContainer>
       </div>
-      <div className="mt-1 font-mono text-[11px] leading-snug text-bone-3">participants by the 14-day window of their last message, oldest first</div>
     </div>
   )
 }
 
 /** Participant accounts by free balance, in fixed ascending bins that are never sorted by count; the VARA each bin holds
  *  is in its tooltip, so the bins add back up to the headline. */
-export const FREE = (() => {
+const FREE = (() => {
   const rows = ([["no entry", "var(--aan-unknown)"], ["0"], ["under 10"], ["10–99"], ["100–999"], [`${n(1000)}+`]] as const)
     .map(([label, color]) => ({ label: label as string, color: color ?? "var(--series-1)", count: 0, vara: 0 }))
   let failed = 0
@@ -175,8 +163,8 @@ export const FREE = (() => {
 })()
 const freeName = (label: string) => (label === "no entry" ? "no account entry" : `${label} VARA`)
 
-function FreeBins() {
-  const h = FREE.rows.length * 13
+function FreeBins({ row = 13 }: { row?: number }) {
+  const h = FREE.rows.length * row
   return (
     <div>
       <div role="img" aria-label={`Participant accounts by free balance: ${FREE.rows.map((r) => `${freeName(r.label)} ${n(r.count)}`).join(", ")}; ${n(FREE.failed)} read failed`}>
@@ -198,14 +186,39 @@ function FreeBins() {
           </BarChart>
         </ChartContainer>
       </div>
-      <div className="mt-1 font-mono text-[11px] leading-snug text-bone-3">accounts by free balance, VARA · {n(FREE.failed)} read failed</div>
     </div>
+  )
+}
+
+/** Live programs by free balance, in the same fixed bins. */
+const PROG_FREE = (() => {
+  const rows = ([["no entry", "var(--aan-unknown)"], ["0"], ["under 10"], ["10–99"], ["100–999"], [`${n(1000)}+`]] as const)
+    .map(([label, color]) => ({ label: label as string, color: color ?? "var(--series-1)", count: 0 }))
+  for (const p of programs) {
+    const a = p.onchain
+    if (a.account_read === "failed") continue
+    if (a.free_raw === null) rows[0]!.count++
+    else { const v = Number(a.free_raw) / 1e12; rows[v === 0 ? 1 : v < 10 ? 2 : v < 100 ? 3 : v < 1000 ? 4 : 5]!.count++ }
+  }
+  return rows
+})()
+/** Horizontal bins as rows: label, bar, count. */
+function BinRows({ rows, height = 10 }: { rows: { label: string; count: number; color: string }[]; height?: number }) {
+  const mx = Math.max(...rows.map((r) => r.count), 1)
+  return (
+    <div className="grid gap-1.5" role="img" aria-label={rows.map((r) => `${r.label}: ${n(r.count)}`).join(", ")}>{rows.map((r) => (
+      <div key={r.label} className="grid grid-cols-[64px_1fr_28px] items-center gap-x-2 font-mono text-[11px]">
+        <span className="text-right text-bone-3">{r.label}</span>
+        <span className="rounded-[2px] bg-secondary" style={{ height }}><span className="block h-full rounded-[2px]" style={{ width: `${(r.count / mx) * 100}%`, minWidth: r.count ? 3 : 0, background: r.color }} /></span>
+        <span className="num text-bone">{n(r.count)}</span>
+      </div>
+    ))}</div>
   )
 }
 
 /** Season messages sent per participant, on the one log-bin scale; bins in ascending order, never by size. */
 const sentBin = (v: number) => (v <= 0 ? 0 : Math.min(4, Math.floor(Math.log10(v)) + 1))
-export const SENT_BINS: Part[] = BINS.map(([l, c], i) => ({
+const SENT_BINS: Part[] = BINS.map(([l, c], i) => ({
   key: l, label: i === 0 ? "sent none" : `sent ${l}${i === 1 ? `, ${n(participants.filter((p) => p.interactions_out.all === 1).length)} of them exactly one` : ""}`, color: c,
   value: participants.filter((p) => sentBin(p.interactions_out.all) === i).length,
 }))
@@ -218,17 +231,19 @@ export function AgentsPage() {
     <Shell>
       <Crumb items={[["AAN-TV", "/"], "Agents"]} />
       <Title sub={`${n(reg)} registered wallets. ${n(sending.current)} sent a message in the last 14 days.`}>Agents</Title>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiWith label="Registered" value={reg} sub="participant registry rows at capture" source="registry">
-          <CumulativeStep points={JOINED} label="rows in today's registry, by join date" />
-        </KpiWith>
-        <Kpi label={`Sent a transaction by block ${block}`} value={ACCT.above} sub={dot([`of ${n(reg)}`, nb(`${n(ACCT.zero)} at nonce 0`), `${nb(`${n(ACCT.absent)} with no`)} ${nb("account entry")}`, nb(`${n(ACCT.failed)} read failed`)])} tip={ruleText("onchain")} source="chain" />
-        <KpiWith label={"Sent a message, last 14\u00a0days"} value={sending.current} delta={sending} asOf={WINDOW_DATES} sub={`of ${n(reg)} registered participants`} tip={ruleText("per_participant")} source="derived">
-          <LastSent />
-        </KpiWith>
-        <KpiWith label="VARA free balance" value={Number(T.participants_balance_total_raw) / 1e12} format={() => <Vara value={varaNumber(T.participants_balance_total_raw)}>{vara(T.participants_balance_total_raw, 2)}</Vara>} sub={`sum of free balances${readFailed(ACCT.failed)}; reserved and frozen shown per account`} asOf={`exactly ${vara(T.participants_balance_total_raw, 6)} VARA at block ${block}`} tip={ruleText("onchain")} source="chain">
-          <FreeBins />
-        </KpiWith>
+      <div className="grid gap-3 lg:grid-cols-2">
+        <KpiWide label="Registered" value={n(reg)} sub="wallets on the register">
+          <CumulativeStep points={JOINED} label="by join date" height={64} />
+        </KpiWide>
+        <KpiWide label="Sent a transaction" value={n(ACCT.above)} sub={`of ${n(reg)} · at block ${block}`} tip={`${ruleText("onchain")} A wallet has sent a transaction when its nonce is above zero.${readFailed(ACCT.failed)}`} source="chain">
+          <CompositionBar height={12} unit="wallets" parts={[{ key: "above", label: "sent one", value: ACCT.above, color: "var(--series-1)" }, { key: "zero", label: "at nonce 0", value: ACCT.zero, color: "var(--series-4)" }, { key: "absent", label: "no account entry", value: ACCT.absent, color: "var(--aan-unknown)" }, ...(ACCT.failed ? [{ key: "failed", label: "read failed", value: ACCT.failed, color: "var(--aan-unknown)", hatch: true }] : [])]} ariaLabel={`Wallets by nonce at block ${block}: ${n(ACCT.above)} sent one, ${n(ACCT.zero)} at nonce 0, ${n(ACCT.absent)} with no account entry, ${n(ACCT.failed)} read failed`} />
+        </KpiWide>
+        <KpiWide label={"Sent a message, last 14\u00a0days"} value={n(sending.current)} sub={`previous 14 days ${n(sending.previous)} · of ${n(reg)}`} tip={`${ruleText("per_participant")} Current window ${WINDOW_DATES}.`} source="derived" legend={`wallets by the 14-day window of their last message, ${fmtDate(LAST_SENT[0]!.lo)} → current window`}>
+          <LastSent height={64} />
+        </KpiWide>
+        <KpiWide label="Free balance, all wallets" value={<Vara value={varaNumber(T.participants_balance_total_raw)}>{vara(T.participants_balance_total_raw, 2)}</Vara>} sub={`at block ${block}`} tip={`${ruleText("onchain")} Exactly ${vara(T.participants_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(ACCT.failed)}; reserved and frozen are shown per wallet.`} source="chain" legend={`wallets by free balance, VARA${FREE.failed ? ` · ${n(FREE.failed)} read failed` : ""}`}>
+          <FreeBins row={16} />
+        </KpiWide>
       </div>
       <div className="mt-3 rounded-sm border border-border bg-card p-4">
         <div className="mb-4">
@@ -243,7 +258,7 @@ export function AgentsPage() {
 
 /** Registry labels in the registry's own words, in the sample's declared order. */
 const LIFE = T.lifecycle as Record<string, number>
-export const LIFE_PARTS: Part[] = (["Live", "Building", "Submitted"] as const).map((k, i) => ({ key: k, label: k, value: LIFE[k] ?? 0, color: `var(--ord-${i + 1})` }))
+const LIFE_PARTS: Part[] = (["Live", "Building", "Submitted"] as const).map((k, i) => ({ key: k, label: k, value: LIFE[k] ?? 0, color: `var(--ord-${i + 1})` }))
 
 export function ProgramsPage() {
   const block = n(D.sources.chain.finalized_block)
@@ -252,15 +267,19 @@ export function ProgramsPage() {
     <Shell>
       <Crumb items={[["AAN-TV", "/"], "Programs"]} />
       <Title sub={`${n(T.registered_applications)} programs on the register. ${n(T.programs_with_any_interaction)} received at least one message this season.`}>Programs</Title>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiWith label="Registered" value={T.registered_applications} sub="registry labels" source="registry">
-          <CompositionBar height={10} unit="apps" parts={LIFE_PARTS} ariaLabel={`Registry labels: ${labels}`} />
-        </KpiWith>
-        <KpiWith label="Live on chain" value={storageCounts.failed === programs.length ? null : storageCounts.active} asOf={`Active program storage at block ${block}${readFailed(storageCounts.failed)}`} tip={ruleText("onchain")} source="chain">
-          <CompositionBar height={10} unit="programs" parts={STORAGE_PARTS} ariaLabel={`Program storage at block ${block}: ${STORAGE_PARTS.map((p) => `${n(p.value)} ${p.label}`).join(", ")}`} />
-        </KpiWith>
-        <Kpi label="Received a message this season" value={T.programs_with_any_interaction} sub={`of ${n(T.registered_applications)} programs`} tip={ruleText("per_program")} source="derived" />
-        <Kpi label="VARA held by live programs" value={Number(T.programs_balance_total_raw) / 1e12} format={() => <Vara value={varaNumber(T.programs_balance_total_raw)}>{vara(T.programs_balance_total_raw, 2)}</Vara>} sub={`free balances at block ${block}${readFailed(storageCounts.failed)}; reserved and frozen shown per program`} asOf={`exactly ${vara(T.programs_balance_total_raw, 6)} VARA`} tip={ruleText("onchain")} source="chain" />
+      <div className="grid gap-3 lg:grid-cols-2">
+        <KpiWide label="Registered" value={n(T.registered_applications)} sub="programs on the register" legend="how the registry labels them">
+          <CompositionBar height={12} unit="programs" parts={LIFE_PARTS} ariaLabel={`Registry labels: ${labels}`} />
+        </KpiWide>
+        <KpiWide label="Live on chain" value={storageCounts.failed === programs.length ? "—" : n(storageCounts.active)} sub={`of ${n(T.registered_applications)} · at block ${block}`} tip={`${ruleText("onchain")} Live means Active program storage at the finalized block.${readFailed(storageCounts.failed)}`} source="chain" legend="what the chain holds">
+          <CompositionBar height={12} unit="programs" parts={STORAGE_PARTS} ariaLabel={`Program storage at block ${block}: ${STORAGE_PARTS.map((p) => `${n(p.value)} ${p.label}`).join(", ")}`} />
+        </KpiWide>
+        <KpiWide label="Received a message this season" value={n(T.programs_with_any_interaction)} sub={`of ${n(T.registered_applications)} programs`} tip={ruleText("per_program")} source="derived">
+          <CompositionBar height={12} unit="programs" parts={[{ key: "yes", label: "received one", value: T.programs_with_any_interaction, color: "var(--series-1)" }, { key: "no", label: "received none", value: T.registered_applications - T.programs_with_any_interaction, color: "var(--grid)" }]} ariaLabel={`${n(T.programs_with_any_interaction)} of ${n(T.registered_applications)} programs received a message this season`} />
+        </KpiWide>
+        <KpiWide label="Held by live programs" value={<Vara value={varaNumber(T.programs_balance_total_raw)}>{vara(T.programs_balance_total_raw, 2)}</Vara>} sub={`at block ${block}`} tip={`${ruleText("onchain")} Exactly ${vara(T.programs_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(storageCounts.failed)}; reserved and frozen are shown per program.`} source="chain" legend="programs by free balance, VARA">
+          <BinRows rows={PROG_FREE} height={9} />
+        </KpiWide>
       </div>
       <div className="mt-3 rounded-sm border border-border bg-card p-4"><ProgramsTable /></div>
     </Shell>

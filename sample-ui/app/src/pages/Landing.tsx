@@ -12,7 +12,7 @@ import { RoomStrip } from "@/room/RoomStrip"
 import { RoomStates, type RoomStateRow } from "@/room/RoomStates"
 import { ROOM_MARK_STATE_SHORT, roomMarks } from "@/room/marks"
 import { IconArrowRight } from "@/room/Marks"
-import { ArrowsLeftRight, Broadcast, Code, Robot, Rows } from "@phosphor-icons/react"
+import { ArrowsLeftRight, Broadcast, Robot, Rows } from "@phosphor-icons/react"
 import { CaptureBanner, PageMeta } from "@/Shell"
 import { D, S, STORAGE_PARTS, STORAGE_STATE, T, W, actorPath, ageOf, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, marksCells, n, participants, plural, programPath, programs, slug, storageCounts, storageKey, windowSums } from "@/lib/data"
 import { ThemeToggle } from "@/components/ThemeToggle"
@@ -38,7 +38,6 @@ const SECTIONS = [
   ["/interactions", "Records", ArrowsLeftRight],
   ["/programs", "Programs", Rows],
   ["/network", "Network", Broadcast],
-  ["/api", "API", Code],
 ] as const
 /** Applications on today's register by UTC registration day, over the covered days. Ids that left the registry are
  *  not in the capture, so every day reads "of today's N". */

@@ -16,7 +16,7 @@ export function EditionsPage() {
   const ends = fmtDay(cur.end.slice(0, 10), true)
   const diff = (x: { current: number; previous: number }) => x.current === x.previous ? "the same as" : x.current > x.previous ? `up from ${n(x.previous)} in` : `down from ${n(x.previous)} in`
   return (
-    <Shell wide={false}>
+    <Shell>
       <PageMeta title={`Edition · window ending ${ends}`} canonical="/editions" />
       <Crumb items={[["AAN-TV", "/"], "Editions"]} />
       <Title sub="Dated coverage of Vara's registered agents: the current 14 days against the 14 before, read from one accepted capture. An edition is never edited after it is published; a correction is a new note beneath it.">Editions</Title>

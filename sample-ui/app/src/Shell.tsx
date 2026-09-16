@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, NavLink, useNavigate } from "react-router"
-import { ArrowSquareOut, ArrowsLeftRight, Broadcast, Code, Newspaper, Robot, Rows } from "@phosphor-icons/react"
+import { ArrowSquareOut, ArrowsLeftRight, Broadcast, Newspaper, Robot, Rows } from "@phosphor-icons/react"
 import { CAPTURE_ID, CAPTURE_PINNED, useJson } from "@/lib/api"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { TooltipProvider } from "@/components/ui/tooltip"
