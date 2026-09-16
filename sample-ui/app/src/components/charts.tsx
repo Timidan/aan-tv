@@ -28,6 +28,9 @@ const SERIES: { key: keyof Daily; label: string; color: string; rule: string; ki
   { key: "review_decisions", label: "Reviews", color: "var(--series-4)", rule: D.rules.review_decisions, kind: "review" },
 ]
 
+/** The storage states the programs list can filter by. */
+const STORAGE_FILTER: Record<string, string> = { active: "active", terminated: "terminated", absent: "noentry" }
+
 const RANGES: [Range, string][] = [["14d", "14 calendar days"], ["28d", "28 calendar days"], ["season", "Season"]]
 
 /** Daily counts as bars on one zero-based count axis. The range control belongs to this chart
@@ -181,7 +184,7 @@ export function Lifecycle() {
         </div>
         <ul className="space-y-1.5 font-mono text-[13px]">
           {data.map((d) => (
-            <li key={d.name} className="flex items-center gap-2"><i className="inline-block size-2" style={{ background: d.color }} /><span className="text-bone-2">{d.name}</span><b className="num font-medium text-bone">{n(d.value)}</b></li>
+            <li key={d.name}><Link to={`/programs?filter=${d.name.toLowerCase()}`} className="flex items-center gap-2 hover:underline"><i className="inline-block size-2" style={{ background: d.color }} /><span className="text-bone-2">{d.name}</span><b className="num font-medium text-bone">{n(d.value)}</b></Link></li>
           ))}
         </ul>
       </div>
@@ -190,7 +193,7 @@ export function Lifecycle() {
         {STORAGE_PARTS.map((p) => (
           <li key={p.key} className="flex items-center gap-2 font-mono text-[13px]">
             <span className="inline-block w-3 shrink-0 text-center" style={{ color: p.color }} aria-hidden>{p.glyph}</span>
-            <span className="text-bone-2">{p.label}</span>
+            {STORAGE_FILTER[p.key] ? <Link to={`/programs?filter=${STORAGE_FILTER[p.key]}`} className="text-bone-2 hover:underline">{p.label}</Link> : <span className="text-bone-2">{p.label}</span>}
             <span className="ml-auto h-1.5 w-16 overflow-hidden rounded-sm bg-secondary" aria-hidden><span className="block h-full" style={{ width: `${(p.value / Math.max(programs.length, 1)) * 100}%`, background: fill(p.key) }} /></span>
             <b className="num w-6 text-right font-medium text-bone">{n(p.value)}</b>
           </li>

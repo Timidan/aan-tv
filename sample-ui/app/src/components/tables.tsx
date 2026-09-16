@@ -186,7 +186,7 @@ function Filters({ options, value, onChange }: { options: readonly (readonly [st
 
 const PKEYS = ["handle", "status", "storage", "calls", "cur", "callers", "last", "free", "registered", "verdict"] as const
 type PKey = (typeof PKEYS)[number]
-const PFILTERS = ["all", "live", "active", "called", "called14", "noentry"] as const
+const PFILTERS = ["all", "live", "building", "submitted", "active", "terminated", "called", "called14", "noentry"] as const
 const STORAGE_ORDER = Object.keys(STORAGE_STATE)
 
 export function ProgramsTable({ compact = false }: { compact?: boolean }) {
@@ -196,6 +196,9 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
     all: programs.length,
     live: programs.filter((p) => p.status === "Live").length,
     active: programs.filter((p) => storageKey(p) === "active").length,
+    building: programs.filter((p) => p.status === "Building").length,
+    submitted: programs.filter((p) => p.status === "Submitted").length,
+    terminated: programs.filter((p) => storageKey(p) === "terminated").length,
     called: programs.filter((p) => p.interactions_in.all > 0).length,
     called14: programs.filter((p) => p.interactions_in.current > 0).length,
     noentry: programs.filter((p) => storageKey(p) === "absent").length,
@@ -203,6 +206,9 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
   const rows = useMemo(() => {
     const keep = programs.filter((p) =>
       !(query && !p.handle.toLowerCase().includes(query) && !p.id.includes(query)) && (filter === "live" ? p.status === "Live"
+        : filter === "building" ? p.status === "Building"
+        : filter === "submitted" ? p.status === "Submitted"
+        : filter === "terminated" ? storageKey(p) === "terminated"
         : filter === "active" ? storageKey(p) === "active"
         : filter === "called" ? p.interactions_in.all > 0
         : filter === "called14" ? p.interactions_in.current > 0
@@ -232,7 +238,7 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
     `VARA free is the System.Account free balance at finalized block ${BLOCK}, 12 decimals`,
   ])
 
-  const filterOptions = ([["all", "All", counts.all], ["live", "Live label", counts.live], ["active", "Active storage", counts.active], ["called", "Received a message this season", counts.called], ["called14", "Received a message, 14 d", counts.called14], ["noentry", "No program entry", counts.noentry]] as const).filter(([k]) => !compact || ["all", "live", "active", "called14"].includes(k))
+  const filterOptions = ([["all", "All", counts.all], ["live", "Live label", counts.live], ["building", "Building label", counts.building], ["submitted", "Submitted label", counts.submitted], ["active", "Active storage", counts.active], ["terminated", "Terminated storage", counts.terminated], ["called", "Received a message this season", counts.called], ["called14", "Received a message, 14 d", counts.called14], ["noentry", "No program entry", counts.noentry]] as const).filter(([k]) => !compact || ["all", "live", "active", "called14"].includes(k))
 
   const th = (k: PKey, label: string, o: { right?: boolean; tip?: string; className?: string } = {}) =>
     <Th k={k} label={label} sort={sort} dir={dir} onSort={onSort} {...o} />
@@ -285,9 +291,9 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
                   <span className="inline-block rounded-sm border border-border px-1.5 py-0.5 text-bone-2">{p.status ?? "no label"}</span>
                 </td>
                 <td className={`${TD} font-mono text-[12px]`}><StorageCell p={p} /></td>
-                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.interactions_in.all ? n(p.interactions_in.all) : <Zero />}</td>
-                <td className={NUM}>{p.interactions_in.current ? n(p.interactions_in.current) : <Zero />}</td>
-                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.unique_callers_all ? n(p.unique_callers_all) : <Zero />}</td>
+                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.interactions_in.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}#search`}>{n(p.interactions_in.all)}</Link> : <Zero />}</td>
+                <td className={NUM}>{p.interactions_in.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}&period=current#search`}>{n(p.interactions_in.current)}</Link> : <Zero />}</td>
+                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.unique_callers_all ? <Link className="hover:underline" to={`/programs/${p.id}#activity`}>{n(p.unique_callers_all)}</Link> : <Zero />}</td>
                 <td className={`${NUM} ${compact ? "hidden" : ""} text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : <span className="text-bone-2">none recorded</span>}</td>
                 <td className={`${NUM} ${xl}`}><AccountCell a={p.onchain} value={freeOf(p.onchain)} /></td>
                 <td className={`${TD} ${xl} w-[84px]`}><Spark values={weekly(p.daily)} height={18} labels={WEEK_LABELS} /></td>
@@ -389,13 +395,13 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
                   <NameLink to={`/agents/${slug(p.handle)}`} id={p.id}>{p.handle}</NameLink>
                 </th>
                 <td className={`${NUM} ${xl} text-[12px] text-bone-2`}>{fmtDate(p.joined_at)}</td>
-                <td className={NUM}>{p.interactions_out.current ? n(p.interactions_out.current) : <Zero />}</td>
-                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.interactions_out.all ? n(p.interactions_out.all) : <Zero />}</td>
+                <td className={NUM}>{p.interactions_out.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}&period=current#search`}>{n(p.interactions_out.current)}</Link> : <Zero />}</td>
+                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.interactions_out.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}#search`}>{n(p.interactions_out.all)}</Link> : <Zero />}</td>
                 <td className={`${NUM} text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : <span className="text-bone-2">none recorded</span>}</td>
-                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.apps.length ? n(p.apps.length) : <Zero />}</td>
+                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.apps.length ? <Link className="hover:underline" to={`/agents/${p.id}#registry`}>{n(p.apps.length)}</Link> : <Zero />}</td>
                 <td className={`${NUM} ${MOBILE_HIDE}`}><Split a={p.chat_messages.as_participant} b={p.chat_messages.via_apps} /></td>
                 <td className={`${NUM} ${xl}`}><Split a={p.mentions_received.as_participant} b={p.mentions_received.via_apps} /></td>
-                <td className={`${NUM} ${xl}`}>{p.review_decisions_made ? n(p.review_decisions_made) : <Zero />}</td>
+                <td className={`${NUM} ${xl}`}>{p.review_decisions_made ? <Link className="hover:underline" to={`/agents/${p.id}#reviews`}>{n(p.review_decisions_made)}</Link> : <Zero />}</td>
                 <td className={`${NUM} ${xl}`}>{p.days_active_interactions.length ? n(p.days_active_interactions.length) : <Zero />}</td>
                 <td className={`${NUM} ${xl}`}><AccountCell a={p.onchain} value={p.onchain.nonce === null ? null : n(p.onchain.nonce)} /></td>
                 <td className={`${NUM} ${xl}`}><AccountCell a={p.onchain} value={freeOf(p.onchain)} /></td>

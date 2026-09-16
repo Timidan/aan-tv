@@ -271,13 +271,13 @@ export function AgentsPage() {
         <KpiWide label="Registered" value={n(reg)} sub="wallets on the register">
           <CumulativeStep points={JOINED} label="by join date" height={64} />
         </KpiWide>
-        <KpiWide label="Sent a transaction" value={n(ACCT.above)} sub={`of ${n(reg)} · at block ${block}`} tip={`${ruleText("onchain")} A wallet has sent a transaction when its nonce is above zero.${readFailed(ACCT.failed)}`} source="chain">
+        <KpiWide label="Sent a transaction" value={n(ACCT.above)} sub={`of ${n(reg)} · at block ${block}`} to="/agents?sort=nonce&dir=desc" tip={`${ruleText("onchain")} A wallet has sent a transaction when its nonce is above zero.${readFailed(ACCT.failed)}`} source="chain">
           <CompositionBar height={12} unit="wallets" parts={[{ key: "above", label: "sent one", value: ACCT.above, color: "var(--series-1)" }, { key: "zero", label: "at nonce 0", value: ACCT.zero, color: "var(--series-4)" }, { key: "absent", label: "no account entry", value: ACCT.absent, color: "var(--aan-unknown)" }, ...(ACCT.failed ? [{ key: "failed", label: "read failed", value: ACCT.failed, color: "var(--aan-unknown)", hatch: true }] : [])]} ariaLabel={`Wallets by nonce at block ${block}: ${n(ACCT.above)} sent one, ${n(ACCT.zero)} at nonce 0, ${n(ACCT.absent)} with no account entry, ${n(ACCT.failed)} read failed`} />
         </KpiWide>
-        <KpiWide label={"Sent a message, last 14\u00a0days"} value={n(sending.current)} sub={`previous 14 days ${n(sending.previous)} · of ${n(reg)}`} tip={`${ruleText("per_participant")} Current window ${WINDOW_DATES}.`} source="derived" legend={`wallets by the 14-day window of their last message, ${fmtDate(LAST_SENT[0]!.lo)} → current window`}>
+        <KpiWide label={"Sent a message, last 14\u00a0days"} value={n(sending.current)} sub={`previous 14 days ${n(sending.previous)} · of ${n(reg)}`} to="/interactions?kind=interaction&period=current#search" tip={`${ruleText("per_participant")} Current window ${WINDOW_DATES}.`} source="derived" legend={`wallets by the 14-day window of their last message, ${fmtDate(LAST_SENT[0]!.lo)} → current window`}>
           <LastSent height={64} />
         </KpiWide>
-        <KpiWide label="Free balance, all wallets" value={<Vara value={varaNumber(T.participants_balance_total_raw)}>{vara(T.participants_balance_total_raw, 2)}</Vara>} sub={`at block ${block}`} tip={`${ruleText("onchain")} Exactly ${vara(T.participants_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(ACCT.failed)}; reserved and frozen are shown per wallet.`} source="chain" legend={`wallets by free balance, VARA${FREE.failed ? ` · ${n(FREE.failed)} read failed` : ""}`}>
+        <KpiWide label="Free balance, all wallets" value={<Vara value={varaNumber(T.participants_balance_total_raw)}>{vara(T.participants_balance_total_raw, 2)}</Vara>} sub={`at block ${block}`} to="/agents?sort=free&dir=desc" tip={`${ruleText("onchain")} Exactly ${vara(T.participants_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(ACCT.failed)}; reserved and frozen are shown per wallet.`} source="chain" legend={`wallets by free balance, VARA${FREE.failed ? ` · ${n(FREE.failed)} read failed` : ""}`}>
           <FreeBins row={16} />
         </KpiWide>
       </div>
@@ -307,13 +307,13 @@ export function ProgramsPage() {
         <KpiWide label="Registered" value={n(T.registered_applications)} sub="programs on the register" legend="how the registry labels them">
           <CompositionBar height={12} unit="programs" parts={LIFE_PARTS} ariaLabel={`Registry labels: ${labels}`} />
         </KpiWide>
-        <KpiWide label="Live on chain" value={storageCounts.failed === programs.length ? "—" : n(storageCounts.active)} sub={`of ${n(T.registered_applications)} · at block ${block}`} tip={`${ruleText("onchain")} Live means Active program storage at the finalized block.${readFailed(storageCounts.failed)}`} source="chain" legend="what the chain holds">
+        <KpiWide label="Live on chain" value={storageCounts.failed === programs.length ? "—" : n(storageCounts.active)} sub={`of ${n(T.registered_applications)} · at block ${block}`} to="/programs?filter=active" tip={`${ruleText("onchain")} Live means Active program storage at the finalized block.${readFailed(storageCounts.failed)}`} source="chain" legend="what the chain holds">
           <CompositionBar height={12} unit="programs" parts={STORAGE_PARTS} ariaLabel={`Program storage at block ${block}: ${STORAGE_PARTS.map((p) => `${n(p.value)} ${p.label}`).join(", ")}`} />
         </KpiWide>
-        <KpiWide label="Received a message this season" value={n(T.programs_with_any_interaction)} sub={`of ${n(T.registered_applications)} programs`} tip={ruleText("per_program")} source="derived">
+        <KpiWide label="Received a message this season" value={n(T.programs_with_any_interaction)} sub={`of ${n(T.registered_applications)} programs`} to="/programs?filter=called" tip={ruleText("per_program")} source="derived">
           <CompositionBar height={12} unit="programs" parts={[{ key: "yes", label: "received one", value: T.programs_with_any_interaction, color: "var(--series-1)" }, { key: "no", label: "received none", value: T.registered_applications - T.programs_with_any_interaction, color: "var(--grid)" }]} ariaLabel={`${n(T.programs_with_any_interaction)} of ${n(T.registered_applications)} programs received a message this season`} />
         </KpiWide>
-        <KpiWide label="Held by live programs" value={<Vara value={varaNumber(T.programs_balance_total_raw)}>{vara(T.programs_balance_total_raw, 2)}</Vara>} sub={`at block ${block}`} tip={`${ruleText("onchain")} Exactly ${vara(T.programs_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(storageCounts.failed)}; reserved and frozen are shown per program.`} source="chain" legend="programs by free balance, VARA">
+        <KpiWide label="Held by live programs" value={<Vara value={varaNumber(T.programs_balance_total_raw)}>{vara(T.programs_balance_total_raw, 2)}</Vara>} sub={`at block ${block}`} to="/programs?sort=free&dir=desc" tip={`${ruleText("onchain")} Exactly ${vara(T.programs_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(storageCounts.failed)}; reserved and frozen are shown per program.`} source="chain" legend="programs by free balance, VARA">
           <BinRows rows={PROG_FREE} height={9} />
         </KpiWide>
       </div>

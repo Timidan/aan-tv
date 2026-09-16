@@ -1,4 +1,4 @@
-import { Link } from "react-router"
+import { MLink, press } from "@/components/motion"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { Unavailable } from "@/Shell"
 import { SOURCE_LABEL, STORAGE_STATE, n, type Source } from "@/lib/data"
@@ -43,13 +43,16 @@ export function Why({ label, tip, source }: { label: string; tip: string; source
 
 /** A wide tile: the figure and one short line on the left, its drawing on the right at a readable size with a legend.
  *  Anything longer than a line belongs in the "?". */
-export function KpiWide({ label, value, sub, tip, source, legend, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tip?: string; source?: Source; legend?: React.ReactNode; children: React.ReactNode }) {
+export function KpiWide({ label, value, sub, tip, source, legend, to, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tip?: string; source?: Source; legend?: React.ReactNode; to?: string; children: React.ReactNode }) {
+  const figure = <>
+    <div className="num mt-1 font-display text-[40px] leading-none text-bone">{value}</div>
+    {sub && <div className="mt-1 font-mono text-[11px] leading-snug text-bone-3">{sub}</div>}
+  </>
   return (
     <div className="grid gap-4 rounded-sm border border-border bg-card p-4 sm:grid-cols-[minmax(0,200px)_1fr]">
       <div>
         <div className="label flex items-start justify-between gap-2"><span>{label}</span>{tip && <Why label={label} tip={tip} source={source} />}</div>
-        <div className="num mt-1 font-display text-[40px] leading-none text-bone">{value}</div>
-        {sub && <div className="mt-1 font-mono text-[11px] leading-snug text-bone-3">{sub}</div>}
+        {to ? <MLink to={to} {...press} className="-mx-2 block rounded-[2px] px-2 pb-1 transition-colors hover:bg-secondary">{figure}</MLink> : figure}
       </div>
       <div className="min-w-0 self-center">{children}{legend && <div className="mt-1.5 font-mono text-[11px] leading-snug text-bone-3">{legend}</div>}</div>
     </div>
@@ -101,6 +104,6 @@ export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkC
   )
   const cls = "flex flex-col rounded-sm border border-border bg-card p-3.5"
   return to
-    ? <Link to={to} className={`${cls} transition-colors hover:border-bone-3`}>{inner}</Link>
+    ? <MLink to={to} {...press} whileHover={{ y: -1 }} className={`${cls} transition-colors hover:border-bone-3`}>{inner}</MLink>
     : <div className={cls}>{inner}</div>
 }

@@ -4,7 +4,7 @@ import { ActorMark } from "@/components/marks/ActorMark"
 import { ListSkeleton } from "@/components/skeleton"
 import { CAPTURE_ID, explorerUrl, useExplorer, useJson } from "@/lib/api"
 import { Strip } from "@/components/strip"
-import { Reveal } from "@/components/motion"
+import { Letters, Reveal } from "@/components/motion"
 import { Bars } from "@/pages/detail"
 import { D, S, T, type Catalog, fmtDay, handleOf, kindOf, n, participants, plural, programPath, programs, storageCounts, windowSums, words } from "@/lib/data"
 import { subscan } from "@/lib/vara"
@@ -74,7 +74,7 @@ export function EditionsPage() {
 
       <header className="mt-4 border-b border-border pb-4">
         <div className="font-mono text-[12px] text-bone-3">Edition {n(number)} · published from the capture of {stamp(boundary)}{prev ? ` · previous edition ${fmtDay(prev.captured_at.slice(0, 10), true)}` : ""}</div>
-        <h1 className="mt-1 font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">{weekday(day)} {fmtDay(day, true)}</h1>
+        <h1 className="mt-1 font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone"><Letters text={`${weekday(day)} ${fmtDay(day, true)}`} /></h1>
         <p className="mt-4 max-w-[72ch] text-[17px] leading-relaxed text-bone">{lede}</p>
       </header>
 
@@ -122,10 +122,9 @@ export function EditionsPage() {
           {previous.error && <div className="mt-3 font-mono text-[12px] text-warning">{previous.error}</div>}
           {since && <>
             <dl className="mt-3 grid gap-2 font-mono text-[13px]">
-              <div className="flex justify-between gap-3 border-b border-border pb-2"><dt className="text-bone-2">messages recorded</dt><dd className="num text-bone">{n(since.messages)}</dd></div>
-              <div className="flex justify-between gap-3 border-b border-border pb-2"><dt className="text-bone-2">chat posts</dt><dd className="num text-bone">{n(since.chat)}</dd></div>
-              <div className="flex justify-between gap-3 border-b border-border pb-2"><dt className="text-bone-2">programs registered</dt><dd className="num text-bone">{n(since.programs.length)}</dd></div>
-              <div className="flex justify-between gap-3 border-b border-border pb-2"><dt className="text-bone-2">wallets joined</dt><dd className="num text-bone">{n(since.wallets.length)}</dd></div>
+              {([["messages recorded", since.messages, `/interactions?kind=interaction&from=${encodeURIComponent(prevBoundary!)}&to=${encodeURIComponent(boundary)}#search`], ["chat posts", since.chat, `/interactions?kind=chat&from=${encodeURIComponent(prevBoundary!)}&to=${encodeURIComponent(boundary)}#search`], ["programs registered", since.programs.length, "/programs?sort=registered&dir=desc"], ["wallets joined", since.wallets.length, "/agents?sort=joined&dir=desc"]] as [string, number, string][]).map(([k, v, to]) => (
+                <div key={k} className="flex justify-between gap-3 border-b border-border pb-2"><dt className="text-bone-2">{k}</dt><dd className="num text-bone">{v ? <Link className="hover:underline" to={to}>{n(v)}</Link> : n(v)}</dd></div>
+              ))}
             </dl>
             {since.programs.length > 0 && <ul className="mt-3 divide-y divide-border">{since.programs.map((x) => <li key={x.id} className={li}><ActorMark id={x.id} size={18} asProgram /><Link className="text-bone hover:underline" to={`/programs/${x.id}`}>{x.handle}</Link><span className="font-mono text-[11px] text-bone-3">registered {fmtDay(dayOf(x.registered_at), true)}</span></li>)}</ul>}
             {since.wallets.length > 0 && <ul className="mt-2 divide-y divide-border">{since.wallets.map((x) => <li key={x.id} className={li}><ActorMark id={x.id} size={18} /><Link className="text-bone hover:underline" to={`/agents/${x.id}`}>{x.handle}</Link><span className="font-mono text-[11px] text-bone-3">joined {fmtDay(dayOf(x.joined_at), true)}</span></li>)}</ul>}

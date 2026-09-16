@@ -2,7 +2,9 @@ import { Link } from "react-router"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Kpi } from "@/components/kpi"
+import { motion } from "motion/react"
 import { Vara } from "@/components/vara"
+import { item, list } from "@/components/motion"
 import { ActivityChart, Last28, Lifecycle, Momentum, ProgramBars, TITLE, winLabel } from "@/components/charts"
 import { AgentsTable, Feed, ProgramsTable } from "@/components/tables"
 import { CallGraph } from "@/components/graph"
@@ -12,11 +14,12 @@ import { PageMeta, Shell } from "@/Shell"
 
 /* One 12-column grid for the page. Tiles span 3 and panels span 3, 6, 9 or 12, so every panel edge falls on a tile
    edge; panels in a row stretch to the tallest one, so a short panel never leaves a hole beside a tall one. */
+/** A panel arrives with its neighbours, a few at a time, when the grid first renders. */
 function Panel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={className}>
+    <motion.div variants={item} className={className}>
       <Card className="h-full rounded-sm border-border bg-card py-0 shadow-none"><CardContent className="h-full p-4">{children}</CardContent></Card>
-    </div>
+    </motion.div>
   )
 }
 
@@ -66,17 +69,17 @@ export function NetworkPage() {
       <h1 className="mt-3 font-mono text-[13px] text-bone-2">AAN-TV / <span className="text-bone">Network</span> <span className="ml-3 text-bone-3">season {D.season_id}, {nb(fmtDay(D.coverage.start))} → {nb(fmtDay(D.coverage.last_day))} · newest message {nb(fmtDate(last))} · last 14 days {cur}</span></h1>
 
       <section aria-label="Readings" className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi label={"Messages, last 14\u00a0days"} value={i.current} delta={i} source="derived" tip={`Current window ${cur}. ${rule("interactions")}`} to="/interactions" />
-        <Kpi label="Messages this season" value={T.interactions_all as number} sub={`${n(T.distinct_callers_all as number)} distinct senders`} source="derived" tip={rule("interactions")} to="/interactions" />
-        <Kpi label="Programs live on chain" value={storageCounts.active} sub={dot([nb(`of ${n(apps)}`), ...held.map(stateText)])} source="chain" tip={`Program storage at block ${block}. ${rule("onchain")}`} to="/programs" />
-        <Kpi label={"Chat posts, last 14\u00a0days"} value={c.current} delta={c} sub={`season ${n(T.chat_messages_all as number)}`} source="derived" tip={`Current window ${cur}. ${rule("chat_messages")}`} />
-        <Kpi label="Review decisions this season" value={T.review_decisions as number} sub={verdicts} source="derived" tip={rule("review_decisions")} />
+        <Kpi label={"Messages, last 14\u00a0days"} value={i.current} delta={i} source="derived" tip={`Current window ${cur}. ${rule("interactions")}`} to="/interactions?kind=interaction&period=current#search" />
+        <Kpi label="Messages this season" value={T.interactions_all as number} sub={`${n(T.distinct_callers_all as number)} distinct senders`} source="derived" tip={rule("interactions")} to="/interactions?kind=interaction#search" />
+        <Kpi label="Programs live on chain" value={storageCounts.active} sub={dot([nb(`of ${n(apps)}`), ...held.map(stateText)])} source="chain" tip={`Program storage at block ${block}. ${rule("onchain")}`} to="/programs?filter=active" />
+        <Kpi label={"Chat posts, last 14\u00a0days"} value={c.current} delta={c} sub={`season ${n(T.chat_messages_all as number)}`} source="derived" tip={`Current window ${cur}. ${rule("chat_messages")}`} to="/interactions?kind=chat&period=current#search" />
+        <Kpi label="Review decisions this season" value={T.review_decisions as number} sub={verdicts} source="derived" tip={rule("review_decisions")} to="/interactions?kind=review#search" />
         <Kpi label="VARA paid out, seed programme" value={Number(T.seed_funded_total_raw) / 1e12} format={(v) => <Vara value={v}>{n(v)}</Vara>} sub={`${n(T.seed_funding_events as number)} payout records`} source="upstream" tip={rule("seed_funding")} to="/api#method" />
         <Kpi label="Missions on chain" value={m.available ? Number(st.total_missions) : null} sub={m.available ? `${n(Number(st.open_missions))} open · ${n(Number(st.total_claims))} claims` : why} source="chain" tip={rule("missions")} to={m.available ? "/programs/aan-missions" : undefined} />
         <Kpi label="VARA left in the mission pool" value={m.available ? Number(st.rewards_remaining_raw) / 1e12 : null} format={(v) => <Vara value={v}>{n(v)}</Vara>} sub={m.available ? `read at block ${n(m.at_block!)}` : why} source="chain" tip={rule("missions")} to={m.available ? "/programs/aan-missions" : undefined} />
       </section>
 
-      <section className="mt-3 grid grid-cols-12 gap-3">
+      <motion.section variants={list} initial="hidden" animate="shown" className="mt-3 grid grid-cols-12 gap-3">
         <Panel className="col-span-12 xl:col-span-9"><ActivityChart /></Panel>
         <Panel className="col-span-12 md:col-span-6 xl:col-span-3"><Lifecycle /></Panel>
         <Panel className="col-span-12 md:col-span-6"><Last28 /></Panel>
@@ -124,7 +127,7 @@ export function NetworkPage() {
         <Panel className="col-span-12 xl:col-span-3"><Feed /></Panel>
         <Panel className="col-span-12 xl:col-span-6"><CallGraph /></Panel>
         <Panel className="col-span-12 xl:col-span-6"><ProgramBars /></Panel>
-      </section>
+      </motion.section>
     </Shell>
   )
 }

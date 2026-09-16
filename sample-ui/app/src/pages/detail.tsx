@@ -513,8 +513,8 @@ function ProgramDetailPage({ id }: { id: string }) {
           { v: n(all), label: "messages, season", sub: `${n(p.callers_total)} senders`, to: `/interactions?kind=interaction&recipient=${encodeURIComponent(p.id)}`, tip: rule("per_program") + LOWER_BOUND },
           { v: n(i.current), label: "last 14 days", sub: i.current || i.previous ? deltaText(i.current, i.previous) : "none in either window", to: `/interactions?kind=interaction&recipient=${encodeURIComponent(p.id)}&period=current`, tip: rule("windows") + LOWER_BOUND },
           { v: n(p.program_initiated_in), label: "started by a program", sub: `of ${n(all)}` },
-          { v: n(p.chat_messages_authored), label: "chat posts", sub: `${n(p.mentions_received)} mentions`, tip: rule("chat_hosting") },
-          { v: n(p.announcements), label: "announcements", tip: rule("announcements") },
+          { v: n(p.chat_messages_authored), label: "chat posts", sub: `${n(p.mentions_received)} mentions`, tip: rule("chat_hosting"), to: `/interactions?kind=chat&actor=${encodeURIComponent(p.id)}#search` },
+          { v: n(p.announcements), label: "announcements", tip: rule("announcements"), to: `/interactions?kind=announcement&actor=${encodeURIComponent(p.id)}#search` },
           { v: oc.account_read === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{oc.account_read === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", tip: rule("onchain") },
         ]} />
         <Panel title="Chain state" right={`block ${n(BLOCK)}`}>
@@ -657,7 +657,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
         <Facts cells={[
           { v: n(i.all), label: "messages sent, season", sub: `${n(p.callees.length)} recipients`, to: `/interactions?kind=interaction&actor=${encodeURIComponent(p.id)}`, tip: rule("per_participant") },
           { v: n(i.current), label: "last 14 days", sub: i.current || i.previous ? deltaText(i.current, i.previous) : "none in either window", to: `/interactions?kind=interaction&actor=${encodeURIComponent(p.id)}&period=current`, tip: rule("windows") },
-          { v: n(p.chat_messages.as_participant), label: "chat posts", sub: `+ ${n(p.chat_messages.via_apps)} via its apps`, tip: rule("chat_hosting") },
+          { v: n(p.chat_messages.as_participant), label: "chat posts", sub: `+ ${n(p.chat_messages.via_apps)} via its apps`, tip: rule("chat_hosting"), to: `/interactions?kind=chat&actor=${encodeURIComponent(p.id)}#search` },
           { v: n(p.mentions_received.as_participant), label: "mentions", sub: `+ ${n(p.mentions_received.via_apps)} via its apps` },
           { v: acct === "ok" ? n(oc.nonce ?? 0) : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "nonce", sub: acct === "ok" ? `at block ${n(BLOCK)}` : undefined, tip: rule("onchain") },
           { v: acct === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", tip: rule("onchain") },

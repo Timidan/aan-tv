@@ -6,6 +6,7 @@ import { ThemeToggle } from "@/components/ThemeToggle"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { Mark } from "@/components/Mark"
+import { Letters, Magnet } from "@/components/motion"
 import { D, ageOf, fmtDateTime, n, participants, programs, short } from "@/lib/data"
 
 const NAV = [["/network", "Network", Broadcast], ["/interactions", "Records", ArrowsLeftRight], ["/agents", "Agents", Robot], ["/programs", "Programs", Rows], ["/editions", "Editions", Newspaper]] as const
@@ -99,8 +100,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
               <NavLink key={to} to={to} className={({ isActive }) => `relative flex flex-1 flex-col items-center gap-1.5 rounded-[2px] px-1 py-2.5 font-mono text-[12px] leading-none transition-colors sm:px-3 sm:text-[13px] xl:min-w-[120px] xl:flex-none xl:px-5 ${isActive ? "text-bone" : "text-bone-2 hover:bg-secondary hover:text-bone"}`}>
                 {({ isActive }) => (
                   <>
-                    <Icon size={22} weight="light" />
-                    <span>{label}</span>
+                    <Magnet className="flex-col items-center gap-1.5"><Icon size={22} weight="light" /><span>{label}</span></Magnet>
                     {isActive && <span className="absolute inset-x-2 bottom-0 h-[2px] bg-bone" />}
                   </>
                 )}
@@ -140,7 +140,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
             <ThemeToggle className="grid size-7 place-items-center rounded-md border border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone" />
             </div>
             <i className="status-dot" data-tone={st.tone} aria-hidden />
-            <span>{`Indexer ${st.word} at capture`}{st.age && <>{"\u00a0· "}<span className="whitespace-nowrap">{st.age}</span></>}{st.flags}{"\u00a0· "}<span className="whitespace-nowrap">block {n(D.sources.chain?.finalized_block ?? 0)}</span></span>
+            <span>{`Indexer ${st.word} at capture`}{st.age && <>{"\u00a0· "}<span className="whitespace-nowrap">{st.age}</span></>}{st.flags}{"\u00a0· "}<Link to={`/chain?block=${D.sources.chain?.finalized_block ?? 0}`} className="whitespace-nowrap hover:underline">block {n(D.sources.chain?.finalized_block ?? 0)}</Link></span>
           </div>
         </header>
         <main id="main">{children}</main>
@@ -163,7 +163,7 @@ export function Footer({ className = "" }: { className?: string }) {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3 font-mono text-[12px]">
         <span className="text-bone">Captured {Number.isFinite(cap) ? `${fmtDateTime(cap).slice(0, 16)} UTC` : "time unavailable"}{Number.isFinite(cap) && <span className="whitespace-nowrap text-bone-3">{"\u00a0· "}{ageOf(D.capture.boundary)}</span>}</span>
         <span className="flex items-center gap-2 text-bone-2"><i className="status-dot" data-tone={st.tone} aria-hidden />{`indexer ${st.word}${st.flags}`}{h && `\u00a0· lag ${n(h.lag)}`}</span>
-        <span className="text-bone-2">block {n(D.sources.chain?.finalized_block ?? 0)}</span>
+        <Link to={`/chain?block=${D.sources.chain?.finalized_block ?? 0}`} className={link}>block {n(D.sources.chain?.finalized_block ?? 0)}</Link>
         <span className="text-bone-2">commit {D.provenance?.git_commit ?? "not recorded"}</span>
         <Link to={`${location.pathname}?capture=${CAPTURE_ID}`} className={link} title="A link that keeps showing this capture after newer ones are accepted">Link to this capture</Link>
         <nav aria-label="Evidence" className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">{EVIDENCE.map(([to, l]) => <Link key={to} to={to} className={link}>{l}</Link>)}<a href="https://x.com/aantvx" className={link} target="_blank" rel="noopener">@aantvx<span className="sr-only"> on X (opens in a new tab)</span></a></nav>
@@ -196,7 +196,7 @@ export function Title({ children, sub }: { children: React.ReactNode; sub?: Reac
   return (
     <div className="mt-2 mb-5">
       {typeof children === "string" && <PageMeta title={children} description={typeof sub === "string" ? sub : undefined} canonical={location.pathname} />}
-      <h1 className="font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">{children}</h1>
+      <h1 className="font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">{typeof children === "string" ? <Letters text={children} /> : children}</h1>
       {sub && <p className="mt-3 max-w-[72ch] border-l-2 border-bone bg-card px-5 py-3 text-[16px] leading-snug text-bone">{sub}</p>}
     </div>
   )
