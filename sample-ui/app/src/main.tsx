@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router'
 import './index.css'
 import { initializeData } from './lib/data'
 import { CAPTURE_ID, fetchJson, setCapture } from './lib/api'
+import { BootSkeleton } from './components/skeleton'
 
 function Bootstrap() {
   const [App, setApp] = useState<ComponentType|null>(null)
@@ -24,6 +25,7 @@ function Bootstrap() {
     return () => {active=false}
   }, [])
   if (App) return <BrowserRouter><App /></BrowserRouter>
-  return <main className="mx-auto max-w-xl p-8"><h1 className="text-3xl">AAN-TV</h1><p className="mt-4" role={error?'alert':'status'}>{error || 'Loading the capture…'}</p>{error && (location.search.includes('capture=') ? <a className="mt-4 block underline" href={location.pathname}>View the latest capture instead</a> : <button className="mt-4 underline" onClick={()=>location.reload()}>Retry data connection</button>)}</main>
+  if (!error) return <BootSkeleton />
+  return <main className="mx-auto max-w-xl p-8"><h1 className="text-3xl">AAN-TV</h1><p className="mt-4" role="alert">{error}</p>{location.search.includes('capture=') ? <a className="mt-4 block underline" href={location.pathname}>View the latest capture instead</a> : <button className="mt-4 underline" onClick={()=>location.reload()}>Retry data connection</button>}</main>
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Bootstrap /></StrictMode>)

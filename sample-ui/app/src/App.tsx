@@ -1,6 +1,7 @@
 import { Link, Navigate, Route, Routes, useLocation, useNavigationType } from "react-router"
 import { Component, Suspense, lazy, useEffect, type ReactNode } from "react"
 import { Crumb, PageMeta, Shell, Title, Unavailable } from "@/Shell"
+import { PageSkeleton } from "@/components/skeleton"
 import { MotionConfig } from "motion/react"
 import { Landing } from "@/pages/Landing"
 
@@ -16,7 +17,6 @@ const ChainPage = lazy(() => import("@/pages/Chain").then(m => ({ default: m.Cha
 const EditionsPage = lazy(() => import("@/pages/Editions").then((m) => ({ default: m.EditionsPage })))
 // The motion comparison is an internal reference: it exists in development only and never ships.
 const MotionSamples = import.meta.env.DEV ? lazy(() => import("@/pages/samples/Motion").then((m) => ({ default: m.MotionSamples }))) : null
-const ProgramSamples = import.meta.env.DEV ? lazy(() => import("@/pages/samples/Program").then((m) => ({ default: m.ProgramSamples }))) : null
 const InteractionPage = lazy(() => import("@/pages/detail").then((m) => ({ default: m.InteractionPage })))
 
 /** New navigations start at the top; back and forward keep where the reader was. */
@@ -87,7 +87,7 @@ export default function App() {
     <>
       <ScrollTop />
       {/* every Motion move in the app resolves at once when the reader asks for reduced motion */}
-      <MotionConfig reducedMotion="user"><RouteBoundary><Suspense fallback={<div className="px-[clamp(16px,2.5vw,40px)] py-8 font-mono text-[13px] text-bone-2">loading</div>}>
+      <MotionConfig reducedMotion="user"><RouteBoundary><Suspense fallback={<Shell wide={false}><PageSkeleton /></Shell>}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/network" element={<NetworkPage />} />
@@ -101,7 +101,6 @@ export default function App() {
           <Route path="/method" element={<MethodRedirect />} />
           <Route path="/chain" element={<ChainPage />} />
           {MotionSamples && <Route path="/samples/motion" element={<MotionSamples />} />}
-          {ProgramSamples && <Route path="/samples/program" element={<ProgramSamples />} />}
           {/* surfaces the previous site published; each lands where that content now lives */}
           <Route path="/corrections" element={<Navigate replace to="/api#corrections" />} />
           <Route path="/dispute" element={<Navigate replace to="/api#corrections" />} />

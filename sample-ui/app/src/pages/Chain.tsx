@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router"
 import { Crumb, Ext, KV, Note, PageMeta, Section, Shell, Unavailable } from "@/Shell"
 import { subscan } from "@/lib/vara"
+import { ListSkeleton } from "@/components/skeleton"
 import { useJson } from "@/lib/api"
 import { n } from "@/lib/data"
 
@@ -37,7 +38,7 @@ export function ChainPage() {
     </form>
     <div className="mt-5">
       <Section n={1} id="status" title="Recorded ranges" hint="available independent chain evidence">
-        {status.loading && <p className="font-mono text-[13px] text-bone-2">Loading recorded chain status…</p>}
+        {status.loading && <ListSkeleton rows={3} />}
         {status.error && <Unavailable what="Chain status unavailable" why={status.error} />}
         {status.data && <>
           <p className="mb-3 text-sm text-bone-2">{recordedItems.length ? `${n(recordedItems.length)} recorded finalized ${recordedItems.length === 1 ? "block" : "blocks or ranges"}: ${recordedList}; every other block is unrecorded.` : "No finalized block range is recorded; every block is unrecorded."}</p>
@@ -52,7 +53,7 @@ export function ChainPage() {
         {!block && <Note>Choose a recorded range endpoint or enter a block number above.</Note>}
         {rawBlock && !block && <Unavailable what="Unreadable block number" why="The block query must be a decimal finalized block number." />}
         {block && <p className="mb-2 font-mono text-[12px] text-bone-2">block {n(Number(block))} · <Ext className="hover:underline" href={subscan.block(block)}>Subscan</Ext></p>}
-        {events.loading && <p className="font-mono text-[13px] text-bone-2">Loading recorded events for block {n(Number(block))}…</p>}
+        {events.loading && <ListSkeleton rows={4} />}
         {events.error && <Unavailable what="Recorded events unavailable" why={events.error} />}
         {events.data && !eventRows.length && (recorded === false
           ? <Unavailable what={`Block ${n(Number(block))} is outside AAN-TV's recorded chain ranges`} why={`no chain evidence was captured for it; recorded blocks: ${recordedList || "none"}. The public block page is on Subscan.`} />

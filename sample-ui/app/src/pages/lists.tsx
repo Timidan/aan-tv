@@ -11,6 +11,7 @@ import { Crumb, Ext, KV, Note, Shell, SourceTag, Title } from "@/Shell"
 import { downloadCsv } from "@/lib/export"
 import { subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
+import { ListSkeleton } from "@/components/skeleton"
 import { D, S, STORAGE_PARTS, T, captureLine, rule as ruleText, fmtDate, fmtDateTime, handleOf, n, participants, programs, storageCounts, vara, windowSums } from "@/lib/data"
 
 type Kind = "interaction" | "chat" | "review" | "announcement"
@@ -75,7 +76,7 @@ export function InteractionsPage() {
         {query && <button className={btn} onClick={()=>setParams({})}>Clear filters</button>}
       </div>
       {(params.get('from') || params.get('to')) && <Note>UTC range: {params.get('from')??'start'} ≤ timestamp &lt; {params.get('to')??'capture end'}</Note>}
-      {loading && <p role="status">Loading records…</p>}
+      {loading && <ListSkeleton />}
       {error && <p role="alert" className="text-warning">{error}</p>}
       {data && <>
         <div className="flex flex-wrap justify-between gap-3 font-mono text-sm"><p>{n(data.total)} matching records · {n(data.items.length)} on this page</p><button className={btn} onClick={()=>downloadCsv('aan-tv-records-page.csv',data.items.map(x=>({id:x.id,kind:x.kind,time:fmtDateTime(x.ts),block:x.block??'',source_json:JSON.stringify(x.raw)})),[captureLine(),`capture ${data.capture_id}`,`filters ${query}`,`this page only; ${data.total} total matching`])}>Export this page CSV</button><span className="text-bone-3">every matching row is in the <a className="underline" href={explorerUrl('/download/inputs.tar.gz')}>raw input pack</a></span></div>

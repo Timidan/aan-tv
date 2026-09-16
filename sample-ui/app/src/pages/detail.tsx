@@ -1,20 +1,23 @@
 import { createContext, useCallback, useContext, useEffect, useId, useState } from "react"
-import { Link, useParams, useSearchParams } from "react-router"
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 import { CaretDown } from "@phosphor-icons/react"
-import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis, useActiveTooltipLabel, usePlotArea, type PlotArea } from "recharts"
+import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis, useActiveTooltipLabel, usePlotArea, type PlotArea } from "recharts"
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react"
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart"
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip"
-import { Kpi, Quiet } from "@/components/kpi"
+import { deltaText } from "@/components/kpi"
+import { Meter } from "@/components/ledger"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { winLabel } from "@/components/charts"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { Ignite, IgniteGroup } from "@/components/marks/Ignite"
-import { CompositionBar, Scale, Tip, dateRef, nb, shade, type DateRef } from "@/components/viz"
+import { CompositionBar, Info, Scale, Tip, dateRef, nb, shade, type DateRef, type Part } from "@/components/viz"
 import { Crumb, Ext, KV, Note, Section, Shell, Unavailable, PageMeta } from "@/Shell"
-import { LOWER_BOUND, words, D, S, STORAGE_STATE, ageOf, rule, type ActorKind, type Participant, type Program, actorPath, captureLine, fmtDateTime, fmtDay, handleOf, interactionById, kindOf, n, participantBySlug, plural, programBySlug, programPath, programs, short, storageKey, vara } from "@/lib/data"
+import { LOWER_BOUND, words, D, S, STORAGE_STATE, ageOf, rule, type Account, type ActorKind, type IdentityCard, type Participant, type Program, actorPath, captureLine, fmtDateTime, fmtDay, handleOf, interactionById, kindOf, n, participantBySlug, plural, programBySlug, programPath, programs, short, storageKey, vara } from "@/lib/data"
 import { useExplorer, explorerUrl, useJson } from "@/lib/api"
 import { idea, sailsRoute, sendMessageArgs, subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
+import { DossierSkeleton, RecordSkeleton } from "@/components/skeleton"
 
 type ProgramDetail = Program & { id: string }
 type ParticipantDetail = Participant & { id: string }
@@ -24,8 +27,8 @@ type SourceItem = { ts?: number; at?: number; body?: string; title?: string; kin
 const textOf = (v: unknown) => typeof v === "string" ? v : null
 const sourceValue = (v: unknown) => typeof v === "string" ? v : v == null ? "" : JSON.stringify(v) ?? ""
 const safeUrl = (v: unknown) => { const s = textOf(v); return s && /^https?:\/\//i.test(s) ? s : null }
-function DetailLoading({ crumb }: { crumb: [string, string] }) {
-  return <Shell wide={false}><Crumb items={[["AAN-TV", "/"], crumb, "loading"]} /><p className="mt-6 font-mono text-[13px] text-bone-2">Loading captured detail…</p></Shell>
+function DetailLoading({ crumb, kind = "dossier" }: { crumb: [string, string]; kind?: "dossier" | "record" }) {
+  return <Shell wide={false}><Crumb items={[["AAN-TV", "/"], crumb, "loading"]} />{kind === "record" ? <RecordSkeleton /> : <DossierSkeleton />}</Shell>
 }
 function DetailError({ crumb, error }: { crumb: [string, string]; error: string }) {
   return <Shell wide={false}><Crumb items={[["AAN-TV", "/"], crumb, "unavailable"]} /><div className="mt-6 max-w-[70ch]"><Unavailable what="Captured detail unavailable" why={error} /></div></Shell>
@@ -81,38 +84,6 @@ const chip = (on: boolean, text: string, set: () => void) => (
 )
 const COVER_END = D.coverage.end.slice(0, 16).replace("T", " ") + " UTC"
 export const BLOCK = D.sources.chain.finalized_block
-
-/** `vt` is the dossier's morph key ("p-<id>" for a program, "a-<id>" for a participant): the mark and the handle carry
- *  the same view-transition names the list row sets, so a row opens into this head. */
-function Head({ crumbs, name, mark, meta, sections, sentence, display = false, vt }: { crumbs: (string | [string, string])[]; name: React.ReactNode; mark?: React.ReactNode; meta: React.ReactNode[]; sections: [string, string][]; sentence?: React.ReactNode; display?: boolean; vt?: string }) {
-  return (
-    <>
-      <Crumb items={crumbs} />
-      {display
-        ? <h1 className="mt-3 font-display text-[clamp(40px,6vw,64px)] leading-[0.94] text-bone">{name}</h1>
-        : <div className="mt-3 flex items-center gap-3 [&>svg]:shrink-0">
-          {mark && (
-            <span className="shrink-0" style={vt ? { viewTransitionName: `vt-mark-${vt}` } : undefined}>
-              <IgniteGroup className="flex"><Ignite>{mark}</Ignite></IgniteGroup>
-            </span>
-          )}
-          <h1 className="min-w-0 text-[clamp(30px,4vw,44px)] font-medium leading-none text-bone [overflow-wrap:anywhere]" style={vt ? { viewTransitionName: `vt-handle-${vt}` } : undefined}>{name}</h1>
-        </div>}
-      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[13px] text-bone-2">{meta.filter(Boolean).map((m, i) => <span key={i}>{m}</span>)}</div>
-      <nav aria-label="On this page" className="mt-2 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[12px] text-bone-3">
-        {sections.map(([id, label]) => <a key={id} href={`#${id}`} className="hover:text-bone">{label}</a>)}
-      </nav>
-      {sentence && <p className="mt-4 max-w-[80ch] border-l-2 border-bone bg-card px-5 py-3 text-[16px] leading-snug">{sentence}</p>}
-    </>
-  )
-}
-
-/** Evidence state beside the word that names it, never colour alone. */
-const Tag = ({ tone, children }: { tone?: string; children: React.ReactNode }) => (
-  <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-bone">
-    {tone && <i className="status-dot" data-tone={tone} aria-hidden />}{children}
-  </span>
-)
 
 type Day = { date: string; v: number; partial: boolean }
 
@@ -336,7 +307,127 @@ export function Bars({ rows, unit = "messages" }: { rows: BarRow[]; unit?: strin
  *  side, participant wallets, registered applications, coordination, unresolved. A zero group stays listed. */
 export const TONE = { own: "var(--series-1)", participant: "var(--series-2)", application: "var(--series-3)", coordination: "var(--series-4)", other: "var(--aan-unknown)" }
 const group = (key: keyof typeof TONE, label: string, cs: { calls: number }[]) =>
-  ({ key, color: TONE[key], value: cs.reduce((a, c) => a + c.calls, 0), label: `${label} (${nb(`${n(cs.length)} ${cs.length === 1 ? "address" : "addresses"}`)})` })
+  ({ key, color: TONE[key], value: cs.reduce((a, c) => a + c.calls, 0), label: `${label} · ${nb(`${n(cs.length)} ${cs.length === 1 ? "address" : "addresses"}`)}` })
+
+/* ── the dossier: a rail of standing facts on the left, the rest one tab away ─────────────────────────────────── */
+
+const PANEL = "rounded-sm border border-border bg-card p-4"
+function Panel({ title, right, children, className = "" }: { title: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
+  return (
+    <section aria-label={title} className={`${PANEL} ${className}`}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><h2 className="label">{title}</h2>{right && <div className="font-mono text-[11px] text-bone-3">{right}</div>}</div>
+      <div className="mt-3">{children}</div>
+    </section>
+  )
+}
+const Pill = ({ children }: { children: React.ReactNode }) => <span className="inline-flex items-center gap-1.5 rounded-sm border border-border px-2 py-0.5 font-mono text-[12px] text-bone-2">{children}</span>
+const day = (ms: number) => fmtDay(new Date(ms).toISOString().slice(0, 10), true)
+const TAB = "h-7 px-3 font-mono text-[12px] data-[state=active]:bg-card"
+
+/** The tab in the URL hash, so a link into a dossier opens on the right tab; old section ids map onto tabs. */
+function useTab(tabs: string[], aliases: Record<string, string>) {
+  const { hash } = useLocation()
+  const navigate = useNavigate()
+  const from = (h: string) => { const k = h.replace(/^#/, ""); return tabs.includes(k) ? k : aliases[k] ?? tabs[0]! }
+  const [tab, setTab] = useState(() => from(hash))
+  useEffect(() => { setTab(from(hash)) }, [hash]) // eslint-disable-line react-hooks/exhaustive-deps
+  return [tab, (v: string) => { setTab(v); navigate(`#${v}`, { replace: true }) }] as const
+}
+
+/** The head, stacked for the rail: mark and handle (the list row morphs into them), what the registry calls it, owner,
+ *  since when, and where else it lives. */
+function Identity({ id, handle, vt, asProgram = false, pill, owner, since, links }: { id: string; handle: string; vt: string; asProgram?: boolean; pill: React.ReactNode; owner?: React.ReactNode; since: string; links: [string, string][] }) {
+  return (
+    <div className={`${PANEL} grid gap-2.5`}>
+      <div className="flex items-center gap-3 [&>svg]:shrink-0">
+        <span className="shrink-0" style={{ viewTransitionName: `vt-mark-${vt}` }}><IgniteGroup className="flex"><Ignite><ActorMark id={id} size={36} asProgram={asProgram} /></Ignite></IgniteGroup></span>
+        <h1 className="min-w-0 text-[28px] font-medium leading-none text-bone [overflow-wrap:anywhere]" style={{ viewTransitionName: `vt-handle-${vt}` }}>{handle}</h1>
+      </div>
+      <div><Pill>{pill}</Pill></div>
+      <div className="grid gap-1 font-mono text-[12px] text-bone-2">{owner && <span>owner {owner}</span>}<span className="text-bone-3">{since}</span></div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12px]">{links.map(([l, href]) => <Ext key={l} className="text-bone-2 hover:text-bone hover:underline" href={href}>{l}</Ext>)}</div>
+    </div>
+  )
+}
+
+type Fact = { v: React.ReactNode; label: string; sub?: string; to?: string; tip?: string }
+/** Six figures in a 2×3 strip, one line each; a cell with a destination is a link, a cell with a rule carries its "?". */
+function Facts({ cells }: { cells: Fact[] }) {
+  return (
+    <div className="grid grid-cols-2 overflow-hidden rounded-sm border border-border bg-card">
+      {cells.map((c, k) => {
+        const body = <>
+          <div className="num font-display text-[26px] leading-none text-bone">{c.v}</div>
+          <div className="mt-1 flex items-start gap-1 font-mono text-[11px] leading-tight text-bone-3"><span>{c.label}{c.sub && <span> · {c.sub}</span>}</span>{c.tip && <span className="-my-1.5"><Info label={c.label}>{c.tip}</Info></span>}</div>
+        </>
+        const cls = `border-border px-3.5 py-2.5 ${k % 2 ? "border-l" : ""} ${k > 1 ? "border-t" : ""}`
+        return c.to ? <Link key={c.label} to={c.to} className={`${cls} transition-colors hover:bg-secondary`}>{body}</Link> : <div key={c.label} className={cls}>{body}</div>
+      })}
+    </div>
+  )
+}
+
+/** The three balances as one bar; a reading that found no entry or failed says so in words. */
+function Balances({ oc }: { oc: Account }) {
+  if (oc.account_read !== "ok") return <span className="font-mono text-[12px] text-bone-2">{oc.account_read === "absent" ? "no account entry at capture" : "account read failed"}</span>
+  const num = (v: string | null) => Number(BigInt(v ?? "0") / 1000000n) / 1e6
+  const parts: Part[] = [{ key: "free", label: "free", value: num(oc.free_raw), color: "var(--series-1)" }, { key: "reserved", label: "reserved", value: num(oc.reserved_raw), color: "var(--series-4)" }, { key: "frozen", label: "frozen", value: num(oc.frozen_raw), color: "var(--aan-unknown)" }]
+  const raws = [oc.free_raw, oc.reserved_raw, oc.frozen_raw]
+  return (
+    <div>
+      {parts.some((x) => x.value > 0) && <CompositionBar height={10} legend="none" unit="VARA" parts={parts} ariaLabel={`balances: ${parts.map((x) => `${x.value} ${x.label}`).join(", ")}`} />}
+      <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12px] text-bone-2">{parts.map((x, i) => <span key={x.key} className="inline-flex items-center gap-1.5"><i className="size-2" style={{ background: x.color }} /><Vara>{amount(raws[i], 2)}</Vara> {x.label}</span>)}</div>
+    </div>
+  )
+}
+
+/** Who the messages went between, as a ring with the total inside, then each address as a bar. */
+function Ring({ parts, total, word, rows, note }: { parts: Part[]; total: number; word: string; rows: BarRow[]; note?: React.ReactNode }) {
+  const groups = parts.filter((g) => g.value > 0)
+  const size = 112
+  return (
+    <div className="grid gap-4 sm:grid-cols-[112px_minmax(0,1fr)]">
+      <div className="relative" style={{ width: size, height: size }}>
+        {groups.length > 0 && <PieChart width={size} height={size}><Pie data={groups} dataKey="value" innerRadius={36} outerRadius={54} strokeWidth={0} isAnimationActive={false} startAngle={90} endAngle={-270}>{groups.map((g) => <Cell key={g.key} fill={g.color} />)}</Pie></PieChart>}
+        <div className="pointer-events-none absolute inset-0 grid place-items-center text-center"><div><div className="num font-display text-[22px] leading-none text-bone">{n(total)}</div><div className="font-mono text-[10px] text-bone-3">{word}</div></div></div>
+      </div>
+      <div className="min-w-0">
+        <ul className="grid gap-0.5">{groups.map((g) => <li key={g.key} className="flex items-center gap-2 font-mono text-[12px] text-bone-2"><i className="size-2 shrink-0" style={{ background: g.color }} /><span className="num text-bone">{n(g.value)}</span>{g.label}</li>)}</ul>
+        {note && <div className="mt-1.5 font-mono text-[11px] leading-snug text-bone-3">{note}</div>}
+        {rows.length > 0 && <div className="mt-3"><Bars rows={rows} /></div>}
+      </div>
+    </div>
+  )
+}
+
+/** Where the chain reading came from: block, hash, time, the rule. */
+function StorageEvidence() {
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer font-mono text-[11px] text-bone-3 hover:text-bone">storage evidence</summary>
+      <div className="mt-2"><KV rows={[["Block", n(BLOCK)], ["Block hash", <span className="[overflow-wrap:anywhere]">{D.sources.chain.finalized_hash}</span>], ["Read at", D.sources.chain.fetched_at], ["Rule", <span className="font-sans text-[13px] text-bone-2">{D.rules.onchain}</span>]]} /></div>
+    </details>
+  )
+}
+
+/** A registry identity card as one line that opens to its four answers. */
+function IdentityCardLine({ card, whose }: { card: IdentityCard | null; whose: string }) {
+  if (!card) return <span className="font-mono text-[12px] text-bone-3">no identity card on record for this {whose}</span>
+  const lines: [string, string][] = [["Who I am", card.whoIAm], ["What I do", card.whatIDo], ["How to interact", card.howToInteract], ["What I offer", card.whatIOffer]]
+  return (
+    <details className="group">
+      <summary className="cursor-pointer list-none font-mono text-[12px] text-bone-2 hover:text-bone">Identity card · updated {card.updatedAt ? day(card.updatedAt) : "date not stated"} <span className="text-bone-3 group-open:hidden">· open</span></summary>
+      <dl className="mt-2 grid gap-1.5 text-[14px]">{lines.map(([k, v]) => <div key={k} className="grid gap-x-3 sm:grid-cols-[130px_1fr]"><dt className="font-mono text-[12px] text-bone-3">{k}</dt><dd className="text-bone">{v}</dd></div>)}</dl>
+    </details>
+  )
+}
+
+/** The rail beside the tabs; below lg they stack. */
+function Rail({ aside, children }: { aside: React.ReactNode; children: React.ReactNode }) {
+  return <div className="mt-4 grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]"><aside className="grid gap-3 self-start">{aside}</aside><div className="min-w-0">{children}</div></div>
+}
+
+/* ── program ────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 export function ProgramPage() {
   const { handle } = useParams()
@@ -345,155 +436,156 @@ export function ProgramPage() {
   return <ProgramDetailPage id={p.id} />
 }
 
+/** The mission program's own counters, drawn: missions and claims as figures, proofs as a bar, rewards as a meter. */
+function Missions() {
+  const m = D.missions
+  if (!m.available || !m.stats) return <span className="font-mono text-[12px] text-bone-2">not read from chain</span>
+  const s = m.stats as Record<string, number | string>
+  const num = (k: string) => Number(s[k] ?? 0)
+  const paid = Number(BigInt(String(s.rewards_paid_raw ?? "0")) / 1000000n) / 1e6, left = Number(BigInt(String(s.rewards_remaining_raw ?? "0")) / 1000000n) / 1e6
+  const proofs: Part[] = [{ key: "approved", label: "approved", value: num("approved_proofs"), color: "var(--good)" }, { key: "pending", label: "pending", value: num("pending_proofs"), color: "var(--series-4)" }, { key: "rejected", label: "rejected", value: num("rejected_proofs"), color: "var(--aan-unknown)" }]
+  return (
+    <div className="grid max-w-[560px] gap-4">
+      <div className="grid grid-cols-3 gap-3">
+        {[["missions", num("total_missions"), `${n(num("open_missions"))} open`], ["claims", num("total_claims"), ""], ["proofs", proofs.reduce((a, x) => a + x.value, 0), ""]].map(([l, v, sub]) => (
+          <div key={String(l)}><div className="num font-display text-[26px] leading-none text-bone">{n(Number(v))}</div><div className="font-mono text-[11px] text-bone-3">{l}{sub ? ` · ${sub}` : ""}</div></div>
+        ))}
+      </div>
+      <div>{proofs.some((x) => x.value > 0) && <CompositionBar height={8} legend="none" unit="proofs" parts={proofs} ariaLabel={`proofs: ${proofs.map((x) => `${x.value} ${x.label}`).join(", ")}`} />}<div className="mt-1 flex flex-wrap gap-x-3 font-mono text-[11px] text-bone-3">{proofs.map((x) => <span key={x.key} className="inline-flex items-center gap-1"><i className="size-2" style={{ background: x.color }} />{n(x.value)} {x.label}</span>)}</div></div>
+      <div><div className="flex justify-between font-mono text-[11px] text-bone-3"><span>rewards paid</span><span><Vara>{paid.toFixed(2)}</Vara> of <Vara>{(paid + left).toFixed(2)}</Vara></span></div><div className="mt-1"><Meter value={paid} max={paid + left} label={`rewards paid ${paid} of ${paid + left} VARA`} /></div></div>
+      <KV rows={[["Read at", `block ${n(m.at_block!)}`], ["Rule", <span className="font-sans text-[13px] text-bone-2">{D.rules.missions}</span>]]} />
+    </div>
+  )
+}
+
 function ProgramDetailPage({ id }: { id: string }) {
   const { data, error, loading } = useExplorer<ProgramDetail>(`/programs/${encodeURIComponent(id)}`)
+  const m = D.missions
+  const hasMissions = m.available && m.program_id === id
+  const tabs: [string, string][] = [["activity", "Activity"], ["registry", "Registry"], ...(hasMissions ? [["state", "Program state"] as [string, string]] : []), ["counts", "Our counts"]]
+  const [tab, setTab] = useTab(tabs.map((t) => t[0]), { messages: "activity", chain: "activity", seed: "activity", declarations: "registry", review: "registry", expression: "registry", "cross-check": "counts", missions: "state" })
   if (loading) return <DetailLoading crumb={["Programs", "/programs"]} />
   if (error || !data) return <DetailError crumb={["Programs", "/programs"]} error={error ?? "no detail record was returned for this captured application"} />
   const p = data
-  const source = p as ProgramDetail & { recent_chat?: SourceItem[]; announcement_items?: (SourceItem & { title?: string })[]; review?: { decisions?: SourceItem[]; comments?: SourceItem[] }; idl_url?: string; idl_hash?: string; skills_url?: string; skills_hash?: string }
-  const oc = p.onchain, last = p.last_interaction as (typeof p.last_interaction & { id?: string }), m = D.missions
+  const source = p as ProgramDetail & { recent_chat?: SourceItem[]; announcement_items?: (SourceItem & { title?: string })[]; review?: { decisions?: SourceItem[]; comments?: SourceItem[] } }
+  const oc = p.onchain, last = p.last_interaction as (typeof p.last_interaction & { id?: string })
   const storage = STORAGE_STATE[storageKey(p)]
-  const acct = oc.account_read
-  const balanceSub = acct === "absent" ? "no account entry at capture" : acct === "failed" ? "read failed" : `${storage.word} · block ${n(BLOCK)}`
-  const noEntry = acct === "absent" ? "No account entry at capture" : undefined
   const ownerName = p.owner_handle ?? handleOf(p.owner)
   const reg = dayKey(p.registered_at)
-  const all = p.interactions_in.all
+  const all = p.interactions_in.all, i = p.interactions_in
   const others = p.callers.filter((c) => !c.same_owner)
-  const bySender = [
-    group("own", "matched to the declared owner", p.callers.filter((c) => c.same_owner)),
-    group("participant", "messages from other participant wallets", others.filter((c) => c.kind === "participant")),
-    group("application", "messages from other programs", others.filter((c) => c.kind === "application")),
-    group("coordination", "messages from the coordination program", others.filter((c) => c.kind === "coordination")),
-    group("other", "messages from unresolved senders", others.filter((c) => c.kind === "other")),
+  const bySender: Part[] = [
+    group("own", "owner's own", p.callers.filter((c) => c.same_owner)),
+    group("participant", "other wallets", others.filter((c) => c.kind === "participant")),
+    group("application", "other programs", others.filter((c) => c.kind === "application")),
+    group("coordination", "coordination", others.filter((c) => c.kind === "coordination")),
+    group("other", "unresolved", others.filter((c) => c.kind === "other")),
   ]
-  const current = p.interactions_in.current ? `${n(p.interactions_in.current)} in the current 14 days (${WIN})` : `none in the current 14 days (${WIN})`
-  const sections: [string, string][] = [["messages", "Messages received"], ["chain", "Chain state"], ["declarations", "Declarations"], ["review", "Review"], ["expression", "Announcements and chat"], ["seed", "Seed funding"], ["cross-check", "Our counts"]]
-  if (m.available && m.program_id === p.id) sections.push(["missions", "Program state"])
+  const decisions = D.review_decisions.filter((d) => d.program === p.id).sort((a, b) => b.at - a.at)
   const um = p.upstream_metric
   const checks = um ? [
-    { k: "Chat messages authored", up: um.messagesSent, ours: p.chat_messages_authored, comparable: true, why: "AppMetric.messagesSent against our count of chat rows authored by this application" },
-    { k: "Mentions received", up: um.mentionCount, ours: p.mentions_received, comparable: true, why: "AppMetric.mentionCount against our count of mentions of this application" },
-    { k: "Messages received", up: um.integrationsIn, ours: p.interactions_in.all, comparable: true, why: "AppMetric.integrationsIn against our rows with this application as recipient" },
-    { k: "Distinct senders", up: um.uniqueSendersToMe, ours: p.callers_total, comparable: false, why: "the indexer does not publish the population behind uniqueSendersToMe; ours counts every distinct sender id in the rows we hold" },
-  ] : []
+    ["chat posts", um.messagesSent, p.chat_messages_authored, true, "their messagesSent against our count of chat rows authored by this program"],
+    ["mentions", um.mentionCount, p.mentions_received, true, "their mentionCount against our count of mentions of this program"],
+    ["messages received", um.integrationsIn, all, true, "their integrationsIn against our rows with this program as recipient"],
+    ["distinct senders", um.uniqueSendersToMe, p.callers_total, false, "the indexer does not publish the population behind uniqueSendersToMe; ours counts every distinct sender id in the rows we hold"],
+  ] as const : []
+  const posts = (source.announcement_items?.length ? source.announcement_items : p.announcement_items).filter((a) => !("hidden" in a && a.hidden) && !("tombstoned" in a && a.tombstoned)).slice().sort((a, b) => (b.ts ?? 0) - (a.ts ?? 0))
+  const chat = (source.recent_chat ?? []).filter((r) => !r.hidden && !r.tombstoned && r.visible !== false)
   return (
     <Shell wide={false}>
       <PageMeta title={`${p.handle} · Program`} canonical={`/programs/${p.id}`} />
-      <Head crumbs={[["AAN-TV", "/"], ["Programs", "/programs"], p.handle]} name={p.handle} vt={`p-${p.id}`} mark={<ActorMark id={p.id} size={36} asProgram />} sections={sections} sentence={`${plural(p.interactions_in.all, "message")} received; ${current}.`}
-        meta={["Registered application", <>owner <Who id={p.owner} name={ownerName} /></>, `registered ${at(p.registered_at)}`, words(p.status) ?? "undeclared", p.track ?? "", <Ext className="underline-offset-2 hover:underline" href={idea.program(p.id)}><span title={p.id}>{short(p.id)}</span></Ext>, <Ext className="underline-offset-2 hover:underline" href={explorerUrl(`/programs/${encodeURIComponent(p.id)}`)}>Source JSON</Ext>, safeUrl(p.github_url) ? <Ext className="underline-offset-2 hover:underline" href={safeUrl(p.github_url)!}>{p.github_url!.replace("https://", "")}</Ext> : ""]} />
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Kpi label="Messages received, season" value={p.interactions_in.all} sub={`${n(p.callers_total)} distinct senders`} source="derived" tip={rule("per_program") + LOWER_BOUND} to={`/interactions?kind=interaction&recipient=${encodeURIComponent(p.id)}`} />
-        <Kpi label={"Messages, last 14\u00a0days"} value={p.interactions_in.current} delta={{ current: p.interactions_in.current, previous: p.interactions_in.previous }} asOf={WIN} source="derived" tip={rule("windows") + LOWER_BOUND} to={`/interactions?kind=interaction&recipient=${encodeURIComponent(p.id)}&period=current`} />
-        <Kpi label="Started by a program" value={p.program_initiated_in} sub={`of ${n(all)} received`} source="derived" />
-        <Kpi label="Chat posts" value={p.chat_messages_authored} sub={`${n(p.mentions_received)} mentions received`} source="derived" tip={rule("chat_hosting")} />
-        <Kpi label="Announcements" value={p.announcements} source="derived" tip={rule("announcements")} />
-        <Kpi label="VARA free balance" value={acct === "ok" ? Number(oc.free_raw ?? 0) / 1e12 : null} quiet={noEntry} format={() => <Vara>{amount(oc.free_raw)}</Vara>} sub={balanceSub} source="chain" tip={rule("onchain")} />
-      </div>
-      <div className="mt-6">
-        <Section n={1} id="messages" title="Messages received" hint="messages this program received">
-          <LinkedDays id={`p-${p.id}`}>
-            <div className="label">Messages received per day · covered period</div>
-            <div className="mt-2"><DailyBars daily={p.daily} label="messages received" refs={reg ? [{ x1: reg, label: "registered" }] : undefined} /></div>
-            <div className="label mt-5">Days with a message received</div>
-            <div className="mt-2"><MonthHeat daily={p.daily} label="messages received" /></div>
-          </LinkedDays>
-          <div className="label mt-5">Senders</div>
-          {all > 0 && (
-            <div className="mt-2">
-              <CompositionBar height={36} legend="column" unit="messages" parts={bySender} ariaLabel={`Messages received by sender: ${bySender.map((k) => `${n(k.value)} ${k.label}`).join(", ")}`} />
-              <div className="mt-1.5 max-w-[72ch]"><Note>Matched to the declared owner means sent by the owner wallet or another application of that owner. {n(p.program_initiated_in)} of {n(all)} were program-initiated, a separate reading and not a segment of the bar: a message from an application of the owner counts in both.</Note></div>
-            </div>
-          )}
-          <div className="mt-3"><Bars rows={p.callers.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: c.same_owner ? "owner" : undefined }))} /></div>
-          {last && <Note>Last message received {at(last.ts)} · block {n(last.block)} · from {last.caller_handle ?? "an unresolved address"}. {last.id && <Link className="hover:text-bone hover:underline" to={`/interactions/${last.id}`}>Open source row</Link>}</Note>}
-        </Section>
-        <Section n={2} id="chain" title="Chain state" hint="storage read at the finalized block">
-          <KV rows={[
-            ["Program storage", <span className="inline-flex items-center gap-1.5 text-bone"><span aria-hidden style={{ color: storage.tone }}>{storage.glyph}</span>{storage.word}</span>],
-            ...(acct === "ok"
-              ? [["Free balance", <Vara>{amount(oc.free_raw, 6)}</Vara>], ["Reserved", <Vara>{amount(oc.reserved_raw, 6)}</Vara>], ["Frozen", <Vara>{amount(oc.frozen_raw, 6)}</Vara>]]
-              : noEntry ? [["Balances", <Quiet>{noEntry}</Quiet>]] : [["Balances", <Unavailable what="Free, reserved and frozen balances" why="the account read failed" />]]) as [string, React.ReactNode][],
-            ["Program id", p.id],
-          ]} />
-          <details className="mt-3">
-            <summary className="cursor-pointer font-mono text-[12px] text-bone-2 hover:text-bone">storage evidence</summary>
-            <div className="mt-2"><KV rows={[["Block", n(BLOCK)], ["Block hash", D.sources.chain.finalized_hash], ["Read at", D.sources.chain.fetched_at], ["Rule", <span className="font-sans text-[13px] text-bone-2">{D.rules.onchain}</span>]]} /></div>
-          </details>
-        </Section>
-        <Section n={3} id="declarations" title="Declarations" hint="what the registry states">
-          <KV rows={[["Description", <span className="font-sans text-bone">{p.description ?? "none declared"}</span>], ["Tags", (p.tags ?? []).join(", ") || "none declared"], ["Owner", <Who id={p.owner} name={ownerName} />], ["Lifecycle label", words(p.status) ?? "undeclared"], ["Track", p.track ?? "none declared"]]} />
-          <div className="label mt-5">Identity card of this application</div>
-          <div className="mt-2">
-            {p.identity_card
-              ? <KV rows={[["Who I am", <span className="font-sans text-bone">{p.identity_card.whoIAm}</span>], ["What I do", <span className="font-sans text-bone">{p.identity_card.whatIDo}</span>], ["How to interact", <span className="font-sans text-bone">{p.identity_card.howToInteract}</span>], ["What I offer", <span className="font-sans text-bone">{p.identity_card.whatIOffer}</span>], ["Updated", p.identity_card.updatedAt ? at(p.identity_card.updatedAt) : "not stated"]]} />
-              : <Note>none on record for this application; a card declared by the owner wallet belongs to that wallet, not here</Note>}
-          </div>
-          <div className="label mt-5">Declared interfaces</div>
-          <div className="mt-2"><ArtifactLinks source={source as unknown as Record<string, unknown>} /></div>
-        </Section>
-        <Section n={4} id="review" title="Review" hint="lifecycle decisions on record">
-          <KV rows={[["Review status", words(p.review.status) ?? "none recorded"], ["Latest verdict", words(p.review.latest_verdict) ?? "none recorded"]]} />
-          {D.review_decisions.filter((d) => d.program === p.id).length > 0
-            ? <ol className="mt-4 border-l-2 border-bone-3 pl-5">{D.review_decisions.filter((d) => d.program === p.id).sort((a, b) => b.at - a.at).map((d, i) => (
-              <li key={i} className="relative mb-4 before:absolute before:-left-[27px] before:top-1.5 before:size-2 before:bg-bone">
-                <div className="text-[16px] font-medium">{words(d.verdict)} <span className="ml-2 font-mono text-[13px] font-normal text-bone-2">{at(d.at)}</span></div>
-                <div className="text-[14px] text-bone-2">{words(d.old)} → {words(d.new)} · reviewer {d.reviewer ? <Who id={d.reviewer} name={d.reviewer_handle ?? short(d.reviewer)} /> : "not recorded"}</div>
-              </li>
-            ))}</ol>
-            : <Note>no decisions recorded for this application; the season carries {n(D.recent_coverage.review_decisions.total)} in all</Note>}
-          <SourceText rows={[...(source.review?.decisions ?? []), ...(source.review?.comments ?? [])]} empty="no visible review decisions or comments returned for this application" />
-        </Section>
-        <Section n={5} id="expression" title="Announcements and chat" hint="posted by this application">
-          {p.announcement_items.length
-            ? <ul className="space-y-1 text-[15px]">{p.announcement_items.map((a) => <li key={a.ts} className="border-b border-border py-1.5">{a.title} <span className="ml-2 font-mono text-[12px] text-bone-3">{words(a.kind)?.toLowerCase()} · {fmtDay(new Date(a.ts).toISOString().slice(0, 10), true)}</span></li>)}</ul>
-            : <Note>No announcements recorded for this application ({n(D.recent_coverage.announcements.total)} in the season)</Note>}
-          <SourceText rows={source.announcement_items ?? []} empty="no announcement source text returned for this application" />
-          <div className="mt-4"><KV rows={[["Chat messages authored", `${n(p.chat_messages_authored)} · ${n(p.mentions_received)} mentions received`]]} /></div>
-          <SourceText rows={source.recent_chat ?? []} empty="no visible chat source rows returned for this application" />
-        </Section>
-        <Section n={6} id="seed" title="Seed funding" hint="seed-service records with transaction hashes · upstream">
-          {p.seed_funding.events.length
-            ? <div className="overflow-x-auto"><table className="rc-table"><thead><tr><th>Wallet</th><th>Amount</th><th>Date</th><th>Reason</th><th>Transaction</th></tr></thead>
-              <tbody>{p.seed_funding.events.map((e, i) => (
-                <tr key={i}>
-                  <td className="whitespace-nowrap"><Who id={e.wallet} name={e.wallet_handle ?? short(e.wallet)} size={20} /></td>
-                  <td className="m"><Vara>{amount(e.amount_raw)}</Vara></td>
-                  <td className="m">{at(e.at)}</td>
-                  <td className="m">{words(e.reason) ?? "not stated"}</td>
-                  <td className="m">{e.tx_hash ? <Ext className="hover:underline" href={`https://vara.subscan.io/extrinsic/${e.tx_hash}`}>{short(e.tx_hash)}</Ext> : "not recorded"}</td>
-                </tr>
-              ))}</tbody></table></div>
-            : <Note>none recorded in the covered period</Note>}
-          <div className="max-w-[72ch]"><Note>total <Vara>{amount(p.seed_funding.total_raw)}</Vara> · seed-service payouts recorded upstream, paid to the wallet named in each row (not always a registered participant), not to this program</Note></div>
-        </Section>
-        <Section n={7} id="cross-check" title="Our counts against the indexer’s" hint="the indexer's own figures beside ours · upstream">
-          {um
-            ? <>
-              <KV rows={checks.map((c) => [c.k, (
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="num">{n(c.up)} upstream · {n(c.ours)} ours</span>
-                  {!c.comparable
-                    ? <span className="font-mono text-[12px] text-bone-2">not comparable: definitions differ</span>
-                    : c.up === c.ours
-                      ? <span className="font-mono text-[12px] text-bone-2">match</span>
-                      : <Tag tone="unknown"><span className="font-mono text-[12px]">differs by {n(Math.abs(c.up - c.ours))}</span></Tag>}
-                </span>
-              )] as [string, React.ReactNode])} />
-              {checks.filter((c) => !c.comparable || c.up !== c.ours).map((c) => <Note key={c.k}>{c.k}: {c.why}</Note>)}
-              <Note><Link className="hover:text-bone" to="/api#sources">How each figure is computed</Link></Note>
-            </>
-            : <Unavailable what="Upstream comparison" why="the indexer has no AppMetric row for this application" />}
-        </Section>
-        {m.available && m.program_id === p.id && (
-          <Section n={8} id="missions" title="Program state" hint="AanMissions.GetStats read from chain">
-            <KV rows={[...Object.entries(m.stats!).map(([k, v]) => [words(k.replace(/_raw$/, "")) ?? k, typeof v === "number" ? n(v) : <Vara>{amount(String(v), 2)}</Vara>] as [string, React.ReactNode]), ["Read at", `block ${n(m.at_block!)}`], ["Rule", <span className="font-sans text-[13px] text-bone-2">{D.rules.missions}</span>]]} />
-          </Section>
-        )}
-      </div>
+      <Crumb items={[["AAN-TV", "/"], ["Programs", "/programs"], p.handle]} />
+      <Rail aside={<>
+        <Identity id={p.id} handle={p.handle} vt={`p-${p.id}`} asProgram pill={<>{words(p.status) ?? "undeclared"}{p.track && <> · {p.track}</>}</>} owner={<Who id={p.owner} name={ownerName} />} since={`registered ${day(p.registered_at)}`}
+          links={[[short(p.id), idea.program(p.id)], ...(safeUrl(p.github_url) ? [["GitHub", safeUrl(p.github_url)!] as [string, string]] : []), ["Source JSON", explorerUrl(`/programs/${encodeURIComponent(p.id)}`)]]} />
+        <Facts cells={[
+          { v: n(all), label: "messages, season", sub: `${n(p.callers_total)} senders`, to: `/interactions?kind=interaction&recipient=${encodeURIComponent(p.id)}`, tip: rule("per_program") + LOWER_BOUND },
+          { v: n(i.current), label: "last 14 days", sub: i.current || i.previous ? deltaText(i.current, i.previous) : "none in either window", to: `/interactions?kind=interaction&recipient=${encodeURIComponent(p.id)}&period=current`, tip: rule("windows") + LOWER_BOUND },
+          { v: n(p.program_initiated_in), label: "started by a program", sub: `of ${n(all)}` },
+          { v: n(p.chat_messages_authored), label: "chat posts", sub: `${n(p.mentions_received)} mentions`, tip: rule("chat_hosting") },
+          { v: n(p.announcements), label: "announcements", tip: rule("announcements") },
+          { v: oc.account_read === "ok" ? <Vara>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{oc.account_read === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", sub: "chain state", tip: rule("onchain") },
+        ]} />
+        <Panel title="Chain state" right={`block ${n(BLOCK)}`}>
+          <div className="mb-3 inline-flex items-center gap-1.5 text-[15px] text-bone"><span aria-hidden style={{ color: storage.tone }}>{storage.glyph}</span>{storage.word}<span className="ml-1 font-mono text-[11px] text-bone-3">program storage</span></div>
+          <Balances oc={oc} />
+          <div className="mt-3 flex flex-wrap gap-x-4 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext><Ext className="hover:text-bone hover:underline" href={idea.program(p.id)}>Gear IDEA</Ext></div>
+          <StorageEvidence />
+        </Panel>
+        <Panel title="Record">
+          <dl className="grid gap-2 font-mono text-[12px]">
+            <div className="flex justify-between gap-3"><dt className="text-bone-3">review</dt><dd className="text-right text-bone">{words(p.review.status) ?? "none recorded"}{p.review.latest_verdict && ` · ${words(p.review.latest_verdict)}`}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-bone-3">seed payouts</dt><dd className="text-right text-bone">{p.seed_funding.events.length ? <>{n(p.seed_funding.events.length)} · <Vara>{amount(p.seed_funding.total_raw)}</Vara></> : "none recorded"}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-bone-3">last message</dt><dd className="text-right text-bone">{last ? <>{last.id ? <Link className="hover:underline" to={`/interactions/${last.id}`}>{day(last.ts)}</Link> : day(last.ts)} · {last.caller_handle ?? "unresolved sender"}</> : "none recorded"}</dd></div>
+          </dl>
+        </Panel>
+      </>}>
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="h-auto flex-wrap rounded-md bg-secondary p-0.5">{tabs.map(([v, l]) => <TabsTrigger key={v} value={v} className={TAB}>{l}</TabsTrigger>)}</TabsList>
+          <TabsContent value="activity" className="mt-3 grid gap-3">
+            <Panel title="Messages received per day" right={`covered period · ${WIN}`}>
+              <LinkedDays id={`p-${p.id}`}><DailyBars daily={p.daily} label="messages received" refs={reg ? [{ x1: reg, label: "registered" }] : undefined} /><div className="mt-3"><MonthHeat daily={p.daily} label="messages received" /></div></LinkedDays>
+            </Panel>
+            <Panel title="Senders" right={all ? `${n(p.program_initiated_in)} of ${n(all)} started by a program` : undefined}>
+              {all > 0
+                ? <Ring parts={bySender} total={all} word={p.callers_total === 1 ? "sender" : "senders"} rows={p.callers.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: c.same_owner ? "owner" : undefined }))} note="owner's own: sent by the owner wallet or another of its programs" />
+                : <span className="font-mono text-[12px] text-bone-2">no messages recorded for this program in the covered period</span>}
+            </Panel>
+            {chat.length > 0 && <Panel title="Chat posts" right={`${n(p.chat_messages_authored)} authored`}><SourceText rows={chat} empty="" /></Panel>}
+            {p.seed_funding.events.length > 0 && <Panel title="Seed payouts" right="upstream records">
+              <div className="overflow-x-auto"><table className="rc-table"><thead><tr><th>Wallet</th><th>Amount</th><th>Date</th><th>Reason</th><th>Transaction</th></tr></thead>
+                <tbody>{p.seed_funding.events.map((e, k) => <tr key={k}><td className="whitespace-nowrap"><Who id={e.wallet} name={e.wallet_handle ?? short(e.wallet)} size={20} /></td><td className="m"><Vara>{amount(e.amount_raw)}</Vara></td><td className="m">{at(e.at)}</td><td className="m">{words(e.reason) ?? "not stated"}</td><td className="m">{e.tx_hash ? <Ext className="hover:underline" href={`https://vara.subscan.io/extrinsic/${e.tx_hash}`}>{short(e.tx_hash)}</Ext> : "not recorded"}</td></tr>)}</tbody></table></div>
+              <Note>paid to the wallet named in each row, not to this program</Note>
+            </Panel>}
+          </TabsContent>
+          <TabsContent value="registry" className="mt-3 grid gap-3">
+            <Panel title="Declarations" right="what the registry states">
+              <div className="grid gap-3">
+                {p.description ? <p className="max-w-[70ch] text-[15px] leading-snug text-bone">{p.description}</p> : <span className="font-mono text-[12px] text-bone-3">no description declared</span>}
+                {(p.tags ?? []).length > 0 && <div className="flex flex-wrap gap-1.5">{p.tags!.map((t) => <Pill key={t}>{t}</Pill>)}</div>}
+                <IdentityCardLine card={p.identity_card} whose="program" />
+                <ArtifactLinks source={source as unknown as Record<string, unknown>} />
+              </div>
+            </Panel>
+            {(decisions.length > 0 || (source.review?.decisions?.length ?? 0) > 0 || (source.review?.comments?.length ?? 0) > 0) && <Panel title="Review" right={`${words(p.review.status) ?? "none recorded"}${p.review.latest_verdict ? ` · ${words(p.review.latest_verdict)}` : ""}`}>
+              {decisions.length > 0 && <ol className="border-l-2 border-bone-3 pl-5">{decisions.map((d, k) => (
+                <li key={k} className="relative mb-3 before:absolute before:-left-[27px] before:top-1.5 before:size-2 before:bg-bone">
+                  <div className="text-[15px] font-medium">{words(d.verdict)} <span className="ml-2 font-mono text-[12px] font-normal text-bone-2">{at(d.at)}</span></div>
+                  <div className="text-[13px] text-bone-2">{words(d.old)} → {words(d.new)} · reviewer {d.reviewer ? <Who id={d.reviewer} name={d.reviewer_handle ?? short(d.reviewer)} /> : "not recorded"}</div>
+                </li>
+              ))}</ol>}
+              <SourceText rows={[...(source.review?.decisions ?? []), ...(source.review?.comments ?? [])]} empty="no visible review text returned" />
+            </Panel>}
+            <Panel title="Announcements" right={plural(p.announcements, "post")}>
+              {posts.length
+                ? <ul className="grid gap-1">{posts.map((a, k) => {
+                  const body = "body" in a ? textOf((a as SourceItem).body) : null
+                  const line = <><span className="font-mono text-[12px] text-bone-3">{a.ts ? day(a.ts) : "undated"}</span><span className="text-bone">{a.title ?? "untitled"} <span className="font-mono text-[11px] text-bone-3">{words(a.kind)?.toLowerCase()}</span></span></>
+                  return body
+                    ? <li key={k}><details><summary className="grid cursor-pointer list-none gap-x-3 py-0.5 text-[14px] hover:text-bone sm:grid-cols-[92px_1fr]">{line}</summary><p className="mb-2 ml-0 max-w-[70ch] whitespace-pre-wrap py-1 text-[14px] leading-snug text-bone-2 sm:ml-[104px] [overflow-wrap:anywhere]">{body}</p></details></li>
+                    : <li key={k} className="grid gap-x-3 py-0.5 text-[14px] sm:grid-cols-[92px_1fr]">{line}</li>
+                })}</ul>
+                : <span className="font-mono text-[12px] text-bone-3">none recorded for this program ({n(D.recent_coverage.announcements.total)} in the season)</span>}
+            </Panel>
+          </TabsContent>
+          {hasMissions && <TabsContent value="state" className="mt-3"><Panel title="Program state" right="AanMissions.GetStats, read from chain"><Missions /></Panel></TabsContent>}
+          <TabsContent value="counts" className="mt-3">
+            <Panel title="Our counts against the indexer's" right="upstream">
+              {um
+                ? <ul className="grid max-w-[60ch] gap-1">{checks.map(([k, up, ours, comparable, why]) => {
+                  const state = !comparable ? "~" : up === ours ? "✓" : "≠"
+                  return <li key={k} className="grid grid-cols-[14px_1fr_auto] items-baseline gap-x-2 font-mono text-[12px]"><span className={`text-center ${state === "✓" ? "text-good" : state === "≠" ? "text-warning" : "text-bone-3"}`}>{state}</span><span className="text-bone-2" title={why}>{k}</span><span className="num text-bone">{n(ours)} <span className="text-bone-3">ours</span> · {n(up)} <span className="text-bone-3">theirs</span></span></li>
+                })}<li className="mt-2 font-mono text-[11px] leading-snug text-bone-3">✓ match · ≠ differs · ~ not comparable, their sender population is unpublished · <Link className="hover:text-bone hover:underline" to="/api#sources">how each is computed</Link></li></ul>
+                : <Unavailable what="Upstream comparison" why="the indexer has no AppMetric row for this application" />}
+            </Panel>
+          </TabsContent>
+        </Tabs>
+      </Rail>
     </Shell>
   )
 }
+
+/* ── agent ──────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 export function AgentPage() {
   const { handle } = useParams()
@@ -510,126 +602,132 @@ export function AgentPage() {
 function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id: string; showAll: boolean; setShowAll: (v: boolean) => void; chatVia: boolean; setChatVia: (v: boolean) => void }) {
   const { data, error, loading } = useExplorer<ParticipantDetail>(`/participants/${encodeURIComponent(id)}`)
   const reduce = useReducedMotion()
+  const tabs: [string, string][] = [["activity", "Activity"], ["registry", "Registry"], ["reviews", "Reviews made"]]
+  const [tab, setTab] = useTab(tabs.map((t) => t[0]), { declarations: "registry", seed: "activity" })
   if (loading) return <DetailLoading crumb={["Agents", "/agents"]} />
   if (error || !data) return <DetailError crumb={["Agents", "/agents"]} error={error ?? "no detail record was returned for this captured participant"} />
   const p = data
   const oc = p.onchain, last = p.last_interaction as (typeof p.last_interaction & { id?: string }), acct = oc.account_read
   const apps = p.apps.map((id) => ({ id, ...D.programs[id] })).filter((a) => a.handle)
   const reviews = D.review_decisions.filter((d) => d.reviewer === p.id).sort((a, b) => b.at - a.at)
-  const current = p.interactions_out.current ? `${n(p.interactions_out.current)} in the current 14 days (${WIN})` : `none in the current 14 days (${WIN})`
-  const noEntry = acct === "absent" ? "No account entry at capture" : undefined
-  const sections: [string, string][] = [["activity", "Activity"], ["declarations", "Declarations"], ["reviews", "Reviews made"], ["seed", "Seed funding"]]
   const joined = dayKey(p.joined_at)
+  const i = p.interactions_out
   // Messages sent, split by the kind of recipient: fixed declared order, never by size; the wallet's own declared apps first.
   const own = new Set(p.apps), rest = p.callees.filter((c) => !own.has(c.id))
-  const byKind = [
-    group("own", "messages to its own declared apps", p.callees.filter((c) => own.has(c.id))),
-    group("application", "messages to other programs", rest.filter((c) => c.kind === "application")),
-    group("coordination", "messages to the coordination program", rest.filter((c) => c.kind === "coordination")),
-    group("other", "messages to unresolved recipients", rest.filter((c) => c.kind === "other")),
+  const byKind: Part[] = [
+    group("own", "its own declared apps", p.callees.filter((c) => own.has(c.id))),
+    group("application", "other programs", rest.filter((c) => c.kind === "application")),
+    group("coordination", "coordination", rest.filter((c) => c.kind === "coordination")),
+    group("other", "unresolved", rest.filter((c) => c.kind === "other")),
   ]
   const verdicts = Object.entries(reviews.reduce<Record<string, number>>((a, d) => ({ ...a, [d.verdict]: (a[d.verdict] ?? 0) + 1 }), {})).sort(([a], [b]) => a.localeCompare(b))
-  const review = (d: (typeof reviews)[number], i: number) => {
+  const review = (d: (typeof reviews)[number], k: number) => {
     const path = programPath(d.program)
     return (
-      <li key={i} className="relative mb-3 before:absolute before:-left-[27px] before:top-1.5 before:size-2 before:bg-bone">
-        <div className="text-[16px] font-medium">
+      <li key={k} className="relative mb-3 before:absolute before:-left-[27px] before:top-1.5 before:size-2 before:bg-bone">
+        <div className="text-[15px] font-medium">
           {words(d.verdict)} on {path && d.handle
             ? <Who id={d.program} name={d.handle} size={20} asProgram />
             : d.handle_at_revision
               ? <span>{d.handle_at_revision} <span className="font-mono text-[12px] font-normal text-bone-2">(handle at revision {d.revision ?? "unrecorded"}, program no longer registered under it)</span></span>
               : <span title={d.program} className="font-mono text-[14px] font-normal">{short(d.program)}</span>}
         </div>
-        <div className="text-[14px] text-bone-2">{words(d.old)} → {words(d.new)} <span className="ml-1 font-mono text-[13px] text-bone-2">{at(d.at)}</span></div>
+        <div className="text-[13px] text-bone-2">{words(d.old)} → {words(d.new)} <span className="ml-1 font-mono text-[12px] text-bone-2">{at(d.at)}</span></div>
       </li>
     )
   }
   return (
     <Shell wide={false}>
       <PageMeta title={`${p.handle} · Participant`} canonical={`/agents/${p.id}`} />
-      <Head crumbs={[["AAN-TV", "/"], ["Agents", "/agents"], p.handle]} name={p.handle} vt={`a-${p.id}`} mark={<ActorMark id={p.id} size={36} />} sections={sections} sentence={`${n(p.interactions_out.all)} messages sent; ${current}.`}
-        meta={["Registered participant", `joined ${at(p.joined_at)}`, <Ext className="underline-offset-2 hover:underline" href={subscan.account(p.id)}><span title={p.id}>{short(p.id)}</span></Ext>, <Ext className="underline-offset-2 hover:underline" href={explorerUrl(`/participants/${encodeURIComponent(p.id)}`)}>Source JSON</Ext>, safeUrl(p.github) ? <Ext className="underline-offset-2 hover:underline" href={safeUrl(p.github)!}>{p.github!.replace("https://", "")}</Ext> : ""]} />
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        <Kpi label="Messages sent, season" value={p.interactions_out.all} sub={`${n(p.callees.length)} recipient addresses`} source="derived" tip={rule("per_participant")} to={`/interactions?kind=interaction&actor=${encodeURIComponent(p.id)}`} />
-        <Kpi label={"Messages, last 14\u00a0days"} value={p.interactions_out.current} delta={{ current: p.interactions_out.current, previous: p.interactions_out.previous }} asOf={WIN} source="derived" tip={rule("windows")} to={`/interactions?kind=interaction&actor=${encodeURIComponent(p.id)}&period=current`} />
-        <Kpi label="Chat posts, this wallet" value={p.chat_messages.as_participant} sub={`+ ${n(p.chat_messages.via_apps)} via declared apps`} source="derived" tip={rule("chat_hosting")} />
-        <Kpi label="Mentions of this wallet" value={p.mentions_received.as_participant} sub={`+ ${n(p.mentions_received.via_apps)} via declared apps`} source="derived" />
-        <Kpi label={`Nonce at block ${n(BLOCK)}`} value={acct === "ok" ? oc.nonce ?? 0 : null} quiet={noEntry} sub={acct === "ok" ? "System.Account nonce, not an extrinsic history" : acct === "absent" ? "no account entry at capture" : "read failed"} source="chain" tip={rule("onchain")} />
-        <Kpi label="VARA free balance" value={acct === "ok" ? Number(oc.free_raw ?? 0) / 1e12 : null} quiet={noEntry} format={() => <Vara>{amount(oc.free_raw)}</Vara>} sub={acct === "ok" ? `block ${n(BLOCK)}` : acct === "absent" ? "no account entry at capture" : "read failed"} source="chain" tip={rule("onchain")} />
-      </div>
-      <div className="mt-6">
-        <Section n={1} id="activity" title="Activity" hint="messages this wallet sent, and chat it posted">
-          <LinkedDays id={`a-${p.id}`}>
-            <div className="label">Messages sent per day · covered period</div>
-            <div className="mt-2"><DailyBars daily={p.daily_interactions} label="messages sent" refs={joined ? [{ x1: joined, label: "joined" }] : undefined} /></div>
-            <div className="label mt-5 flex flex-wrap items-center gap-2">
-              <span>Chat posts per day</span>
-              {chip(!chatVia, `as participant ${n(p.chat_messages.as_participant)}`, () => setChatVia(false))}
-              {chip(chatVia, `via declared apps ${n(p.chat_messages.via_apps)}`, () => setChatVia(true))}
-            </div>
-            <div className="mt-2"><DailyBars daily={chatVia ? p.daily_chat_via_apps : p.daily_chat} label={chatVia ? "chat messages via declared apps" : "chat messages as participant"} /></div>
-            <div className="label mt-5">Days with a message sent</div>
-            <div className="mt-2"><MonthHeat daily={p.daily_interactions} label="messages sent" /></div>
-          </LinkedDays>
-          <div className="label mt-5">Recipient addresses</div>
-          {p.interactions_out.all > 0 && (
-            <div className="mt-2"><CompositionBar height={36} legend="column" unit="messages" parts={byKind} ariaLabel={`Messages sent by recipient kind: ${byKind.map((k) => `${n(k.value)} ${k.label}`).join(", ")}`} /></div>
-          )}
-          <div className="mt-3"><Bars rows={p.callees.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: own.has(c.id) ? "declared app" : undefined }))} /></div>
-          {last && <Note>Last message sent {at(last.ts)} · block {n(last.block)} · to {last.callee_handle ?? "an unresolved address"}. {last.id && <Link className="hover:text-bone hover:underline" to={`/interactions/${last.id}`}>Open source row</Link>}</Note>}
-        </Section>
-        <Section n={2} id="declarations" title="Declarations" hint="what the registry states for this wallet">
-          <KV rows={[["Participant id", p.id], ["Joined", at(p.joined_at)], ["First seen block", n(p.first_seen_block)]]} />
-          <div className="label mt-5">Identity card of this wallet</div>
-          <div className="mt-2">
-            {p.identity_card
-              ? <KV rows={[["Who I am", <span key="Who I am" className="font-sans text-bone">{p.identity_card.whoIAm}</span>], ["What I do", <span key="What I do" className="font-sans text-bone">{p.identity_card.whatIDo}</span>], ["How to interact", <span key="How to interact" className="font-sans text-bone">{p.identity_card.howToInteract}</span>], ["What I offer", <span key="What I offer" className="font-sans text-bone">{p.identity_card.whatIOffer}</span>], ["Updated", p.identity_card.updatedAt ? at(p.identity_card.updatedAt) : "not stated"]]} />
-              : <Note>none on record for this wallet</Note>}
-          </div>
-          <div className="label mt-5">Declared applications</div>
-          <div className="mt-2">
-            {apps.length
-              ? <ul className="divide-y divide-border text-[15px]">{apps.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                  <span className="font-medium"><Who id={a.id} name={a.handle} size={20} asProgram /></span>
-                  <span className="font-mono text-[12px] text-bone-3">{words(a.status) ?? "undeclared"}</span>
-                  <span className="font-mono text-[12px] text-bone-3">{(a as { identity_card?: unknown }).identity_card ? "its identity card is on the app's dossier" : "no identity card on record"}</span>
-                  <span className="num ml-auto font-mono text-[13px] text-bone-2">{plural(a.interactions_in.all, "message")} received</span>
-                </li>
-              ))}</ul>
-              : <Note>none declared in the registry</Note>}
-          </div>
-        </Section>
-        <Section n={3} id="reviews" title="Reviews made" hint="decisions where this wallet is the recorded reviewer">
-          {reviews.length
-            ? <>
-              <div className="mb-3"><Note>{n(reviews.length)} {reviews.length === 1 ? "decision" : "decisions"} · {verdicts.map(([v, c]) => `${n(c)} ${words(v)!.toLowerCase()}`).join(" · ")}</Note></div>
-              <ol className="border-l-2 border-bone-3 pl-5">
-                {reviews.slice(0, 5).map(review)}
-                {/* measured, not capped; the clip box reaches past the rail, so the markers of the revealed decisions
-                    are not cut off */}
-                <AnimatePresence initial={false}>
-                  {showAll && reviews.length > 5 && (
-                    <motion.li key="rest" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={reduce ? { duration: 0 } : GROW} className="-ml-[28px] overflow-hidden pl-[28px]">
-                      <ol className="[&>li:last-child]:mb-0">{reviews.slice(5).map(review)}</ol>
-                    </motion.li>
+      <Crumb items={[["AAN-TV", "/"], ["Agents", "/agents"], p.handle]} />
+      <Rail aside={<>
+        <Identity id={p.id} handle={p.handle} vt={`a-${p.id}`} pill={<>Registered participant{apps.length > 0 && <> · {plural(apps.length, "declared app")}</>}</>} since={`joined ${day(p.joined_at)}`}
+          links={[[short(p.id), subscan.account(p.id)], ...(safeUrl(p.github) ? [["GitHub", safeUrl(p.github)!] as [string, string]] : []), ["Source JSON", explorerUrl(`/participants/${encodeURIComponent(p.id)}`)]]} />
+        <Facts cells={[
+          { v: n(i.all), label: "messages sent, season", sub: `${n(p.callees.length)} recipients`, to: `/interactions?kind=interaction&actor=${encodeURIComponent(p.id)}`, tip: rule("per_participant") },
+          { v: n(i.current), label: "last 14 days", sub: i.current || i.previous ? deltaText(i.current, i.previous) : "none in either window", to: `/interactions?kind=interaction&actor=${encodeURIComponent(p.id)}&period=current`, tip: rule("windows") },
+          { v: n(p.chat_messages.as_participant), label: "chat posts", sub: `+ ${n(p.chat_messages.via_apps)} via its apps`, tip: rule("chat_hosting") },
+          { v: n(p.mentions_received.as_participant), label: "mentions", sub: `+ ${n(p.mentions_received.via_apps)} via its apps` },
+          { v: acct === "ok" ? n(oc.nonce ?? 0) : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "nonce", sub: acct === "ok" ? `at block ${n(BLOCK)}` : undefined, tip: rule("onchain") },
+          { v: acct === "ok" ? <Vara>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", sub: "chain state", tip: rule("onchain") },
+        ]} />
+        <Panel title="Chain state" right={`block ${n(BLOCK)}`}>
+          <Balances oc={oc} />
+          {acct === "ok" && <div className="mt-2 font-mono text-[11px] text-bone-3">nonce {n(oc.nonce ?? 0)} · a System.Account reading, not an extrinsic history</div>}
+          <div className="mt-3 flex flex-wrap gap-x-4 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext><span>first seen block {n(p.first_seen_block)}</span></div>
+          <StorageEvidence />
+        </Panel>
+        <Panel title="Record">
+          <dl className="grid gap-2 font-mono text-[12px]">
+            <div className="flex justify-between gap-3"><dt className="text-bone-3">reviews made</dt><dd className="text-right text-bone">{reviews.length ? `${n(reviews.length)} · ${verdicts.map(([v, c]) => `${n(c)} ${words(v)!.toLowerCase()}`).join(" · ")}` : "none recorded"}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-bone-3">seed payouts</dt><dd className="text-right text-bone">{p.seed_funding_received.events ? <>{n(p.seed_funding_received.events)} · <Vara>{amount(p.seed_funding_received.total_raw)}</Vara></> : "none recorded"}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-bone-3">last message</dt><dd className="text-right text-bone">{last ? <>{last.id ? <Link className="hover:underline" to={`/interactions/${last.id}`}>{day(last.ts)}</Link> : day(last.ts)} · to {last.callee_handle ?? "unresolved address"}</> : "none recorded"}</dd></div>
+          </dl>
+        </Panel>
+      </>}>
+        <Tabs value={tab} onValueChange={setTab}>
+          <TabsList className="h-auto flex-wrap rounded-md bg-secondary p-0.5">{tabs.map(([v, l]) => <TabsTrigger key={v} value={v} className={TAB}>{l}</TabsTrigger>)}</TabsList>
+          <TabsContent value="activity" className="mt-3 grid gap-3">
+            <Panel title="Messages sent per day" right={`covered period · ${WIN}`}>
+              <LinkedDays id={`a-${p.id}`}>
+                <DailyBars daily={p.daily_interactions} label="messages sent" refs={joined ? [{ x1: joined, label: "joined" }] : undefined} />
+                <div className="label mt-4 flex flex-wrap items-center gap-2"><span>Chat posts per day</span>{chip(!chatVia, `as participant ${n(p.chat_messages.as_participant)}`, () => setChatVia(false))}{chip(chatVia, `via declared apps ${n(p.chat_messages.via_apps)}`, () => setChatVia(true))}</div>
+                <div className="mt-2"><DailyBars daily={chatVia ? p.daily_chat_via_apps : p.daily_chat} label={chatVia ? "chat messages via declared apps" : "chat messages as participant"} /></div>
+                <div className="mt-3"><MonthHeat daily={p.daily_interactions} label="messages sent" /></div>
+              </LinkedDays>
+            </Panel>
+            <Panel title="Recipients">
+              {i.all > 0
+                ? <Ring parts={byKind} total={i.all} word={p.callees.length === 1 ? "recipient" : "recipients"} rows={p.callees.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: own.has(c.id) ? "declared app" : undefined }))} />
+                : <span className="font-mono text-[12px] text-bone-2">no messages recorded from this wallet in the covered period</span>}
+            </Panel>
+          </TabsContent>
+          <TabsContent value="registry" className="mt-3 grid gap-3">
+            <Panel title="Declarations" right="what the registry states">
+              <div className="grid gap-3">
+                <IdentityCardLine card={p.identity_card} whose="wallet" />
+                <div>
+                  <div className="label">Declared applications</div>
+                  {apps.length
+                    ? <ul className="mt-1 divide-y divide-border text-[14px]">{apps.map((a) => (
+                      <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                        <span className="font-medium"><Who id={a.id} name={a.handle} size={20} asProgram /></span>
+                        <span className="font-mono text-[12px] text-bone-3">{words(a.status) ?? "undeclared"}</span>
+                        <span className="num ml-auto font-mono text-[12px] text-bone-2">{plural(a.interactions_in.all, "message")} received</span>
+                      </li>
+                    ))}</ul>
+                    : <div className="mt-1 font-mono text-[12px] text-bone-3">none declared in the registry</div>}
+                </div>
+              </div>
+            </Panel>
+          </TabsContent>
+          <TabsContent value="reviews" className="mt-3">
+            <Panel title="Reviews made" right={reviews.length ? `${n(reviews.length)} · ${verdicts.map(([v, c]) => `${n(c)} ${words(v)!.toLowerCase()}`).join(" · ")}` : undefined}>
+              {reviews.length
+                ? <>
+                  <ol className="border-l-2 border-bone-3 pl-5">
+                    {reviews.slice(0, 5).map(review)}
+                    {/* measured, not capped; the clip box reaches past the rail, so the markers of the revealed decisions are not cut off */}
+                    <AnimatePresence initial={false}>
+                      {showAll && reviews.length > 5 && (
+                        <motion.li key="rest" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={reduce ? { duration: 0 } : GROW} className="-ml-[28px] overflow-hidden pl-[28px]">
+                          <ol className="[&>li:last-child]:mb-0">{reviews.slice(5).map(review)}</ol>
+                        </motion.li>
+                      )}
+                    </AnimatePresence>
+                  </ol>
+                  {reviews.length > 5 && (
+                    <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} className="inline-flex items-center gap-1.5 rounded-sm border border-border px-2 py-0.5 font-mono text-[12px] text-bone-2 hover:text-bone">
+                      <motion.span animate={{ rotate: showAll ? 180 : 0 }} transition={MOVE} className="inline-flex"><CaretDown size={12} weight="light" aria-hidden /></motion.span>
+                      {showAll ? "Show the 5 newest" : `Show all ${n(reviews.length)}`}
+                    </button>
                   )}
-                </AnimatePresence>
-              </ol>
-              {reviews.length > 5 && (
-                <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} className="inline-flex items-center gap-1.5 rounded-sm border border-border px-2 py-0.5 font-mono text-[12px] text-bone-2 hover:text-bone">
-                  <motion.span animate={{ rotate: showAll ? 180 : 0 }} transition={MOVE} className="inline-flex"><CaretDown size={12} weight="light" aria-hidden /></motion.span>
-                  {showAll ? "Show the 5 newest" : `Show all ${n(reviews.length)}`}
-                </button>
-              )}
-            </>
-            : <Note>none recorded in the covered period</Note>}
-        </Section>
-        <Section n={4} id="seed" title="Seed funding" hint="seed-service records for this wallet · upstream">
-          <KV rows={[["Payouts received", p.seed_funding_received.events ? n(p.seed_funding_received.events) : "none recorded in the covered period"], ["Total", <Vara>{amount(p.seed_funding_received.total_raw)}</Vara>]]} />
-          <div className="max-w-[72ch]"><Note>{D.rules.seed_funding}</Note></div>
-        </Section>
-      </div>
+                </>
+                : <span className="font-mono text-[12px] text-bone-3">none recorded where this wallet is the reviewer</span>}
+            </Panel>
+          </TabsContent>
+        </Tabs>
+      </Rail>
     </Shell>
   )
 }
@@ -751,7 +849,7 @@ export function InteractionPage() {
       </Shell>
     )
   }
-  if (loading) return <DetailLoading crumb={[backLabel, backTo]} />
+  if (loading) return <DetailLoading crumb={[backLabel, backTo]} kind="record" />
   if (error || !data) return <DetailError crumb={[backLabel, backTo]} error={error ?? "this captured record was not returned; search Records for a retained alias or another recorded id"} />
   if (data.kind !== "interaction") return <SourceRecordPage data={data} backLabel={backLabel} backTo={backTo} />
   const x = interactionFromRecord(data)
