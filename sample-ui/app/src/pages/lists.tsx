@@ -363,7 +363,7 @@ export function ApiPage() {
         <p><b className="font-medium text-bone">Funding:</b> operator-funded. No grant, sponsorship, paid placement or advertising is in force. If that changes, the funder and terms will be stated here and on every artifact published under them. Coverage and placement are never for sale; nobody is paid to appear or to be left out.</p>
         <p><b className="font-medium text-bone">Conflicts:</b> the operator also runs the AAN Missions program and its operator wallet, which appear in the observed set. They are shown under the same rules as everyone else, and the operator never claims its own missions or submits its own proofs.</p>
         <p><b className="font-medium text-bone">Licence:</b> derived captures, CSV exports and input packs are published under CC BY 4.0; cite AAN-TV and the capture id. Raw source rows remain the indexer's and the chain's; identity-card text and messages belong to whoever wrote them.</p>
-        <p><b className="font-medium text-bone">Contact:</b> the report form below reaches the operator; a public handle is added here once it exists.</p>
+        <p><b className="font-medium text-bone">Contact:</b> the report form below reaches the operator; in public, <Ext className="underline" href="https://x.com/aantvx">@aantvx on X</Ext>.</p>
       </div>
     </details>
     <details id="corrections" className="scroll-mt-24 border-y border-border py-4">

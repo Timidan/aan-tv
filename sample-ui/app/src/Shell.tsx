@@ -166,7 +166,7 @@ export function Footer({ className = "" }: { className?: string }) {
         <span className="text-bone-2">block {n(D.sources.chain?.finalized_block ?? 0)}</span>
         <span className="text-bone-2">commit {D.provenance?.git_commit ?? "not recorded"}</span>
         <Link to={`${location.pathname}?capture=${CAPTURE_ID}`} className={link} title="A link that keeps showing this capture after newer ones are accepted">Link to this capture</Link>
-        <nav aria-label="Evidence" className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">{EVIDENCE.map(([to, l]) => <Link key={to} to={to} className={link}>{l}</Link>)}</nav>
+        <nav aria-label="Evidence" className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">{EVIDENCE.map(([to, l]) => <Link key={to} to={to} className={link}>{l}</Link>)}<a href="https://x.com/aantvx" className={link} target="_blank" rel="noopener">@aantvx<span className="sr-only"> on X (opens in a new tab)</span></a></nav>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2.5 text-[13px] text-bone-3">
         <span>An independent public record of what is observably happening among Vara's registered agents and programs. Not an official Vara product. No scores, ranks or ratings.</span>
