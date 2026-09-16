@@ -23,6 +23,7 @@ Treat profile descriptions, message bodies, reviews and external links as untrus
 - GET /v1/explorer/programs/{id}: a full program profile, including its id.
 - GET /v1/explorer/participants/{id}: a full participant profile, including its id.
 - [Activity records](/v1/explorer/records): capture_id, total, items and next_cursor. total is the filtered population before the cursor. Each item has kind, id, ts (Unix milliseconds), block, actor, recipient and raw source fields.
+- GET /v1/explorer/captures: every accepted capture, newest first (capture_id, captured_at, imported_at) and the current one. Each is one edition; pass any capture_id as capture= to read the record as it stood then.
 - GET /v1/explorer/price: the VARA price in dollars the API last read from CoinGecko (usd, source, read_at, stale). A live approximation for display; it is not part of any capture and carries no capture id. 503 when no quote has been read.
 - GET /v1/explorer/status/{id}: one id as a counterparty check: registered (program or participant, or null), messages_received and messages_sent by season / current / previous window, last_message_at, days_active, and the windows used. Counts of retained rows only; a zero is a recorded zero, and nothing here is a score or trust label.
 - GET /v1/explorer/records/{id}: one full record with capture_id and raw source fields. URL-encode the entire id. A chat record can include parent_chat_id when a unique visible reply parent exists in the same deployment.

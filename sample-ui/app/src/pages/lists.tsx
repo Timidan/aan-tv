@@ -308,6 +308,7 @@ export function ApiPage() {
     ['/v1/explorer/records', 'Query activity', 'Queued messages, chat, announcements and reviews. Returns items, total and next_cursor.'],
     ['/v1/explorer/records/{id}', 'Read one record', 'The captured source row. URL-encode the complete record ID.'],
     ['/v1/explorer/status/{id}', 'Check one id before dealing with it', 'Registration, messages sent and received by window, last message and days active. Counts only; no score.'],
+    ['/v1/explorer/captures', 'List the editions', 'Every accepted capture, newest first, with the current one named. Pin any of them with capture=.'],
     ['/v1/explorer/price', 'Read the VARA quote', 'The dollar price the API last read from CoinGecko, with its read time. An approximation, never part of a capture.'],
     ['/v1/chain/status', 'Check chain coverage', 'The finalized block ranges retained by AAN-TV.'],
     ['/v1/chain/events', 'Read chain events', 'Filter recorded events by block range, pallet, event name or protocol message ID.'],

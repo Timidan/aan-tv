@@ -97,6 +97,13 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
     if (!quote) throw new ApiProblem(503, 'source-unavailable', 'No VARA price has been read from CoinGecko yet.');
     return sendCanonicalJson(req, reply, { symbol: 'VARA', quote: 'USD', usd: quote.usd, source: 'coingecko', read_at: quote.read_at, stale: now - Date.parse(quote.read_at) > 300_000 }, 'none');
   });
+  /** Every accepted capture, newest first: the editions archive. */
+  server.get('/v1/explorer/captures', (req, reply) => {
+    stringQuery(req, new Set());
+    const current = (db.prepare('SELECT capture_id FROM explorer_current WHERE singleton=1').get() as { capture_id: string } | undefined)?.capture_id ?? null;
+    const items = db.prepare('SELECT id AS capture_id, captured_at, imported_at FROM explorer_captures ORDER BY captured_at DESC LIMIT 400').all();
+    return sendCanonicalJson(req, reply, { schema_version: 3, current, items }, 'none');
+  });
   server.get('/v1/explorer/records', (req, reply) => {
     const allowed = ['capture', 'kind', 'day', 'from', 'to', 'period', 'q', 'actor', 'recipient', 'cursor', 'limit'];
     const q = stringQuery(req, new Set(allowed));
