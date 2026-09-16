@@ -1,0 +1,1800 @@
+.roll-call {
+  --rc-ink-3: var(--aan-bone-3);
+  --rc-ink-2: var(--aan-bone-2);
+  --rc-ground-2: var(--aan-ground-2);
+  --rc-ground: var(--aan-black);
+  --rc-ink: var(--aan-bone);
+  --rc-rule: var(--aan-rule);
+  /* One vermilion signal per view (DESIGN.md, Palette). On the landing that
+     signal is a mark in the current window, so `--rc-signal` is spent on the
+     mark glyphs and its key and nothing else; everything the prototype accented
+     reads in bone, and the indexer dot in the status colours. */
+  --rc-signal: var(--aan-vermilion);
+  --rc-accent: var(--rc-ink);
+  --rc-verified: var(--aan-proof);
+  --rc-space-xs: 0.5rem;
+  --rc-space-sm: 1rem;
+  --rc-space-md: 1.5rem;
+  --rc-space-lg: 2.5rem;
+  --rc-space-xl: 4rem;
+  --rc-text-display: clamp(3.6rem, 9vw, 6rem);
+  --rc-text-lede: clamp(1.2rem, 1.7vw, 1.5rem);
+  --rc-ease-out: var(--ease-out);
+  background: var(--rc-ground);
+  color: var(--rc-ink);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.55;
+}
+
+body:has(.roll-call) {
+  overflow-x: clip;
+}
+
+.roll-call a {
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 0;
+}
+
+.roll-call h1,
+.roll-call h2,
+.roll-call h3 {
+  font-style: normal;
+  margin: 0;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.roll-call p {
+  max-width: 62ch;
+  margin: 0;
+}
+
+.roll-call .rc-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the top bar: two corners, nothing else ---------- */
+
+.rc-nav {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 22px 28px;
+  pointer-events: none;
+}
+
+.rc-nav > * {
+  pointer-events: auto;
+}
+
+/* The stage scrolls under a fixed masthead, so the masthead carries its own
+   ground: the tail of the arena passing behind it must not land on the status
+   line. The veil already darkens this band, so nothing else changes. */
+
+.rc-nav::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, var(--rc-ground) 0 74%, transparent 100%);
+}
+
+.rc-wordmark {
+  font-family: var(--font-display);
+  font-size: 30px;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.rc-nav-end {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--rc-ink);
+  display: flex;
+  gap: 22px;
+  align-items: center;
+}
+
+/* Each link keeps its mark and its word on one line: shrinking a flex item
+   until the icon wraps above the label is not a compact navigation. */
+
+.rc-nav-end a,
+.rc-nav-state {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* The mark sits beside the word, not above it: the reset makes every svg a
+   block, so the link lays its own row out rather than relying on inline flow. */
+
+.rc-nav-end a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rc-nav-end a .nav-ic {
+  margin-right: 0;
+}
+
+.rc-nav-short {
+  display: none;
+}
+
+/* The theme switch sits with the destinations, as a mark with no word. */
+.rc-theme {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--rc-ink-2);
+  background: none;
+  border: 1px solid var(--rc-rule);
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.rc-theme:hover {
+  color: var(--rc-ink);
+}
+
+.rc-nav-end i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--aan-unknown);
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+
+/* Four separable states, in the status colours rather than the signal: a
+   healthy capture, evidence older than a day, an indexer behind the chain or
+   reporting itself unhealthy, and a health read that did not arrive; the
+   tones are the shared status() ones, so the masthead matches every page. */
+
+.rc-nav-end[data-state='good'] i {
+  background: var(--good);
+}
+
+.rc-nav-end[data-state='warning'] i {
+  background: var(--warning);
+}
+
+.rc-nav-end[data-state='critical'] i {
+  background: var(--critical);
+}
+
+/* ---------- the arena: scroll-scrubbed, pinned, dithered ---------- */
+
+.rc-stage {
+  height: 170vh;
+  position: relative;
+}
+
+.rc-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  background: var(--rc-ground);
+}
+
+.rc-pin canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.rc-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rc-ground) 90%, transparent) 0, transparent 18%),
+    linear-gradient(0deg, color-mix(in srgb, var(--rc-ground) 95%, transparent) 0, color-mix(in srgb, var(--rc-ground) 50%, transparent) 22%, transparent 42%);
+}
+
+.rc-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rc-layer > * {
+  pointer-events: auto;
+}
+
+.rc-t {
+  transition: opacity 0.5s var(--rc-ease-out),
+    transform 0.7s var(--rc-ease-out),
+    visibility 0s 0s;
+}
+
+.rc-hid {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.5s var(--rc-ease-out),
+    transform 0.7s var(--rc-ease-out),
+    visibility 0s 0.5s;
+}
+
+.rc-copy {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 84px;
+  display: grid;
+  gap: 18px;
+  align-items: end;
+  justify-items: start;
+}
+
+.rc-stage[data-scrub='on'] .rc-copy > * {
+  grid-area: 1 / 1;
+}
+
+/* The headline, the standfirst and the search sit on a solid plate rather than
+   on a gradient over the dither: the dither is decoration and must not decide
+   whether the sentence under it can be read. */
+
+.rc-lead,
+.rc-dek {
+  background: var(--rc-ground);
+  padding: 16px 20px 20px;
+}
+
+.rc-lead {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+
+.rc-stand {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 1.25rem;
+  line-height: 1.5;
+  color: var(--rc-ink-2);
+  text-wrap: pretty;
+}
+
+.rc-newest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--rc-rule);
+  max-width: 46ch;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--rc-ink-2);
+}
+
+.rc-newest .rc-ic {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.rc-newest-k {
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: var(--rc-ink-3);
+}
+
+a.rc-newest .rc-newest-v {
+  color: var(--rc-ink);
+}
+
+a.rc-newest:hover .rc-newest-v,
+a.rc-newest:focus-visible .rc-newest-v {
+  color: var(--rc-accent);
+}
+
+/* League Gothic is never more than two lines (DESIGN.md, Type). The headline is
+   twenty-nine characters, so the measure is set to hold about half of them and
+   the size is capped low enough that two lines fit from 1200px up. */
+
+.rc-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 4.6vw, 5.4rem);
+  line-height: 0.92;
+  text-transform: none;
+  max-width: 17ch;
+  text-wrap: balance;
+  font-weight: 400;
+}
+
+.rc-h1 em {
+  font-style: normal;
+  color: var(--rc-ink-2);
+}
+
+.rc-dek {
+  max-width: 34ch;
+  font-size: var(--rc-text-lede);
+  color: var(--rc-ink-2);
+}
+
+.rc-dek b {
+  color: var(--rc-ink);
+  font-weight: 500;
+}
+
+/* The monumental figures take the same solid plate as the headline: a number
+   this size is a reading, and the dither behind it must not be read into it. */
+
+.rc-register {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--rc-ground);
+  padding: 14px 18px 18px;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2.6rem);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  text-align: right;
+  line-height: 1;
+}
+
+/* A register that was not read says so, at a size that reads as a sentence. */
+
+.rc-register .rc-register-n[data-read='no'] {
+  font-size: clamp(2.4rem, 6vw, 4.5rem);
+  line-height: 1;
+}
+
+.rc-register .rc-register-n {
+  display: block;
+  font-size: clamp(9rem, 24vw, 21rem);
+  line-height: 0.8;
+  letter-spacing: -0.01em;
+  color: var(--rc-ink);
+  margin-bottom: 0.06em;
+}
+
+.rc-register small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  color: var(--rc-ink-2);
+  margin-top: 8px;
+}
+
+.rc-named {
+  position: absolute;
+  right: 28px;
+  bottom: 84px;
+  text-align: right;
+  background: var(--rc-ground);
+  padding: 14px 18px 18px;
+  font-family: var(--font-display);
+  font-size: clamp(4rem, 11vw, 9.5rem);
+  line-height: 0.86;
+  color: var(--rc-accent);
+  text-transform: none;
+}
+
+.rc-named small {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  color: var(--rc-ink-2);
+  text-transform: none;
+  margin-top: 12px;
+  max-width: 30ch;
+  margin-left: auto;
+  line-height: 1.45;
+}
+
+.rc-named small b {
+  display: block;
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--rc-ink-3);
+  font-weight: 400;
+}
+
+.rc-tag {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 26px;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--rc-ink-2);
+}
+
+.rc-tag .rc-ev {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.rc-tag .rc-ev em {
+  font-style: normal;
+  color: var(--rc-accent);
+}
+
+.rc-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  color: var(--rc-ink-3);
+  text-transform: none;
+}
+
+/* A static rule, not a pulse: looping motion is banned (DESIGN.md, Motion). */
+
+.rc-cue i {
+  display: block;
+  width: 1px;
+  height: 28px;
+  background: var(--rc-ink-3);
+  margin: 8px auto 0;
+}
+
+.rc-prog {
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 160px;
+  background: var(--rc-rule);
+}
+
+.rc-prog i {
+  display: block;
+  width: 100%;
+  background: var(--rc-ink-2);
+  height: 0;
+}
+
+.rc-tip {
+  position: absolute;
+  pointer-events: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink);
+  background: var(--rc-ground);
+  padding: 6px 9px;
+  border: 1px solid var(--rc-rule);
+  transform: translate(-50%, -130%);
+  opacity: 0;
+  transition: opacity 160ms var(--rc-ease-out);
+  white-space: nowrap;
+}
+
+.rc-tip.rc-on {
+  opacity: 1;
+}
+
+.rc-stage:not([data-scrub='on']) {
+  height: auto;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-pin {
+  position: relative;
+  height: auto;
+  min-height: 100svh;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-layer {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--rc-space-md);
+  width: 100%;
+  min-width: 0;
+  padding: 96px 28px 26px;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-layer > * {
+  position: static;
+  transform: none;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-tag {
+  display: grid;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-tag .rc-ev {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-named small {
+  margin-left: 0;
+}
+
+.rc-stage:not([data-scrub='on']) .rc-prog {
+  display: none;
+}
+
+.rc-stage[data-photo='none'] canvas,
+.rc-stage[data-photo='none'] .rc-veil {
+  display: none;
+}
+
+.rc-tip b {
+  color: var(--rc-accent);
+  font-weight: 500;
+}
+
+/* ---------- below the fold: marks and readings, little prose ---------- */
+
+.rc-fold {
+  padding: var(--rc-space-xl) 28px;
+}
+
+.rc-fold + .rc-fold {
+  border-top: 1px solid var(--rc-rule);
+}
+
+.rc-in {
+  max-width: 1400px;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.rc-fold h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  line-height: 0.95;
+  text-transform: none;
+  letter-spacing: 0.005em;
+  margin: 0;
+  font-weight: 400;
+}
+
+.rc-ic {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: currentcolor;
+}
+
+.rc-logo {
+  height: 22px;
+  width: auto;
+  display: block;
+  color: var(--rc-ink);
+}
+
+.rc-logo-vara {
+  height: 30px;
+}
+
+.rc-logo-gear {
+  height: 18px;
+}
+
+.rc-logo-pbg {
+  height: 38px;
+}
+
+.rc-logo-agents {
+  height: 30px;
+  width: 30px;
+  color: var(--rc-verified);
+}
+
+.rc-k {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--rc-ink-3);
+}
+
+.rc-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: var(--rc-ink);
+  border-bottom: 2px solid var(--rc-ink-3);
+  padding-bottom: 1px;
+  transition: color 150ms var(--rc-ease-out), transform 150ms var(--rc-ease-out);
+}
+
+.rc-btn:hover {
+  border-bottom-color: var(--rc-ink);
+}
+
+.rc-btn:active {
+  transform: scale(0.96);
+}
+
+.rc-btn:focus-visible {
+  outline: 2px solid var(--rc-accent);
+  outline-offset: 4px;
+}
+
+/* built on */
+
+.rc-strip .rc-in {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--rc-space-md);
+}
+
+.rc-strip .rc-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--rc-space-sm) var(--rc-space-md) var(--rc-space-sm) 0;
+  border-right: 1px solid var(--rc-rule);
+  min-width: 0;
+}
+
+.rc-strip .rc-cell:last-child {
+  border-right: 0;
+}
+
+.rc-strip .rc-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  color: var(--rc-ink-2);
+}
+
+.rc-strip .rc-row b {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  color: var(--rc-ink);
+  font-weight: 400;
+}
+
+/* states */
+
+.rc-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--rc-space-md);
+  margin-bottom: var(--rc-space-md);
+  flex-wrap: wrap;
+}
+
+.rc-hd .rc-links {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+.rc-srow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--rc-rule);
+}
+
+.rc-st {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 6px 14px;
+  align-items: center;
+  padding: var(--rc-space-md) var(--rc-space-md) var(--rc-space-md) 0;
+  border-right: 1px solid var(--rc-rule);
+  margin-right: var(--rc-space-md);
+  min-width: 0;
+}
+
+.rc-st:last-child {
+  border-right: 0;
+  margin-right: 0;
+}
+
+.rc-st .rc-ic {
+  grid-row: 1 / 3;
+  width: 28px;
+  height: 28px;
+  color: var(--rc-ink-2);
+}
+
+.rc-st[data-observed='current'] .rc-ic {
+  color: var(--rc-accent);
+}
+
+.rc-st .rc-n {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  line-height: 1;
+  text-transform: none;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.rc-st .rc-n b {
+  font-size: 2.4rem;
+  font-weight: 400;
+  color: var(--rc-ink);
+}
+
+.rc-st[data-observed='current'] .rc-n,
+.rc-st[data-observed='current'] .rc-n b {
+  color: var(--rc-accent);
+}
+
+.rc-st .rc-r {
+  font-size: 1rem;
+  color: var(--rc-ink-2);
+  text-wrap: pretty;
+}
+
+/* the applications named in the current window */
+
+.rc-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rc-card {
+  background: var(--rc-ground-2);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc-ink) 6%, transparent);
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.rc-card .rc-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.rc-mark {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.rc-mark i {
+  background: var(--rc-rule);
+  border-radius: 1px;
+}
+
+.rc-mark i.rc-on {
+  background: var(--rc-ink);
+}
+
+.rc-mark[data-observed='current'] i.rc-on {
+  background: var(--rc-signal);
+}
+
+.rc-mark[data-observed='none'] i.rc-on {
+  background: color-mix(in srgb, var(--rc-ink) 45%, transparent);
+}
+
+.rc-card .rc-nm {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  text-transform: none;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rc-card .rc-nm small {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--rc-ink-3);
+  text-transform: none;
+  letter-spacing: 0.04em;
+  margin-top: 4px;
+}
+
+.rc-card .rc-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rc-card .rc-s {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--rc-ink-2);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+
+.rc-card .rc-s .rc-ic {
+  width: 15px;
+  height: 15px;
+  color: var(--rc-ink-3);
+}
+
+.rc-card .rc-s b {
+  color: var(--rc-ink);
+  font-weight: 500;
+}
+
+.rc-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc-ink) 6%, transparent);
+  color: var(--rc-ink-2);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  transition: color 150ms var(--rc-ease-out);
+  padding: 16px 18px;
+  text-align: center;
+}
+
+.rc-more:hover {
+  color: var(--rc-accent);
+}
+
+.rc-quiet {
+  grid-column: 1 / -1;
+  background: var(--rc-ground-2);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc-ink) 6%, transparent);
+  border-radius: 10px;
+  padding: var(--rc-space-md) var(--rc-space-lg);
+  display: grid;
+  gap: 10px;
+}
+
+.rc-quiet .rc-zero {
+  font-family: var(--font-display);
+  font-size: clamp(3.2rem, 9vw, 6rem);
+  line-height: 0.86;
+  text-transform: none;
+  color: var(--rc-accent);
+}
+
+.rc-quiet p {
+  color: var(--rc-ink-2);
+  font-size: 0.95rem;
+}
+
+/* edition and interface */
+
+.rc-band .rc-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--rc-space-xl);
+}
+
+.rc-ed {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: var(--rc-space-md);
+  align-items: start;
+}
+
+.rc-cover {
+  background: var(--rc-accent);
+  color: var(--rc-ground);
+  aspect-ratio: 3 / 4;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transform: rotate(-1.2deg);
+  transition: transform 600ms var(--rc-ease-out);
+  overflow-wrap: anywhere;
+}
+
+.rc-cover:hover {
+  transform: none;
+}
+
+.rc-cover .rc-e {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+}
+
+.rc-cover h3 {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  line-height: 0.92;
+  text-transform: none;
+  margin: 0;
+  font-weight: 400;
+}
+
+.rc-facts {
+  display: grid;
+  gap: 10px;
+  margin: var(--rc-space-sm) 0 var(--rc-space-md);
+}
+
+.rc-facts div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.05rem;
+  color: var(--rc-ink-2);
+}
+
+.rc-facts .rc-ic {
+  color: var(--rc-ink-3);
+}
+
+.rc-facts b {
+  color: var(--rc-ink);
+  font-weight: 500;
+}
+
+.rc-facts .rc-ok .rc-ic {
+  color: var(--rc-verified);
+}
+
+.rc-facts .rc-fix .rc-ic {
+  color: var(--rc-accent);
+}
+
+.rc-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: var(--rc-space-sm) 0 var(--rc-space-md);
+}
+
+.rc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc-ink) 10%, transparent);
+  font-size: 0.9rem;
+  color: var(--rc-ink);
+}
+
+.rc-pill .rc-ic {
+  width: 16px;
+  height: 16px;
+  color: var(--rc-ink-2);
+}
+
+.roll-call pre {
+  margin: 0 0 var(--rc-space-md);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--rc-ink-2);
+  background: var(--rc-ground-2);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--rc-ink) 6%, transparent);
+  padding: 12px 16px;
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.roll-call pre .rc-key {
+  color: var(--rc-ink);
+}
+
+.roll-call pre .rc-val {
+  color: var(--rc-accent);
+}
+
+.roll-call pre .rc-proof {
+  color: var(--rc-verified);
+}
+
+/* the correction desk */
+
+.rc-desk .rc-in {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--rc-space-lg);
+  align-items: center;
+}
+
+.rc-desk > .rc-in > .rc-ic {
+  width: 32px;
+  height: 32px;
+  color: var(--rc-accent);
+}
+
+.rc-rec .rc-l {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--rc-ink-3);
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.rc-rec .rc-l b {
+  color: var(--rc-accent);
+  font-weight: 500;
+}
+
+.rc-rec p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  max-width: 34ch;
+}
+
+.rc-rec.rc-before p {
+  color: var(--rc-ink-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--rc-accent);
+  text-decoration-thickness: 2px;
+}
+
+.rc-desk .rc-close {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3.4vw, 2.8rem);
+  line-height: 0.95;
+  text-transform: none;
+  text-align: right;
+}
+
+.rc-desk .rc-close span {
+  color: var(--rc-accent);
+}
+
+/* the foot */
+
+/* ---------- responsive ---------- */
+
+@media (width <= 900px) {
+  .rc-nav {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+  }
+
+  .rc-nav-end {
+    grid-column: 1 / -1;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .rc-nav-state {
+    flex-basis: 100%;
+    text-align: left;
+  }
+
+  .rc-wordmark {
+    white-space: nowrap;
+    font-size: 26px;
+  }
+
+  .rc-nav-end {
+    gap: 14px;
+    font-size: 12px;
+    white-space: nowrap;
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  /* The status line may wrap rather than run under the wordmark or off the right edge. */
+  .rc-nav-state {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: normal;
+    text-align: right;
+  }
+
+  .rc-nav {
+    padding: 16px 20px;
+    position: absolute;
+    gap: 12px;
+  }
+
+  .rc-fold {
+    padding: var(--rc-space-lg) 20px;
+  }
+
+  .rc-copy {
+    left: 20px;
+    right: 20px;
+    bottom: 96px;
+  }
+
+  .rc-h1 {
+    font-size: clamp(3rem, 15vw, 4.8rem);
+  }
+
+  .rc-dek {
+    font-size: 1rem;
+    max-width: 28ch;
+  }
+
+  .rc-stand {
+    font-size: 0.95rem;
+    max-width: 34ch;
+  }
+
+  .rc-lead {
+    gap: 14px;
+  }
+
+  .rc-register {
+    right: 20px;
+  }
+
+  .rc-register .rc-register-n {
+    font-size: clamp(7rem, 36vw, 9rem);
+  }
+
+  .rc-named {
+    right: 20px;
+    bottom: 110px;
+    font-size: 3.6rem;
+  }
+
+  .rc-named small {
+    font-size: 0.9rem;
+    max-width: 26ch;
+  }
+
+  .rc-tag {
+    left: 20px;
+    right: 20px;
+  }
+
+  .rc-tag .rc-credit {
+    display: none;
+  }
+
+  .rc-prog {
+    display: none;
+  }
+
+  .rc-strip .rc-in,
+    .rc-srow,
+    .rc-cards,
+    .rc-band .rc-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .rc-strip .rc-cell,
+    .rc-st {
+    border-right: 0;
+    margin-right: 0;
+    border-bottom: 1px solid var(--rc-rule);
+  }
+
+  .rc-ed {
+    grid-template-columns: 100px minmax(0, 1fr);
+  }
+
+  .rc-desk .rc-in {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .rc-desk .rc-close {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+
+  .rc-foot .rc-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rc-foot .rc-k {
+    text-align: left;
+  }
+
+  .roll-call .site-nav ul {
+    justify-content: flex-start;
+  }
+}
+
+@media (width <= 560px) {
+  .rc-register small {
+    font-size: 12px;
+  }
+
+  .rc-register small time {
+    display: block;
+  }
+
+  .rc-register-to {
+    display: none;
+  }
+
+  .rc-wordmark {
+    flex: 0 0 auto;
+    font-size: 22px;
+  }
+
+  .rc-nav {
+    gap: 12px;
+  }
+
+  .rc-nav-end {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+    font-size: 12px;
+    white-space: normal;
+    gap: 10px;
+  }
+
+  /* The status line takes its own row, so the five destinations sit together under it. */
+  .rc-nav-state {
+    flex-basis: 100%;
+    min-width: 0;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .rc-nav-end {
+    justify-content: flex-start;
+  }
+
+  /* Five words fit one phone row; five marks and words do not. */
+  .rc-nav-end a .nav-ic {
+    display: none;
+  }
+
+  .rc-nav-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .rc-nav-short {
+    display: inline;
+  }
+
+  .rc-srow,
+    .rc-cards,
+    .rc-band .rc-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Four one-line marks stay two-up rather than running a screen deep. */
+
+  .rc-strip .rc-in {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rc-ed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rc-cover {
+    width: 132px;
+  }
+
+  .rc-facts div {
+    align-items: start;
+  }
+
+  .rc-desk .rc-in {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rc-desk > .rc-in > .rc-ic {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-hid {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
+/* what could not be read, said under the arena */
+
+.rc-notice-list {
+  display: grid;
+  gap: var(--rc-space-md);
+  margin-top: var(--rc-space-md);
+  min-width: 0;
+}
+
+.rc-ledger {
+  border-top: 1px solid var(--rc-rule);
+}
+
+.rc-ledger .rc-in {
+  display: block;
+}
+
+.rc-ledger .rc-hd {
+  margin-bottom: var(--rc-space-md);
+}
+
+.rc-ledger .region {
+  margin-top: var(--rc-space-md);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.rc-ledger .region-head h2,
+.rc-ledger h2 {
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.rc-ledger .region-head h2 {
+  font-size: 13px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--rc-ink-2);
+}
+
+.rc-ledger .prose,
+.rc-ledger .limits,
+.rc-ledger .clocks {
+  font-size: 13px;
+}
+
+.rc-ledger > .rc-in > .rc-k {
+  margin-top: var(--rc-space-md);
+}
+
+/* key metrics: the analytics strip */
+
+.rc-kpis {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-top: 1px solid var(--rc-rule);
+}
+
+.rc-kpi {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: var(--rc-space-md) var(--rc-space-md) var(--rc-space-md) 0;
+  border-right: 1px solid var(--rc-rule);
+  margin-right: var(--rc-space-md);
+  min-width: 0;
+}
+
+.rc-kpi:last-child {
+  border-right: 0;
+  margin-right: 0;
+}
+
+.rc-kpi-l {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: var(--rc-ink-2);
+  text-wrap: balance;
+  /* one- and two-line labels put their numbers at one height */
+  min-height: 2lh;
+}
+
+.rc-kpi-v {
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 4.3vw, 3.7rem);
+  line-height: 0.9;
+  color: var(--rc-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-kpi[data-state='absent'] .rc-kpi-v,
+.rc-kpi[data-state='unavailable'] .rc-kpi-v {
+  color: var(--rc-ink-3);
+}
+
+.rc-kpi-d {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--rc-ink-3);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.2em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+
+/* tables: latest observations and the register */
+
+.rc-four .rc-quiet {
+  margin-bottom: var(--rc-space-md);
+}
+
+.rc-four .rc-more {
+  margin-top: var(--rc-space-md);
+}
+
+@media (width <= 900px) {
+  .rc-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .rc-kpi {
+    border-right: 0;
+    margin-right: 0;
+    border-bottom: 1px solid var(--rc-rule);
+  }
+
+  .rc-table {
+    display: block;
+    position: relative;
+    overflow-x: auto;
+    /* more columns to the right: a faint edge, covered once the table is scrolled to its end */
+    background:
+      linear-gradient(var(--rc-ground), var(--rc-ground)) right / 24px 100% no-repeat local,
+      linear-gradient(to left, color-mix(in srgb, var(--rc-ink) 16%, transparent), transparent) right / 24px 100% no-repeat scroll;
+  }
+
+  /* a handle never breaks mid-word: the table scrolls instead */
+  .rc-table td {
+    white-space: nowrap;
+  }
+}
+
+/* a name after its generated mark: one link, the mark centred on the text */
+
+.rc-actor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  vertical-align: middle;
+  max-width: 100%;
+}
+
+.rc-actor > svg,
+.rc-mk {
+  flex: none;
+}
+
+.rc-mk {
+  width: 20px;
+  height: 20px;
+}
+
+/* "A → B" on one line: the acting side's mark and name, then the arrow and the recipient, on one shared centre */
+
+.rc-obs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rc-four .rc-curve {
+  margin-bottom: var(--rc-space-md);
+}
+
+.rc-kpi-r {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--rc-ink-3);
+}
+
+/* ---------- universal search on the stage ---------- */
+
+.rc-lead .search-form {
+  margin-top: 6px;
+  max-width: 46ch;
+}
+
+.rc-lead .lookup-row {
+  display: flex;
+  gap: 8px;
+}
+
+.rc-lead input[type='search'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  color: var(--rc-ink);
+  background: color-mix(in srgb, var(--rc-ground) 70%, transparent);
+  border: 1px solid var(--rc-ink-3);
+  padding: 10px 12px;
+}
+
+.rc-lead input[type='search']::placeholder {
+  color: var(--rc-ink-3);
+}
+
+.rc-lead .btn {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--rc-ink);
+  background: transparent;
+  border: 1px solid var(--rc-ink-2);
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.rc-lead .btn:hover {
+  border-color: var(--rc-ink);
+}
+
+/* Readability pass: the landing's small mono steps up with the rest of the site. */
+
+.rc-k,
+.rc-e,
+.rc-strip .rc-k {
+  font-size: 13px;
+}
+
+.rc-ledger .rc-hd h2 {
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 4.4vw, 3.5rem);
+  line-height: 0.95;
+  letter-spacing: 0.005em;
+  text-transform: none;
+}
+
+.rc-empty {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--rc-ink-3);
+  padding: 14px 0;
+  border-top: 1px solid var(--rc-rule);
+}
+
+/* ---------- a direct route into the data, and the key to the marks ---------- */
+
+/* The stage stays, so the first thing a reader can reach on it is the way past
+   it: the first focusable element in the main landmark jumps to the readings. */
+
+.rc-skip {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: var(--rc-ink);
+  background: var(--rc-ground);
+  border: 1px solid var(--rc-ink-3);
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+
+.rc-skip:hover,
+.rc-skip:focus-visible {
+  border-color: var(--rc-ink);
+}
+
+/* What a mark means, stated on the stage rather than only on hover. */
+
+.rc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--rc-ink-2);
+  background: var(--rc-ground);
+  border: 1px solid var(--rc-rule);
+  padding: 7px 12px;
+  margin: 0;
+  max-width: none;
+}
+
+.rc-legend span[data-observed] {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.rc-legend .rc-sw {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  background: var(--rc-ink);
+}
+
+.rc-legend span[data-observed='current'] .rc-sw {
+  background: var(--rc-signal);
+}
+
+.rc-legend span[data-observed='none'] .rc-sw {
+  background: color-mix(in srgb, var(--rc-ink) 45%, transparent);
+}
+
+.rc-top-strip {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 74px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+/* Every registered application, with its state as text, so the population is
+   complete for a reader who cannot hover a canvas. */
+
+.rc-register-list {
+  border-top: 1px solid var(--rc-rule);
+  padding: var(--rc-space-sm) 28px var(--rc-space-md);
+}
+
+.rc-marks-register {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.rc-marks-register > summary {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--rc-ink-2);
+  cursor: pointer;
+  padding: 6px 0;
+}
+
+.rc-marks-register > summary:hover {
+  color: var(--rc-ink);
+}
+
+.rc-marks-register ol {
+  list-style: none;
+  margin: var(--rc-space-sm) 0 0;
+  padding: 0;
+  display: grid;
+  /* 330px, not 300px: each row now carries a 20px mark, and a handle should not break across three lines */
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 4px 24px;
+}
+
+.rc-marks-register li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--rc-ink-2);
+  border-bottom: 1px solid var(--rc-rule);
+  padding: 5px 0;
+  min-width: 0;
+}
+
+.rc-marks-register li a {
+  color: var(--rc-ink);
+  flex: none;
+  overflow-wrap: anywhere;
+}
+
+.rc-marks-register li a:hover {
+  text-decoration: underline;
+}
+
+.rc-marks-register li span {
+  margin-left: auto;
+  text-align: right;
+  color: var(--rc-ink-3);
+}
+
+/* ---------- search: what matched, never a dead address ---------- */
+
+.rc-hits {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+  max-width: 46ch;
+}
+
+.rc-hits li {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  border-bottom: 1px solid var(--rc-rule);
+  padding: 5px 0;
+}
+
+.rc-hits li a {
+  color: var(--rc-ink);
+  overflow-wrap: anywhere;
+}
+
+.rc-hits li a:hover {
+  text-decoration: underline;
+}
+
+.rc-hits li span {
+  margin-left: auto;
+  color: var(--rc-ink-3);
+  white-space: nowrap;
+}
+
+.rc-nohit {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--rc-ink-2);
+  margin-top: 6px;
+}
+
+.rc-table caption {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--rc-ink-2);
+  text-align: left;
+  padding-bottom: 8px;
+}
+
+/* ---------- the masthead before it runs out of room ---------- */
+
+.rc-nav-end a .nav-ic {
+  width: 14px;
+  height: 14px;
+  margin-right: 0;
+}
+
+@media (width <= 900px) {
+  .rc-top-strip {
+    left: 20px;
+    right: 20px;
+    top: 112px;
+  }
+}

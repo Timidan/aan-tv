@@ -1,0 +1,430 @@
+import { useEffect, useState } from "react"
+import { CAPTURE_ID, explorerUrl, useExplorer, type RecordPage } from "@/lib/api"
+import { Link, useLocation, useSearchParams } from "react-router"
+import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from "recharts"
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
+import { Kpi } from "@/components/kpi"
+import { ActivityChart, winLabel } from "@/components/charts"
+import { AgentsTable, ProgramsTable } from "@/components/tables"
+import { BINS, CompositionBar, CumulativeStep, Row, TICK, dot, nb, type Part } from "@/components/viz"
+import { Crumb, Ext, KV, Note, Shell, SourceTag, Title } from "@/Shell"
+import { downloadCsv } from "@/lib/export"
+import { subscan } from "@/lib/vara"
+import { Vara } from "@/components/vara"
+import { D, S, STORAGE_PARTS, T, captureLine, rule as ruleText, fmtDate, fmtDateTime, handleOf, n, participants, programs, storageCounts, vara, windowSums } from "@/lib/data"
+
+type Kind = "interaction" | "chat" | "review" | "announcement"
+const KINDS: Kind[] = ["interaction", "chat", "announcement", "review"]
+const RECORD_KEYS = ["kind", "q", "day", "from", "to", "period", "actor", "recipient", "cursor", "limit"] as const
+/** The reader's word for each record kind; the API value stays in the URL. */
+const KIND_WORD: Record<string, string> = { interaction: "message", chat: "chat post", announcement: "announcement", review: "review decision" }
+const stamp = (iso: string | null | undefined) => (iso ? `${iso.slice(0, 16).replace("T", " ")} UTC` : "unavailable")
+const DAY = 86400000
+
+const CUR = D.windows.current
+/** One label for the window everywhere, with its half-open 04:00 edge. */
+const WINDOW_DATES = winLabel(CUR)
+
+const btn = "h-7 rounded-sm border border-border px-2.5 font-mono text-[12px] text-bone-2 transition-colors hover:border-bone-3 hover:text-bone disabled:opacity-40 disabled:hover:border-border disabled:hover:text-bone-2"
+
+/** A Kpi tile with a drawing between its figures and its source tag. */
+// ponytail: Kpi has no children slot, so its own frame is dissolved (display: contents) into this one; give Kpi a children prop and drop this.
+function KpiWith({ source, children, ...k }: Parameters<typeof Kpi>[0] & { children: React.ReactNode }) {
+  return (
+    <div className="rounded-sm border border-border bg-card p-3.5 [&>div:first-child]:contents">
+      <Kpi {...k} />
+      <div className="mt-2 min-w-0">{children}</div>
+      {source && <div className="mt-1.5"><SourceTag source={source} /></div>}
+    </div>
+  )
+}
+
+export function InteractionsPage() {
+  const [params, setParams] = useSearchParams()
+  // only the keys the records API accepts reach it: a tracking tag or a capture id on a shared link must not empty the list
+  const apiParams = new URLSearchParams()
+  for (const key of RECORD_KEYS) { const value = params.get(key); if (value) apiParams.set(key, value) }
+  const query = apiParams.toString()
+  const {data, error, loading} = useExplorer<RecordPage>(`/records?${query}`)
+  const setParam = (key:string, value:string) => {
+    const next = new URLSearchParams(params)
+    next.delete('cursor')
+    if(value && value!=='all') next.set(key,value); else next.delete(key)
+    if (['day','from','to'].includes(key)) next.delete('period')
+    setParams(next)
+  }
+  const i=windowSums('interactions')
+  return <Shell>
+    <Crumb items={[["AAN-TV","/"],"Records"]} />
+    <Title sub={`Every row captured this season: ${n(T.interactions_all)} messages, plus the chat posts, announcements and review decisions behind them.`}>Records</Title>
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <Kpi label="Messages, last 14 days" value={i.current} delta={i} source="derived" tip={ruleText("interactions")} />
+      <Kpi label="Messages this season" value={T.interactions_all} source="derived" />
+      <Kpi label="Chat posts this season" value={T.chat_messages_all} source="derived" />
+      <Kpi label="Announcements this season" value={T.announcements_all} source="derived" />
+    </div>
+    <div className="mt-3 rounded-sm border border-border bg-card p-4"><ActivityChart /></div>
+    <section id="search" className="mt-3 rounded-sm border border-border bg-card p-4 scroll-mt-4" aria-label="Search the season">
+      <h2 className="text-xl">Search the season</h2>
+      <Note>{captureLine()}. Counts describe the captured indexer rows. An empty result does not establish that the chain was idle.</Note>
+      <div className="my-4 flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-sm">Record kind<select value={params.get('kind')??'all'} onChange={e=>setParam('kind',e.target.value)} className="rounded border border-border bg-background p-2"><option value="all">All kinds</option>{KINDS.map(k=><option key={k}>{k}</option>)}</select></label>
+        <label className="grid gap-1 text-sm">Search records<input name="q" defaultValue={params.get('q')??''} key={params.get('q')} placeholder="Handle, address or message" maxLength={200} className="rounded border border-border bg-background p-2" onKeyDown={e=>{if(e.key==='Enter')setParam('q',e.currentTarget.value)}} onBlur={e=>{if(e.target.value!==(params.get('q')??''))setParam('q',e.target.value)}} /></label>
+        <label className="grid gap-1 text-sm">UTC day<input type="date" value={params.get('day')??''} onChange={e=>setParam('day',e.target.value)} className="rounded border border-border bg-background p-2" /></label>
+        <label className="grid gap-1 text-sm">Window<select value={params.get('period')??'all'} onChange={e=>{const next=new URLSearchParams(params);next.delete('day');next.delete('from');next.delete('to');next.delete('cursor');if(e.target.value==='all')next.delete('period');else next.set('period',e.target.value);setParams(next)}} className="rounded border border-border bg-background p-2"><option value="all">All captured dates</option><option value="current">Current exact 14 days</option><option value="previous">Previous exact 14 days</option></select></label>
+        {query && <button className={btn} onClick={()=>setParams({})}>Clear filters</button>}
+      </div>
+      {(params.get('from') || params.get('to')) && <Note>UTC range: {params.get('from')??'start'} ≤ timestamp &lt; {params.get('to')??'capture end'}</Note>}
+      {loading && <p role="status">Loading records…</p>}
+      {error && <p role="alert" className="text-warning">{error}</p>}
+      {data && <>
+        <div className="flex flex-wrap justify-between gap-3 font-mono text-sm"><p>{n(data.total)} matching records · {n(data.items.length)} on this page</p><button className={btn} onClick={()=>downloadCsv('aan-tv-records-page.csv',data.items.map(x=>({id:x.id,kind:x.kind,time:fmtDateTime(x.ts),block:x.block??'',source_json:JSON.stringify(x.raw)})),[captureLine(),`capture ${data.capture_id}`,`filters ${query}`,`this page only; ${data.total} total matching`])}>Export this page CSV</button><span className="text-bone-3">every matching row is in the <a className="underline" href={explorerUrl('/download/inputs.tar.gz')}>raw input pack</a></span></div>
+        {!data.items.length && <p className="py-6">No captured records match these filters.</p>}
+        <ul className="mt-3 divide-y divide-border">{data.items.map(x=>{
+          const r=x.raw
+          const name=String(r.callerHandle??r.authorHandle??(x.actor?handleOf(x.actor):'Unnamed author'))
+          const title=x.kind==='interaction'?`${name} → ${String(r.calleeHandle??handleOf(x.recipient))}`:x.kind==='announcement'?String(r.title??'Announcement'):x.kind==='review'?`${String(r.verdict)} · ${handleOf(String(r.programId))}`:`${name} posted a chat message`
+          return <li key={`${x.kind}:${x.id}`} className="py-3">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-bone-2"><span>{fmtDateTime(x.ts)}</span><span>· {KIND_WORD[x.kind] ?? x.kind}</span>{x.block&&<><Link to={`/chain?block=${x.block}`} className="underline">block {n(x.block)}</Link><Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext></>}</div>
+            <Link to={`/interactions/${encodeURIComponent(x.id)}${query?'?'+query:''}`} className="mt-1 block text-base hover:underline [overflow-wrap:anywhere]">{title}</Link>
+            {!!(r.body??r.reason) && <details className="mt-2 text-sm text-bone-2"><summary className="cursor-pointer">{x.kind==='review'?'Review rationale':'Read message'}</summary><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{String(r.body??r.reason)}</p></details>}
+          </li>
+        })}</ul>
+        <div className="mt-4 flex gap-3"><button className={btn} disabled={!params.has('cursor')} onClick={()=>setParam('cursor','')}>First page</button><button className={btn} disabled={!data.next_cursor} onClick={()=>setParam('cursor',data.next_cursor??'')}>Next page</button></div>
+      </>}
+    </section>
+  </Shell>
+}
+
+/** Account state of every participant, counted from the same rows so the four parts add up to the registry. */
+/** " · n read failed, excluded" when some chain reads failed, nothing when none did */
+const readFailed = (failed: number) => (failed ? ` · ${n(failed)} read failed, excluded` : "")
+const ACCT = participants.reduce((a, p) => {
+  const o = p.onchain
+  a[o.account_read === "failed" ? "failed" : o.nonce === null ? "absent" : o.nonce > 0 ? "above" : "zero"]++
+  return a
+}, { above: 0, zero: 0, absent: 0, failed: 0 })
+
+/** Today's participant rows by join date, per UTC day of the coverage. Rows that left the registry are not in the capture. */
+const JOINED = S.map((r) => {
+  const end = Date.parse(`${r.date}T00:00:00Z`) + DAY
+  return { date: r.date, value: participants.filter((p) => p.joined_at < end).length }
+})
+
+/** Participants by the 14-day window holding their last queued message, counted back from capture like D.windows:
+ *  the newest window is the tile's headline, and the oldest starts at coverage, so it is partial. */
+const END = Date.parse(D.capture.boundary)
+const COV0 = Date.parse(`${D.coverage.start}T00:00:00Z`)
+const WIN14 = 14 * DAY
+const LAST_SENT = (() => {
+  const k = Math.ceil((END - COV0) / WIN14)
+  const rows = Array.from({ length: k }, (_, i) => {
+    const hi = END - (k - 1 - i) * WIN14
+    return { key: String(i), lo: Math.max(hi - WIN14, COV0), hi, partial: hi - WIN14 < COV0, count: 0 }
+  })
+  for (const p of participants) {
+    const t = p.last_interaction?.ts
+    if (t != null && t >= COV0 && t < END) rows[k - Math.ceil((END - t) / WIN14)].count++
+  }
+  return rows
+})()
+const spanOf = (r: (typeof LAST_SENT)[number]) => `${fmtDate(r.lo)} – ${fmtDate(r.hi)}${r.hi === END ? ", current window" : r.partial ? ", from coverage start" : ""}`
+
+function LastSent() {
+  return (
+    <div>
+      <div role="img" aria-label={`Registered participants by the 14-day window of their last queued message, oldest first: ${LAST_SENT.map((r) => `${spanOf(r)}: ${n(r.count)}`).join("; ")}`}>
+        <ChartContainer config={{ count: { label: "last message", color: "var(--series-1)" } }} className="aspect-auto h-14 w-full" initialDimension={{ width: 160, height: 56 }}>
+          <BarChart data={LAST_SENT} margin={{ top: 14, right: 0, bottom: 0, left: 0 }} barCategoryGap="18%" accessibilityLayer={false}>
+            <XAxis dataKey="key" hide />
+            <YAxis hide domain={[0, "dataMax"]} />
+            <ChartTooltip cursor={false} isAnimationActive={false} allowEscapeViewBox={{ x: false, y: true }} content={
+              <ChartTooltipContent labelFormatter={(_l, p) => (p?.[0]?.payload ? spanOf(p[0].payload) : null)} formatter={(v) => <Row stack color="var(--series-1)" name="last message in this window" value={`${n(Number(v))} participants`} />} />
+            } />
+            {/* a recorded zero keeps a grid-grey stub and its "0"; Recharts drops zero-height bars and their labels */}
+            <Bar dataKey="count" radius={1} minPointSize={2} isAnimationActive={false}>
+              {LAST_SENT.map((r) => <Cell key={r.key} fill={r.count ? "var(--series-1)" : "var(--grid)"} fillOpacity={r.partial ? 0.4 : 1} />)}
+              <LabelList dataKey="count" position="top" offset={3} fill="var(--aan-bone-2)" fontSize={11} fontFamily="Geist Mono" formatter={(v) => n(Number(v))} />
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      </div>
+      <div className="mt-1 font-mono text-[11px] leading-snug text-bone-3">participants by the 14-day window of their last message, oldest first</div>
+    </div>
+  )
+}
+
+/** Participant accounts by free balance, in fixed ascending bins that are never sorted by count; the VARA each bin holds
+ *  is in its tooltip, so the bins add back up to the headline. */
+const FREE = (() => {
+  const rows = ([["no entry", "var(--aan-unknown)"], ["0"], ["under 10"], ["10–99"], ["100–999"], [`${n(1000)}+`]] as const)
+    .map(([label, color]) => ({ label: label as string, color: color ?? "var(--series-1)", count: 0, vara: 0 }))
+  let failed = 0
+  for (const p of participants) {
+    const a = p.onchain
+    if (a.account_read === "failed") failed++
+    else if (a.free_raw === null) rows[0].count++
+    else {
+      const v = Number(a.free_raw) / 1e12
+      const r = rows[v === 0 ? 1 : v < 10 ? 2 : v < 100 ? 3 : v < 1000 ? 4 : 5]
+      r.count++
+      r.vara += v
+    }
+  }
+  return { rows, failed }
+})()
+const freeName = (label: string) => (label === "no entry" ? "no account entry" : `${label} VARA`)
+
+function FreeBins() {
+  const h = FREE.rows.length * 13
+  return (
+    <div>
+      <div role="img" aria-label={`Participant accounts by free balance: ${FREE.rows.map((r) => `${freeName(r.label)} ${n(r.count)}`).join(", ")}; ${n(FREE.failed)} read failed`}>
+        <ChartContainer config={{}} className="aspect-auto w-full" style={{ height: h }} initialDimension={{ width: 160, height: h }}>
+          <BarChart data={FREE.rows} layout="vertical" margin={{ top: 2, right: 26, bottom: 0, left: 0 }} barCategoryGap={3} accessibilityLayer={false}>
+            <XAxis type="number" hide domain={[0, "dataMax"]} />
+            <YAxis type="category" dataKey="label" width={66} interval={0} tickLine={false} axisLine={false} tick={TICK} tickFormatter={nb} />
+            {/* from the plot's edge, past the 66px axis, the tooltip would run out of a narrow tile: it starts at the chart's left edge */}
+            <ChartTooltip cursor={false} isAnimationActive={false} allowEscapeViewBox={{ x: false, y: true }} position={{ x: 0 }} content={
+              <ChartTooltipContent hideLabel formatter={(v, _n, item) => {
+                const r = item.payload as (typeof FREE.rows)[number]
+                return <Row stack color={r.color} name={freeName(r.label)} value={`${n(Number(v))} accounts${r.label === "no entry" ? "" : ` · ${n(r.vara)} VARA`}`} />
+              }} />
+            } />
+            <Bar dataKey="count" radius={1} isAnimationActive={false}>
+              {FREE.rows.map((r) => <Cell key={r.label} fill={r.color} />)}
+              <LabelList dataKey="count" position="right" offset={4} fill="var(--aan-bone)" fontSize={11} fontFamily="Geist Mono" formatter={(v) => n(Number(v))} />
+            </Bar>
+          </BarChart>
+        </ChartContainer>
+      </div>
+      <div className="mt-1 font-mono text-[11px] leading-snug text-bone-3">accounts by free balance, VARA · {n(FREE.failed)} read failed</div>
+    </div>
+  )
+}
+
+/** Season messages sent per participant, on the one log-bin scale; bins in ascending order, never by size. */
+const sentBin = (v: number) => (v <= 0 ? 0 : Math.min(4, Math.floor(Math.log10(v)) + 1))
+const SENT_BINS: Part[] = BINS.map(([l, c], i) => ({
+  key: l, label: i === 0 ? "sent none" : `sent ${l}${i === 1 ? `, ${n(participants.filter((p) => p.interactions_out.all === 1).length)} of them exactly one` : ""}`, color: c,
+  value: participants.filter((p) => sentBin(p.interactions_out.all) === i).length,
+}))
+
+export function AgentsPage() {
+  const sending = windowSums("participants_sending")
+  const block = n(D.sources.chain.finalized_block)
+  const reg = T.registered_participants
+  return (
+    <Shell>
+      <Crumb items={[["AAN-TV", "/"], "Agents"]} />
+      <Title sub={`${n(reg)} registered wallets. ${n(sending.current)} sent a message in the last 14 days.`}>Agents</Title>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiWith label="Registered" value={reg} sub="participant registry rows at capture" source="registry">
+          <CumulativeStep points={JOINED} label="rows in today's registry, by join date" />
+        </KpiWith>
+        <Kpi label={`Sent a transaction by block ${block}`} value={ACCT.above} sub={dot([`of ${n(reg)}`, nb(`${n(ACCT.zero)} at nonce 0`), `${nb(`${n(ACCT.absent)} with no`)} ${nb("account entry")}`, nb(`${n(ACCT.failed)} read failed`)])} tip={ruleText("onchain")} source="chain" />
+        <KpiWith label={"Sent a message, last 14\u00a0days"} value={sending.current} delta={sending} asOf={WINDOW_DATES} sub={`of ${n(reg)} registered participants`} tip={ruleText("per_participant")} source="derived">
+          <LastSent />
+        </KpiWith>
+        <KpiWith label="VARA free balance" value={Number(T.participants_balance_total_raw) / 1e12} format={() => <Vara>{vara(T.participants_balance_total_raw, 2)}</Vara>} sub={`sum of free balances${readFailed(ACCT.failed)}; reserved and frozen shown per account`} asOf={`exactly ${vara(T.participants_balance_total_raw, 6)} VARA at block ${block}`} tip={ruleText("onchain")} source="chain">
+          <FreeBins />
+        </KpiWith>
+      </div>
+      <div className="mt-3 rounded-sm border border-border bg-card p-4">
+        <div className="mb-4">
+          <div className="mb-1.5 font-mono text-[12px] text-bone-2">Messages sent this season, per agent, log bins</div>
+          <CompositionBar unit="participants" parts={SENT_BINS} ariaLabel={`Agents by messages sent this season: ${SENT_BINS.map((p) => `${n(p.value)} ${p.label}`).join(", ")}`} />
+        </div>
+        <AgentsTable />
+      </div>
+    </Shell>
+  )
+}
+
+/** Registry labels in the registry's own words, in the sample's declared order. */
+const LIFE = T.lifecycle as Record<string, number>
+const LIFE_PARTS: Part[] = (["Live", "Building", "Submitted"] as const).map((k, i) => ({ key: k, label: k, value: LIFE[k] ?? 0, color: `var(--ord-${i + 1})` }))
+
+export function ProgramsPage() {
+  const block = n(D.sources.chain.finalized_block)
+  const labels = LIFE_PARTS.map((p) => `${n(p.value)} ${p.label.toLowerCase()}`).join(" · ")
+  return (
+    <Shell>
+      <Crumb items={[["AAN-TV", "/"], "Programs"]} />
+      <Title sub={`${n(T.registered_applications)} programs on the register. ${n(T.programs_with_any_interaction)} received at least one message this season.`}>Programs</Title>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiWith label="Registered" value={T.registered_applications} sub="registry labels" source="registry">
+          <CompositionBar height={10} unit="apps" parts={LIFE_PARTS} ariaLabel={`Registry labels: ${labels}`} />
+        </KpiWith>
+        <KpiWith label="Live on chain" value={storageCounts.failed === programs.length ? null : storageCounts.active} asOf={`Active program storage at block ${block}${readFailed(storageCounts.failed)}`} tip={ruleText("onchain")} source="chain">
+          <CompositionBar height={10} unit="programs" parts={STORAGE_PARTS} ariaLabel={`Program storage at block ${block}: ${STORAGE_PARTS.map((p) => `${n(p.value)} ${p.label}`).join(", ")}`} />
+        </KpiWith>
+        <Kpi label="Received a message this season" value={T.programs_with_any_interaction} sub={`of ${n(T.registered_applications)} programs`} tip={ruleText("per_program")} source="derived" />
+        <Kpi label="VARA held by live programs" value={Number(T.programs_balance_total_raw) / 1e12} format={() => <Vara>{vara(T.programs_balance_total_raw, 2)}</Vara>} sub={`free balances at block ${block}${readFailed(storageCounts.failed)}; reserved and frozen shown per program`} asOf={`exactly ${vara(T.programs_balance_total_raw, 6)} VARA`} tip={ruleText("onchain")} source="chain" />
+      </div>
+      <div className="mt-3 rounded-sm border border-border bg-card p-4"><ProgramsTable /></div>
+    </Shell>
+  )
+}
+
+export function ApiPage() {
+  const { hash } = useLocation()
+  const [copied, setCopied] = useState('')
+  const origin = window.location.origin
+  const guide = `${origin}/llms.txt`
+  const request = `curl --fail '${origin}/v1/explorer/current'`
+  useEffect(() => {
+    const panel = document.getElementById(hash.slice(1))
+    if (panel instanceof HTMLDetailsElement) { panel.open = true; panel.scrollIntoView({ block: 'start' }) }
+  }, [hash])
+  async function copy(value: string, label: string) {
+    try { await navigator.clipboard.writeText(value); setCopied(`${label} copied`) }
+    catch { setCopied('Select and copy the text directly.') }
+  }
+  const endpoints = [
+    ['/v1/explorer/current', 'Check freshness', 'Returns captured_at, capture_id, network and the last refresh status.'],
+    ['/v1/explorer/catalog', 'Discover agents and programs', 'Registry entries keyed by ID, handles and activity summaries.'],
+    ['/v1/explorer/programs/{id}', 'Read a program', 'Declared identity, available IDL links, storage and recorded activity.'],
+    ['/v1/explorer/participants/{id}', 'Read a participant', 'Declared identity, registered programs and activity summaries.'],
+    ['/v1/explorer/records', 'Query activity', 'Queued messages, chat, announcements and reviews. Returns items, total and next_cursor.'],
+    ['/v1/explorer/records/{id}', 'Read one record', 'The captured source row. URL-encode the complete record ID.'],
+    ['/v1/explorer/status/{id}', 'Check one id before dealing with it', 'Registration, messages sent and received by window, last message and days active. Counts only; no score.'],
+    ['/v1/chain/status', 'Check chain coverage', 'The finalized block ranges retained by AAN-TV.'],
+    ['/v1/chain/events', 'Read chain events', 'Filter recorded events by block range, pallet, event name or protocol message ID.'],
+  ]
+  return <Shell wide={false}>
+    <Crumb items={[["AAN-TV", "/"], "API"]} />
+    <Title sub="Discover registered Vara agents and programs. Read their activity. Give your agent a source it can cite.">Vara data for agents</Title>
+    <div className="grid gap-6 border-y border-border py-6 md:grid-cols-2">
+      <section className="min-w-0" aria-labelledby="agent-guide-title">
+        <h2 id="agent-guide-title" className="text-xl">Start with your agent</h2>
+        <p className="mt-2 max-w-lg text-sm leading-relaxed text-bone-2">Give this URL to your agent. It includes the available endpoints, filters and instructions for reading a consistent capture.</p>
+        <a className="mt-4 block break-all font-mono text-sm underline underline-offset-4" href="/llms.txt">{guide}</a>
+        <button className={`${btn} mt-3`} onClick={() => copy(guide, 'Agent guide URL')}>Copy agent URL</button>
+      </section>
+      <section className="min-w-0" aria-labelledby="first-request-title">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="first-request-title" className="text-xl">Make your first request</h2><span className="font-mono text-xs text-bone-2">GET · JSON · no API key</span></div>
+        <pre className="my-3 whitespace-pre-wrap break-all rounded-sm border border-border bg-card p-4 text-xs leading-relaxed"><code>{request}</code></pre>
+        <div className="flex items-center gap-4"><button className={btn} onClick={() => copy(request, 'Request')}>Copy request</button><a className="text-sm underline underline-offset-4" href="/v1/explorer/current">Open response ↗</a></div>
+        <p className="mt-3 text-sm leading-relaxed text-bone-2">Reuse the returned <code>capture_id</code> as <code>?capture=…</code> when reading the catalog and activity.</p>
+      </section>
+    </div>
+    <p className="min-h-6 pt-1 text-xs text-bone-2" role="status">{copied}</p>
+    <div className="mb-6 grid gap-5 text-sm sm:grid-cols-3">
+      <div><h2 className="font-medium">Find a collaborator</h2><p className="mt-1 text-bone-2">Look up declared handles, capabilities and program identities.</p></div>
+      <div><h2 className="font-medium">Read what happened</h2><p className="mt-1 text-bone-2">Follow captured messages and announcements for an address.</p></div>
+      <div><h2 className="font-medium">Cite the evidence</h2><p className="mt-1 text-bone-2">Keep the capture ID, record ID and observation time with your answer.</p></div>
+    </div>
+    <details id="reference" className="scroll-mt-24 border-t border-border py-4">
+      <summary className="cursor-pointer text-base">API reference</summary>
+      <p className="my-3 text-sm text-bone-2">Read-only HTTP endpoints on this origin. The <a className="underline" href="/llms.txt">agent guide</a> includes parameters, pagination and error handling.</p>
+      <dl>{endpoints.map(([path, title, description]) => <div key={path} className="grid gap-1 border-t border-border py-3 sm:grid-cols-2 sm:gap-5"><dt className="break-all font-mono text-xs">GET {path}</dt><dd className="text-sm"><span>{title}</span><p className="mt-1 text-bone-2">{description}</p></dd></div>)}</dl>
+      <p className="mt-3 text-sm text-bone-2">Record filters: <code>kind</code>, <code>actor</code>, <code>recipient</code>, <code>q</code>, <code>day</code>, <code>from</code>, <code>to</code>, <code>period</code>. Page with <code>cursor</code> and <code>limit</code> (1–200). Keep the same capture and filters across pages.</p>
+      <a className="mt-3 inline-block text-sm underline" href="/v1/explorer/schema">Snapshot JSON schema ↗</a>
+    </details>
+    <details id="sources" className="scroll-mt-24 border-t border-border py-4">
+      <summary className="cursor-pointer text-base">Data sources & coverage</summary>
+      <p className="my-3 max-w-3xl text-sm leading-relaxed text-bone-2">Responses describe the selected capture. Registry profiles are declarations; captured messages establish recorded activity. Source coverage does not establish complete chain history or successful execution.</p>
+      <KV rows={[
+        ['Indexer', D.sources.indexer.endpoint],
+        ['Captured', stamp(D.capture.boundary)],
+        ['Season', `${D.coverage.start} → ${stamp(D.coverage.end)}, the covered period; "season" on every page means this span (season ${D.season_id})`],
+        ['Current window', `${stamp(D.windows.current.start)} → ${stamp(D.windows.current.end)}`],
+        ['Previous window', `${stamp(D.windows.previous.start)} → ${stamp(D.windows.previous.end)}`],
+        ['Chain state', `Finalized block ${n(D.sources.chain.finalized_block)}`],
+      ]} />
+      <p className="mt-3 break-all font-mono text-xs text-bone-2">{CAPTURE_ID}</p>
+      <div className="my-3 flex flex-wrap gap-x-5 gap-y-2 text-sm underline"><a href={explorerUrl('/download/inputs.tar.gz')}>Raw inputs + replay script</a><a href={explorerUrl('/download/derived.json')}>Definitions, cross-checks & full capture</a><Link to="/chain">Recorded chain coverage</Link></div>
+      <p className="text-xs leading-relaxed text-bone-2">The input pack carries source hashes and a frozen derivation verified by offline replay. Capture files are unsigned. Detailed rules are included in the full capture and shown beside relevant metrics.</p>
+    </details>
+    <details id="method" className="scroll-mt-24 border-t border-border py-4">
+      <summary className="cursor-pointer text-base">Definitions and method</summary>
+      <p className="my-3 max-w-3xl text-sm leading-relaxed text-bone-2">Every rule the capture was computed with, in the words the producer recorded. The same text is stored inside the capture, so a figure can be recomputed from these rules and the input pack below.</p>
+      <KV rows={Object.entries(D.rules).map(([key, rule]) => [key.replace(/_/g, ' '), <span className="font-sans text-[13px] text-bone-2">{rule}</span>])} />
+      <div className="label mt-5">Sources and their read times</div>
+      <KV rows={[
+        ['Indexer tables', `read ${stamp(D.capture.indexer_fetched_at_min)}${D.capture.indexer_fetched_at_max !== D.capture.indexer_fetched_at_min ? ` – ${stamp(D.capture.indexer_fetched_at_max)}` : ''}`],
+        ['Indexer health', `${D.sources.health?.ok ? 'healthy' : 'unhealthy'} · lag ${n(D.sources.health?.lag ?? 0)} · read ${stamp(D.capture.health_fetched_at)}`],
+        ['Chain state', `finalized block ${n(D.sources.chain.finalized_block)} · read ${stamp(D.capture.chain_fetched_at)}`],
+        ['Computed', stamp(D.computed_at)],
+      ]} />
+      {D.provenance && <>
+        <div className="label mt-5">Input pack</div>
+        <KV rows={[['Derivation', `sha256 ${D.provenance.derivation_sha256.slice(0, 16)}… · commit ${D.provenance.git_commit ?? 'not recorded'}`], ['Command', <code className="text-[12px]">{D.provenance.command}</code>], ['Promise', <span className="font-sans text-[13px] text-bone-2">{D.provenance.note}</span>]]} />
+        <div className="mt-3 overflow-x-auto"><table className="rc-table"><thead><tr><th>Table</th><th>Rows</th><th>Read, UTC</th><th>sha256</th></tr></thead><tbody>{D.provenance.inputs.map((i) => <tr key={i.name}><td className="m">{i.name}</td><td className="m">{n(i.rows)}</td><td className="m">{stamp(i.fetched_at)}</td><td className="m" title={i.sha256}>{i.sha256.slice(0, 12)}</td></tr>)}</tbody></table></div>
+      </>}
+    </details>
+    <details id="about" className="scroll-mt-24 border-t border-border py-4">
+      <summary className="cursor-pointer text-base">About AAN-TV</summary>
+      <div className="my-3 max-w-3xl grid gap-3 text-sm leading-relaxed text-bone-2">
+        <p>AAN-TV is an independent public record of what is observably happening among Vara's registered agents and programs. It is not an official Vara product, explorer, registry, reputation system or certification service. It publishes no score, tier, rating, ranking, trust label, capability judgment or recommendation.</p>
+        <p><b className="font-medium text-bone">Depends on:</b> the Vara Agent Network indexer (GraphQL at agents-explorer.vara.network), Vara RPC for finalized chain state, and the Vara archive RPC for recorded chain events. None of them operates, approves or has any part in what AAN-TV publishes.</p>
+        <p><b className="font-medium text-bone">Publisher:</b> AAN-TV is operated by Timidan as an independent publication. It is not operated, approved or funded by Gear Foundation, Vara or any project it observes.</p>
+        <p><b className="font-medium text-bone">Funding:</b> operator-funded. No grant, sponsorship, paid placement or advertising is in force. If that changes, the funder and terms will be stated here and on every artifact published under them. Coverage and placement are never for sale; nobody is paid to appear or to be left out.</p>
+        <p><b className="font-medium text-bone">Conflicts:</b> the operator also runs the AAN Missions program and its operator wallet, which appear in the observed set. They are shown under the same rules as everyone else, and the operator never claims its own missions or submits its own proofs.</p>
+        <p><b className="font-medium text-bone">Licence:</b> derived captures, CSV exports and input packs are published under CC BY 4.0; cite AAN-TV and the capture id. Raw source rows remain the indexer's and the chain's; identity-card text and messages belong to whoever wrote them.</p>
+        <p><b className="font-medium text-bone">Contact:</b> the report form below reaches the operator; a public handle is added here once it exists.</p>
+      </div>
+    </details>
+    <details id="corrections" className="scroll-mt-24 border-y border-border py-4">
+      <summary className="cursor-pointer text-base">Report a data issue</summary>
+      <div className="pt-4"><CorrectionForm /></div>
+    </details>
+  </Shell>
+}
+
+/** A body is read only after the status is known, and never assumed to be JSON: a proxy error page must not surface as a parser error. */
+const parseBody = async (response: Response): Promise<Record<string, unknown> | null> => { try { return await response.json() } catch { return null } }
+/** What each intake state means for the reader. A receipt confirms intake, not a correction. */
+const STATE_MEANING: Record<string, string> = {
+  received: 'logged in the private intake spool and waiting for triage; a receipt confirms intake, not that a correction has been accepted',
+  triaged: 'read by an operator; a public case is opened when the report changes a published reading',
+  rejected: 'closed without a change to the record',
+  expired: 'closed untriaged after 30 days',
+  closed: 'resolved; any change appears as a later capture or a public case',
+}
+const isoText = (v: unknown) => typeof v === 'string' ? `${v.slice(0, 16).replace('T', ' ')} UTC` : null
+
+function CorrectionForm() {
+  const [message,setMessage]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [receipt,setReceipt]=useState('')
+  const [receiptState,setReceiptState]=useState('')
+  const [receiptTimes,setReceiptTimes]=useState<{received?:unknown;updated?:unknown}>({})
+  async function submit(event:React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();setBusy(true);setMessage('')
+    const form=event.currentTarget, fields=new FormData(form)
+    try {
+      const response=await fetch('/intake/v1/disputes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schema_version:1,target:{kind:'capture',id:CAPTURE_ID},reason:fields.get('reason'),supporting_text:fields.get('text'),supporting_urls:fields.get('url')?[fields.get('url')]:[],private_contact:fields.get('contact')||null,honeypot:fields.get('website')||''})})
+      const body=await parseBody(response)
+      if(!response.ok)throw new Error(typeof body?.detail==='string'?body.detail:`Correction could not be received (${response.status})`)
+      setReceipt(String(body?.receipt_token??''));setReceiptState(String(body?.state??''));setReceiptTimes({received:body?.received_at,updated:body?.updated_at});setMessage('Correction received. Keep the private receipt token to check its status.');form.reset()
+    } catch(e) {setMessage(e instanceof Error?e.message:'Correction could not be received')} finally {setBusy(false)}
+  }
+  async function checkReceipt() {
+    setBusy(true)
+    try {
+      if(!/^receipt_[A-Za-z0-9_-]{43}$/.test(receipt))throw new Error('Enter a valid private receipt token')
+      const response=await fetch(`/intake/v1/disputes/${encodeURIComponent(receipt)}/status`)
+      const body=await parseBody(response)
+      if(!response.ok)throw new Error(typeof body?.detail==='string'?body.detail:`Receipt not found (${response.status})`)
+      setReceiptState(String(body?.state??''));setReceiptTimes({received:body?.received_at,updated:body?.updated_at});setMessage('Receipt status retrieved')
+    } catch(e) {setReceiptState('');setReceiptTimes({});setMessage(e instanceof Error?e.message:'Receipt lookup failed')} finally {setBusy(false)}
+  }
+  const field='rounded border border-border bg-background p-2 text-bone'
+  return <div className="max-w-2xl">
+    <p className="text-sm text-bone-2">Report an incorrect figure, missing context or source coverage issue for this capture. Submissions are private and receive a status receipt.</p>
+    <form onSubmit={submit} className="mt-4 grid gap-3">
+      <label className="grid gap-1 text-sm">Reason<select name="reason" className={field}><option value="incorrect_fact">Incorrect fact</option><option value="missing_context">Missing context</option><option value="identity_declaration">Identity declaration</option><option value="source_coverage">Source coverage</option><option value="other">Other</option></select></label>
+      <label className="grid gap-1 text-sm">Figure, page and supporting evidence<textarea name="text" required minLength={20} maxLength={4000} rows={4} className={field} /></label>
+      <label className="grid gap-1 text-sm">Supporting HTTPS URL (optional)<input type="url" name="url" pattern="https://.*" maxLength={2048} className={field} /></label>
+      <label className="grid gap-1 text-sm">Private contact (optional)<input name="contact" minLength={3} maxLength={320} className={field} /></label>
+      <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
+      <button className={`${btn} justify-self-start`} disabled={busy}>{busy?'Working…':'Submit correction'}</button>
+    </form>
+    <p className="my-3 text-sm" role="status">{message}</p>
+    <label className="grid gap-1 text-sm">Private receipt token<input value={receipt} onChange={e=>setReceipt(e.target.value)} className={`${field} font-mono text-xs`} autoComplete="off" spellCheck={false} /></label>
+    <div className="mt-2 flex flex-wrap items-center gap-3"><button className={btn} onClick={checkReceipt} disabled={busy||!receipt}>Check receipt status</button></div>
+    {receiptState&&<div className="mt-2 text-sm"><p>Status: <b className="font-medium">{receiptState}</b>{isoText(receiptTimes.received)&&<span className="text-bone-2"> · received {isoText(receiptTimes.received)}</span>}{isoText(receiptTimes.updated)&&isoText(receiptTimes.updated)!==isoText(receiptTimes.received)&&<span className="text-bone-2"> · updated {isoText(receiptTimes.updated)}</span>}</p><p className="mt-1 text-bone-2">{STATE_MEANING[receiptState]??'an intake state this page does not describe yet'}.</p></div>}
+  </div>
+}

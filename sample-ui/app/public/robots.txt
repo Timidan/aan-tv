@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /samples/
+Sitemap: https://aan.tv/sitemap.xml

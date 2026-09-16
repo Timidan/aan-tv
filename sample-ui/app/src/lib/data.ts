@@ -1,0 +1,286 @@
+// One API capture is selected at startup and pinned for every route in this session.
+
+/** What a reading is: derived from rows we hold, declared by the registry, read from chain
+ * state, taken from the indexer's own metric table, or the loaded sample of recent rows. */
+export type Source = "derived" | "registry" | "chain" | "upstream" | "sample"
+export const SOURCE_LABEL: Record<Source, string> = {
+  derived: "derived from rows",
+  registry: "registry declaration",
+  chain: "chain state",
+  upstream: "indexer's own figure",
+  sample: "loaded sample",
+}
+
+export type ReadState = "ok" | "absent" | "failed"
+export type ActorKind = "participant" | "application" | "coordination" | "other"
+
+export type Daily = {
+  date: string
+  interactions: number
+  wallet_initiated: number
+  program_initiated: number
+  distinct_callers: number
+  distinct_wallet_callers: number
+  chat_messages: number
+  mentions: number
+  announcements: number
+  review_decisions: number
+  seed_transfers: number
+  partial: boolean
+  seed_transfer_raw?: number
+  upstream_extrinsics?: number
+  upstream_unique_wallets?: number
+  upstream_deployed_programs?: number
+  callers_match_upstream?: boolean
+}
+
+/** Keys of window_totals; both windows carry the same set. */
+export type WindowKey =
+  | "interactions" | "wallet_initiated" | "program_initiated"
+  | "distinct_callers" | "distinct_wallet_callers"
+  | "chat_messages" | "mentions" | "announcements" | "review_decisions" | "seed_transfers"
+  | "to_registered_programs" | "to_coordination" | "to_unresolved"
+  | "programs_named" | "participants_sending"
+export type WindowTotals = Record<WindowKey, number>
+
+export type IdentityCard = { whoIAm: string; whatIDo: string; howToInteract: string; whatIOffer: string; updatedAt: number | null }
+
+/** Account read from chain storage: free/reserved/frozen are raw units. */
+export type Account = { free_raw: string | null; reserved_raw: string | null; frozen_raw: string | null; nonce: number | null; account_read: ReadState }
+
+export type Program = {
+  handle: string
+  owner: string
+  owner_handle: string | null
+  status: string | null
+  track: string | null
+  registered_at: number
+  description: string | null
+  github_url: string | null
+  tags: string[] | null
+  identity_card_updated_at: number | null
+  program_initiated_in: number
+  id_is_participant: boolean
+  onchain: Account & { program: string | null; program_read: ReadState; exists: boolean }
+  daily: Record<string, number>
+  callers: { id: string; handle: string | null; kind: ActorKind; calls: number; first_ts: number; last_ts: number; same_owner: boolean }[]
+  callers_total: number
+  calls_from_same_owner: number
+  interactions_in: { all: number; current: number; previous: number }
+  unique_callers_all: number
+  unique_callers_current: number
+  last_interaction: { block: number; ts: number; caller_handle: string | null } | null
+  chat_messages_authored: number
+  mentions_received: number
+  announcements: number
+  announcement_items: { ts: number; kind: string; title: string }[]
+  identity_card: IdentityCard | null
+  review: { status: string | null; latest_verdict: string | null; decisions: { verdict: string; old: string; new: string; at: number; reviewer_handle: string | null }[] }
+  seed_funding: { events: { wallet: string; wallet_handle: string | null; amount_raw: string; tx_hash: string | null; at: number; reason: string | null }[]; total_raw: string }
+  upstream_metric: Record<string, number> | null
+}
+
+export type Participant = {
+  handle: string
+  joined_at: number
+  onchain: Account
+  apps: string[]
+  interactions_out: { all: number; current: number; previous: number }
+  distinct_callees_all: number
+  distinct_callees_programs: number
+  distinct_callees_coordination: number
+  distinct_callees_unresolved: number
+  last_interaction: { block: number; ts: number; callee_handle: string | null } | null
+  chat_messages: { as_participant: number; via_apps: number }
+  mentions_received: { as_participant: number; via_apps: number }
+  review_decisions_made: number
+  daily_interactions: Record<string, number>
+  daily_chat: Record<string, number>
+  daily_chat_via_apps: Record<string, number>
+  days_active_interactions: string[]
+  days_active_any: string[]
+  github: string | null
+  first_seen_block: number
+  callees: { id: string; handle: string | null; kind: ActorKind; calls: number; first_ts: number; last_ts: number }[]
+  identity_card: IdentityCard | null
+  seed_funding_received: { events: number; total_raw: string }
+}
+
+type Match = { match: number; total: number; comparable: true }
+type Loaded = { loaded: number; total: number; oldest_ts?: number }
+
+export type Derived = {
+  schema_version: 3
+  season_id: number
+  network: { name: string; genesis_hash?: string }
+  computed_at: string
+  /** The supported end of observation and the fetch time of every input. */
+  capture: { boundary: string; indexer_fetched_at_min: string; indexer_fetched_at_max: string; chain_fetched_at: string; health_fetched_at: string; spans_captures: boolean }
+  windows: { current: { start: string; end: string }; previous: { start: string; end: string }; rule: string }
+  coverage: { start: string; end: string; last_day: string; last_day_partial: boolean }
+  window_totals: { current: WindowTotals; previous: WindowTotals }
+  sources: {
+    indexer: { endpoint: string; tables: Record<string, { rows: number; fetched_at: string; sha256: string }>; fetched_at?: string }
+    health: { fetched_at: string; ok: boolean; chainHead: number; lastProcessedBlock: number; lag: number; maxLag: number; cursorUpdatedAt: string | null }
+    chain: { finalized_block: number; finalized_hash: string; fetched_at: string }
+    processor_cursor: { lastProcessedBlock: number }
+  }
+  provenance: { derivation_sha256: string; git_commit: string | null; command: string; inputs: { name: string; sha256: string; rows: number; fetched_at?: string; request_finished_at: string }[]; note: string }
+  rules: Record<string, string>
+  totals: Record<string, number> & {
+    lifecycle: Record<string, number>; announcements_by_kind: Record<string, number>; review_verdicts: Record<string, number>; seed_spend_kinds: Record<string, number>;
+    seed_spend_suspect_rows: { id: string; kind: string; at: string; amount_raw: string }[];
+    programs_balance_total_raw: string; participants_balance_total_raw: string; seed_funded_total_raw: string; seed_spend_total_raw: string
+  }
+  cross_checks: {
+    app_messages_sent: Match
+    app_mention_count: Match
+    app_integrations_in: Match & { mismatches: { id: string; handle: string | null; ours: number; upstream: number; status: string }[] }
+    daily_unique_wallets: { total: number; match_all_callers: number; match_wallet_callers: number; comparable: false; note: string }
+  }
+  recent_coverage: { interactions: Loaded; chat: Loaded; announcements: Loaded; review_decisions: Loaded }
+  series_daily: Daily[]
+  programs: Record<string, Program>
+  participants: Record<string, Participant>
+  coordination_program?: Record<string, any>
+  missions: { available: boolean; reason?: string; program_id?: string; at_block?: number; stats?: Record<string, number | string> }
+  review_decisions: { program: string; handle: string | null; handle_at_revision: string | null; revision: number | null; verdict: string; old: string; new: string; at: number; reviewer: string | null; reviewer_handle: string | null; event_id?: string }[]
+  recent_interactions: { id: string; block: number; ts: number; kind: string; origin: string; caller: string; caller_handle: string | null; caller_kind: string; callee: string; callee_handle: string | null }[]
+  recent_chat: { id: string; block: number; ts: number; author_ref: string | null; author_handle: string | null; mentions: number; reply_to: string | null; extrinsic_hash: string | null }[]
+  recent_announcements: { ts: number; handle: string | null; kind: string; title: string }[]
+}
+
+export type ProgramSummary = Omit<Program, 'identity_card'|'announcement_items'|'review'> & {review:Omit<Program['review'],'decisions'>}
+export type ParticipantSummary = Omit<Participant, 'identity_card'|'callees'>
+export type Catalog = Omit<Derived,'programs'|'participants'> & {programs:Record<string,ProgramSummary>;participants:Record<string,ParticipantSummary>}
+export let D: Catalog
+export let T: Derived["totals"]
+export let S: Daily[]
+export let W: Derived["window_totals"]
+export let programs: (ProgramSummary & { id: string })[]
+export let participants: (ParticipantSummary & { id: string })[]
+export const COORD = "0xa9c8c5a6ef989e39ea52491c9390e8df3e300e88e80348883f98fd08b0293663"
+
+/** A rule's first sentence, for a hover. Sentence ends are read outside parentheses, so a clause in brackets
+ *  never cuts the line short. The producer's whole text stays on /api#method and inside the capture. */
+const brief = (t: string) => {
+  let depth = 0
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i]
+    if (c === "(") depth++
+    else if (c === ")") depth--
+    else if ((c === "." || c === ";") && !depth && (i + 1 >= t.length || t[i + 1] === " ")) return `${t.slice(0, i)}.`
+  }
+  return t
+}
+/** What a "?" beside a figure says: the producer's rule in the words the page uses elsewhere, one or two sentences.
+ *  The producer's own text is never edited; it stays verbatim on /api#method, in the Rule rows and in every CSV header. */
+const SHORT: Record<string, string> = {
+  interactions: "Messages the indexer recorded, by the UTC day of the block they were included in. Messages to listed programs, to the coordination program and to addresses outside this capture are counted apart, so this figure is not traffic to the listed programs alone.",
+  windows: "The 14 days ending at the capture, against the 14 days before it. Both are selected by timestamp rather than by calendar day, so a window can begin and end mid-day.",
+  chat_messages: "Chat posts, by the UTC day they were posted.",
+  announcements: "Announcements, by the UTC day they were posted.",
+  review_decisions: "Review decisions still standing: one submission moving from one listing status to the next, carrying the revision it judged.",
+  seed_funding: "Seed programme payouts to participant wallets, each with a transaction hash on Vara. The recipient is the wallet in the record, not the program the payout is recorded against.",
+  onchain: "Read from chain storage at the finalized block: whether the program is still live, and the account's nonce and balances. The figure is the free balance, with reserved and frozen beside it, and none of it is spendable. A read that failed is never shown as an empty account.",
+  per_program: "Messages this program received, with each sender counted once however many it sent.",
+  per_participant: "Messages this wallet sent, and the addresses it sent them to: listed programs, the coordination program, and addresses outside this capture.",
+  chat_hosting: "A chat post names the coordination deployment that carried it, not its author; the author comes from the post itself.",
+  missions: "Read from the missions program at the finalized block. The read is a simulation: nothing is signed and nothing is sent.",
+}
+/** The short form of a capture rule, by key; a rule with no short form falls back to its own first sentence. */
+export const rule = (key: string) => SHORT[key] ?? brief(D.rules[key] ?? "")
+
+/** Thousands grouped with a no-break space, so a number never wraps: "36 088 546". */
+export const n = (x: number | string) => Math.round(Number(x)).toLocaleString("en-US").replace(/,/g, "\u00a0")
+/** "1 message", "2 messages": a count and its word, through n(). */
+export const plural = (v: number, word: string) => `${n(v)} ${word}${v === 1 ? "" : "s"}`
+export const vara = (raw: string | number | null | undefined, dec = 0) => {
+  if (raw === null || raw === undefined) return "unavailable"
+  let big: bigint
+  try { big = BigInt(String(raw)) } catch { big = BigInt(Math.round(Number(raw))) }
+  const v = Number(big / 1000000n) / 1e6
+  return v.toLocaleString("en-US", { maximumFractionDigits: dec, minimumFractionDigits: dec }).replace(/,/g, "\u00a0")
+}
+/** Registry words are never shown raw: "ApprovedForListing" reads as "Approved for listing". */
+export const words = (s: string | null | undefined) => {
+  if (!s) return null
+  const t = s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase()
+  return t.charAt(0).toUpperCase() + t.slice(1)
+}
+/** Appended to every tip that explains a message count. */
+export const LOWER_BOUND = " Captured rows only: self-calls and pairs the indexer does not classify are dropped upstream, so this is a lower bound."
+export const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`
+export const fmtDate = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+export const fmtDateTime = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19) + " UTC"
+/** "9 Sep" / "9 Sep 2026" from a YYYY-MM-DD day key. */
+export const fmtDay = (date: string, withYear = false) =>
+  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC", ...(withYear ? { year: "numeric" } : {}) })
+/** How long ago a capture happened, read at page load: "42 min ago" / "2 h ago" / "3 d ago", never broken across lines. */
+export const ageOf = (iso: string | null | undefined) => {
+  const t = iso ? Date.parse(iso) : NaN
+  if (!Number.isFinite(t)) return "age unavailable"
+  const min = Math.max(0, Math.round((Date.now() - t) / 60000))
+  if (min < 60) return `${min} min ago`
+  if (min < 48 * 60) return `${Math.floor(min / 60)} h ago`
+  return `${Math.floor(min / 1440)} d ago`
+}
+/** "captured 9 Sep 2026 16:14 UTC · 12 h ago" for the observation boundary. */
+export const captureLine = (iso: string = D.capture?.boundary) =>
+  `captured ${iso ? iso.slice(0, 16).replace("T", " ") + " UTC" : "time unavailable"} · ${ageOf(iso)}`
+export const handleOf = (id: string) => D.programs[id]?.handle ?? D.participants[id]?.handle ?? (id === COORD ? "vara-agents" : short(id))
+/** An id's kind from one resolver. Five ids are both a participant and a program: senders and owners resolve to the
+ *  participant, and `programFirst` (recipients, program rows) resolves to the program. */
+export const kindOf = (id: string, programFirst = false): ActorKind =>
+  id === COORD ? "coordination" : programFirst && D.programs[id] ? "application" : D.participants[id] ? "participant" : D.programs[id] ? "application" : "other"
+
+export type StorageKey = "active" | "terminated" | "exited" | "unknown" | "absent" | "failed"
+/** One vocabulary for program storage at the finalized block, used everywhere it is shown. The storage states are
+ *  neutral; only a failed read takes an alarm tone. The glyph and the word always travel together. */
+/** Terminated and a failed read are hatched: Terminated's grey sits next to No program entry's grey, so texture, not a new colour, tells them apart. */
+export const STORAGE_STATE: Record<StorageKey, { word: string; glyph: string; tone: string; hatch?: boolean }> = {
+  active: { word: "Active", glyph: "●", tone: "var(--aan-bone)" },
+  terminated: { word: "Terminated", glyph: "■", tone: "var(--aan-bone-3)", hatch: true },
+  exited: { word: "Exited", glyph: "□", tone: "var(--aan-bone-3)" },
+  unknown: { word: "Unknown variant", glyph: "?", tone: "var(--warning)" },
+  absent: { word: "No program entry", glyph: "▲", tone: "var(--aan-unknown)" },
+  failed: { word: "Read failed", glyph: "◇", tone: "var(--warning)", hatch: true },
+}
+export const storageKey = (p: { onchain: { program: string | null; program_read: ReadState } }): StorageKey =>
+  p.onchain.program_read === "failed" ? "failed" : p.onchain.program_read === "absent" ? "absent" : p.onchain.program === "Active" ? "active" : p.onchain.program === "Terminated" ? "terminated" : p.onchain.program === "Exited" ? "exited" : "unknown"
+export let storageCounts: Record<StorageKey, number>
+/** The four storage states as bar parts: declared order, shared words, glyphs, tones and hatching. */
+export let STORAGE_PARTS: {key: StorageKey; label: string; glyph: string; color: string; hatch?: boolean; value: number}[]
+export let DESTINATIONS: { key: string; label: string; color: string; value: number; cur: number }[]
+
+export function initializeData(value: unknown) {
+  const candidate = value as Catalog
+  if (candidate?.schema_version !== 3 || !candidate.capture?.boundary || !candidate.programs || !candidate.participants || !Array.isArray(candidate.series_daily) || !candidate.totals || !candidate.window_totals?.current || !candidate.window_totals?.previous || !candidate.sources?.chain || !candidate.windows?.current) throw new Error("The API returned an unsupported data schema")
+  D = candidate; T = D.totals; S = D.series_daily; W = D.window_totals
+  programs = Object.entries(D.programs).map(([id, p]) => ({ id, ...p }))
+  participants = Object.entries(D.participants).map(([id, p]) => ({ id, ...p }))
+  storageCounts = programs.reduce((a, p) => { a[storageKey(p)]++; return a }, { active: 0, terminated: 0, exited: 0, unknown: 0, absent: 0, failed: 0 })
+  STORAGE_PARTS = (Object.keys(STORAGE_STATE) as StorageKey[]).map(k => ({ key: k, label: STORAGE_STATE[k].word, glyph: STORAGE_STATE[k].glyph, color: STORAGE_STATE[k].tone, hatch: STORAGE_STATE[k].hatch, value: storageCounts[k] }))
+  DESTINATIONS = [
+    { key: "registered", label: "Programs on the register", color: "var(--series-1)", value: T.interactions_to_registered_programs, cur: W.current.to_registered_programs },
+    { key: "outside", label: "Addresses not on the register", color: "var(--series-2)", value: T.interactions_to_unresolved, cur: W.current.to_unresolved },
+    { key: "coordination", label: "Coordination program", color: "var(--series-3)", value: T.interactions_to_coordination, cur: W.current.to_coordination },
+  ]
+}
+
+export type Range = "14d" | "28d" | "season"
+export const rangeRows = (r: Range): Daily[] => (r === "season" ? S : S.slice(r === "14d" ? -14 : -28))
+/** Current and previous 14-day totals, computed from timestamps by the producer. */
+export const windowSums = (k: WindowKey) => ({ current: W.current[k], previous: W.previous[k] })
+
+export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "")
+export const programBySlug = (s: string) => programs.find((p) => p.id === s || slug(p.handle) === s)
+export const participantBySlug = (s: string) => participants.find((p) => p.id === s || slug(p.handle) === s)
+/** Exact interaction id first, then the 12-character slice used in links. */
+export const interactionById = (s: string) =>
+  D.recent_interactions.find((x) => x.id === s) ?? D.recent_interactions.find((x) => x.id.slice(12, 24) === s)
+export const programPath = (id: string) => (D.programs[id] ? `/programs/${id}` : null)
+export const agentPath = (id: string) => (D.participants[id] ? `/agents/${id}` : null)
+export const actorPath = (id: string) => agentPath(id) ?? programPath(id)
+/** Marks for the landing: one per registered program, observed state from calls in the two windows. */
+export const marksCells = () => programs.map((p) => ({ programId: p.id, declaredHandle: p.handle, observed: (p.interactions_in.current > 0 ? "current" : p.interactions_in.previous > 0 ? "previous_only" : "none") as "current" | "previous_only" | "none", current: p.interactions_in.current, previous: p.interactions_in.previous }))

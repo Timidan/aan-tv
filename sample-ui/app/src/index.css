@@ -1,0 +1,131 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./room/roll-call.css";
+
+/* AAN-TV tokens (brand/tokens.css) mapped onto the shadcn variables. Dark is the default; the light theme below redefines the tokens only. */
+@font-face { font-family: "League Gothic"; src: url("/brand/LeagueGothic.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("/brand/Geist-Variable.woff2") format("woff2-variations"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("/brand/GeistMono-Variable.woff2") format("woff2-variations"); font-weight: 400 600; font-display: swap; }
+
+:root {
+  color-scheme: dark;
+  --aan-black: #0a0a0a; --aan-ground-2: #111111; --aan-rule: #242424; --aan-bone: #f2efe8; --aan-bone-2: #a9a49a;
+  /* brand/tokens.css lists bone-3 as #5F5B54; this sample lightens it to clear 4.5:1 on #111111 for small text. */
+  --aan-bone-3: #8c877f;
+  --aan-vermilion: #ff3d00; --aan-context: #d9b569; --aan-unknown: #8f8a82; --aan-proof: #78b7ff; --aan-correction: #ff6b4a;
+  /* data-viz palette, validated for the #111111 surface (dataviz skill, dark mode) */
+  --series-1: #3987e5; --series-2: #b85fae; --series-3: #199e70; --series-4: #c98500;
+  --ord-1: #6da7ec; --ord-2: #2a78d6; --ord-3: #184f95;
+  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
+  --grid: #2c2c2a; --axis: #383835; --muted-ink: #898781;
+  --rule-strong: #3a3a3a;
+  /* the generated actor marks: one neutral tile, its rim, its letter */
+  --mark-tile: #302f2d; --mark-rim: #8c877f; --mark-ink: #f2efe8; --mark-rim-hollow: #8c877f; --mark-ink-hollow: #f2efe8;
+  --font-display: "League Gothic", "Anton", Impact, sans-serif; --font-body: "Geist", system-ui, sans-serif; --font-mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --ease-out: cubic-bezier(.16,1,.3,1); --dur-resolve: 700ms; --dur-ignite: 420ms; --dur-strike: 260ms; --pad: clamp(16px, 2.4vw, 28px);
+
+  --background: var(--aan-black); --foreground: var(--aan-bone);
+  --card: var(--aan-ground-2); --card-foreground: var(--aan-bone);
+  --popover: #161616; --popover-foreground: var(--aan-bone);
+  --primary: var(--aan-bone); --primary-foreground: var(--aan-black);
+  --secondary: #1a1a1a; --secondary-foreground: var(--aan-bone);
+  --muted: #171717; --muted-foreground: var(--aan-bone-2);
+  --accent: #1c1c1c; --accent-foreground: var(--aan-bone);
+  --destructive: var(--critical);
+  --border: var(--aan-rule); --input: var(--aan-rule); --ring: var(--aan-bone-2);
+  --chart-1: var(--series-1); --chart-2: var(--series-2); --chart-3: var(--series-3); --chart-4: var(--series-4); --chart-5: var(--ord-1);
+  --radius: 0.125rem;
+}
+
+/* Paper theme: the brand's other allowed pair, strict black ink on bone (DESIGN.md, Palette). The role tokens keep their
+   names, so here "bone" is the ink and "black" the ground. Every text step and every line is #000: hierarchy comes from
+   size, weight and the mono face, not from grey. Only chart gridlines stay faint, and the data series (3:1 against the
+   card, at least 8 ΔE between neighbours under protan and deutan vision) and status colours keep their hues. Vermilion
+   is unchanged and stays a mark, never text. Nothing on it is screen-white: the sheet and the tooltip are paper tones.
+   index.html sets data-theme before first paint. */
+:root[data-theme="paper"] {
+  color-scheme: light;
+  --aan-black: #f2efe8; --aan-ground-2: #f7f4ec; --aan-rule: #000; --aan-bone: #000; --aan-bone-2: #000; --aan-bone-3: #000;
+  --aan-context: #8a6414; --aan-unknown: #000; --aan-proof: #1d64c2; --aan-correction: #c23a1a;
+  --series-1: #2f74cf; --series-2: #a14f97; --series-3: #147f5a; --series-4: #9c6800;
+  --ord-1: #4f8ad8; --ord-2: #2a78d6; --ord-3: #184f95;
+  --good: #0b7d0b; --warning: #946000; --serious: #ad4d27; --critical: #b52828;
+  --grid: #dcd6cb; --axis: #000; --muted-ink: #000; --rule-strong: #000;
+  /* solid marks are black tiles with a bone letter (and a bone inner rim for an application); hollow ones are drawn in black */
+  --mark-tile: #000; --mark-rim: #f2efe8; --mark-ink: #f2efe8; --mark-rim-hollow: #000; --mark-ink-hollow: #000;
+  --popover: #f7f4ec; --secondary: #e9e5dc; --muted: #ebe7df; --accent: #e4dfd5;
+}
+
+/* Paper selections are inked: a tab or toggle group is a black outline, the chosen item a black block with bone text
+   (the filter chips already work this way through the bone token). */
+:root[data-theme="paper"] [data-slot="tabs-list"], :root[data-theme="paper"] [data-slot="toggle-group"] { background: transparent; box-shadow: inset 0 0 0 1px var(--aan-rule); }
+:root[data-theme="paper"] [data-slot="tabs-trigger"][data-state="active"], :root[data-theme="paper"] [data-slot="toggle-group-item"][data-state="on"] { background: var(--aan-bone); color: var(--aan-black); }
+:root[data-theme="paper"] [data-slot="tabs-trigger"] { color: var(--aan-bone); }
+:root[data-theme="paper"] ::placeholder { opacity: 0.5; }
+
+@theme inline {
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3); --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
+  --color-bone: var(--aan-bone); --color-bone-2: var(--aan-bone-2); --color-bone-3: var(--aan-bone-3);
+  --color-vermilion: var(--aan-vermilion); --color-context: var(--aan-context); --color-unknown: var(--aan-unknown); --color-proof: var(--aan-proof);
+  --color-good: var(--good); --color-warning: var(--warning); --color-serious: var(--serious); --color-critical: var(--critical);
+  --color-series-1: var(--series-1); --color-series-2: var(--series-2); --color-series-3: var(--series-3); --color-series-4: var(--series-4);
+  --radius-sm: calc(var(--radius) - 2px); --radius-md: var(--radius); --radius-lg: calc(var(--radius) + 2px); --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: "Geist", system-ui, sans-serif; --font-mono: "Geist Mono", ui-monospace, monospace; --font-display: "League Gothic", Impact, sans-serif;
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  body { @apply bg-background text-foreground font-sans antialiased; font-size: 17px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .label { @apply font-mono text-[12px] text-bone-3; }
+}
+
+@keyframes ignite { from { background: var(--aan-rule); } to { background: var(--aan-vermilion); } }
+/* One ignition on mount, no loop (DESIGN.md motion). */
+.live-dot { width: 8px; height: 8px; background: var(--aan-vermilion); display: inline-block; }
+@media (prefers-reduced-motion: no-preference) { .live-dot { animation: ignite var(--dur-ignite) var(--ease-out) 1; } }
+
+/* Evidence state of a captured source, always beside a word that names it. */
+.status-dot { width: 8px; height: 8px; display: inline-block; flex: none; background: var(--aan-unknown); }
+.status-dot[data-tone="good"] { background: var(--good); }
+.status-dot[data-tone="warning"] { background: var(--warning); }
+.status-dot[data-tone="critical"] { background: var(--critical); }
+
+:focus-visible { outline: 2px solid var(--aan-bone); outline-offset: 2px; }
+.skip-link { position: absolute; left: -9999px; top: 0; z-index: 50; font-family: var(--font-mono); font-size: 13px; }
+.skip-link:focus { left: 8px; top: 8px; padding: 8px 12px; background: var(--aan-bone); color: var(--aan-black); }
+
+/* helpers the landing markup expects (from web/app/globals.css) */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;user-select:none}
+.lookup{min-width:0;flex:1 1 320px}.lookup-row{display:flex;gap:8px;align-items:stretch;min-width:0}
+.lookup input[type='search']{flex:1 1 auto;min-width:0;font-family:var(--font-mono);font-size:13px;color:var(--aan-bone);background:var(--aan-ground-2);border:1px solid var(--aan-bone-3);border-radius:3px;padding:8px 10px}
+.lookup input[type='search']::placeholder{color:var(--aan-bone-3)}
+.btn{font:inherit;font-size:12.5px;transition:color 150ms var(--ease-out),border-color 150ms var(--ease-out);background:transparent;color:var(--aan-bone-2);border:1px solid var(--aan-rule);border-radius:2px;padding:5px 10px;line-height:16px;cursor:pointer}.btn:hover{color:var(--aan-bone);border-color:var(--rule-strong)}
+.nav-ic{width:14px;height:14px;vertical-align:-2px;margin-right:6px}
+.rc-table{width:100%;border-collapse:collapse;font-size:15px}.rc-table th{font-family:var(--font-mono);font-size:12px;color:var(--aan-bone-3);text-align:left;font-weight:500;padding:0 12px 8px 0;border-bottom:1px solid var(--aan-rule)}.rc-table td{padding:10px 12px 10px 0;border-bottom:1px solid var(--aan-rule);vertical-align:top}.rc-table td.m{font-family:var(--font-mono);font-variant-numeric:tabular-nums;color:var(--aan-bone-2);white-space:nowrap}
+
+/* A wide table's scroller: a faint right edge while more columns sit to the right, covered once scrolled to the end. */
+.scroll-fade-x{background:linear-gradient(var(--card),var(--card)) right/24px 100% no-repeat local,linear-gradient(to left,color-mix(in srgb,var(--aan-bone) 14%,transparent),transparent) right/24px 100% no-repeat scroll}
+
+/* Cross-route morph (row → dossier): the named marks and handles travel, the rest of the page is a short cross-fade. */
+::view-transition-group(*) { animation-duration: 0.32s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.15s; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* Printed pages keep the capture stamp, the windows and the source labels; the chrome goes. */
+@media print {
+  .skip-link, nav[aria-label="Sections"], [role="search"], .rc-nav-end a, .rc-cue { display: none !important; }
+  a { color: inherit; text-decoration: none; }
+  body { background: #fff; color: #000; }
+}
