@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react"
 import { Moon, Sun } from "@phosphor-icons/react"
+import { motion } from "motion/react"
 
 type Theme = "paper" | "dark"
 const root = document.documentElement
@@ -24,7 +25,8 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
   }
   return (
     <button type="button" onClick={flip} className={className} aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}>
-      <Icon size={18} weight="light" aria-hidden />
+      {/* the new icon turns in from a quarter turn; a keyed span re-mounts it on each flip */}
+      <motion.span key={theme} initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }} className="inline-flex"><Icon size={18} weight="light" aria-hidden /></motion.span>
     </button>
   )
 }

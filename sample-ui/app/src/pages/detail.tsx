@@ -18,6 +18,7 @@ import { useExplorer, explorerUrl, useJson } from "@/lib/api"
 import { idea, sailsRoute, sendMessageArgs, subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
 import { DossierSkeleton, RecordSkeleton, Skel } from "@/components/skeleton"
+import { MLink, press } from "@/components/motion"
 
 type ProgramDetail = Program & { id: string }
 type ParticipantDetail = Participant & { id: string }
@@ -371,7 +372,7 @@ function Facts({ cells }: { cells: Fact[] }) {
           <div className="mt-1 flex items-start gap-1 font-mono text-[11px] leading-tight text-bone-3"><span>{c.label}{c.sub && <span> · {c.sub}</span>}</span>{c.tip && <span className="-my-1.5"><Info label={c.label}>{c.tip}</Info></span>}</div>
         </>
         const cls = `border-border px-3.5 py-2.5 ${k % 2 ? "border-l" : ""} ${k > 1 ? "border-t" : ""}`
-        return c.to ? <Link key={c.label} to={c.to} className={`${cls} transition-colors hover:bg-secondary`}>{body}</Link> : <div key={c.label} className={cls}>{body}</div>
+        return c.to ? <MLink key={c.label} to={c.to} {...press} className={`${cls} transition-colors hover:bg-secondary`}>{body}</MLink> : <div key={c.label} className={cls}>{body}</div>
       })}
     </div>
   )

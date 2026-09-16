@@ -118,7 +118,7 @@
 .lookup{min-width:0;flex:1 1 320px}.lookup-row{display:flex;gap:8px;align-items:stretch;min-width:0}
 .lookup input[type='search']{flex:1 1 auto;min-width:0;font-family:var(--font-mono);font-size:13px;color:var(--aan-bone);background:var(--aan-ground-2);border:1px solid var(--aan-bone-3);border-radius:3px;padding:8px 10px}
 .lookup input[type='search']::placeholder{color:var(--aan-bone-3)}
-.btn{font:inherit;font-size:12.5px;transition:color 150ms var(--ease-out),border-color 150ms var(--ease-out);background:transparent;color:var(--aan-bone-2);border:1px solid var(--aan-rule);border-radius:2px;padding:5px 10px;line-height:16px;cursor:pointer}.btn:hover{color:var(--aan-bone);border-color:var(--rule-strong)}
+.btn{font:inherit;font-size:12.5px;transition:color 150ms var(--ease-out),border-color 150ms var(--ease-out);background:transparent;color:var(--aan-bone-2);border:1px solid var(--aan-rule);border-radius:2px;padding:5px 10px;line-height:16px;cursor:pointer}.btn:hover{color:var(--aan-bone);border-color:var(--rule-strong)}.btn:active{transform:translateY(1px)}
 .nav-ic{width:14px;height:14px;vertical-align:-2px;margin-right:6px}
 .rc-table{width:100%;border-collapse:collapse;font-size:15px}.rc-table th{font-family:var(--font-mono);font-size:12px;color:var(--aan-bone-3);text-align:left;font-weight:500;padding:0 12px 8px 0;border-bottom:1px solid var(--aan-rule)}.rc-table td{padding:10px 12px 10px 0;border-bottom:1px solid var(--aan-rule);vertical-align:top}.rc-table td.m{font-family:var(--font-mono);font-variant-numeric:tabular-nums;color:var(--aan-bone-2);white-space:nowrap}
 

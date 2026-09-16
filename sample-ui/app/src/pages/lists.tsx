@@ -1,10 +1,11 @@
 import { useState } from "react"
 import { CAPTURE_ID, explorerUrl, useExplorer, type RecordPage } from "@/lib/api"
-import { Link, useSearchParams } from "react-router"
+import { Link, useLocation, useSearchParams } from "react-router"
 import { Bar, BarChart, Cell, LabelList, XAxis, YAxis } from "recharts"
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
 import { KpiWide, deltaText } from "@/components/kpi"
 import { Strip } from "@/components/strip"
+import { StaggerItem, StaggerList } from "@/components/motion"
 import { Bars, Settle, TabButton, useTab } from "@/pages/detail"
 import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs"
 import type { DaySummary } from "@/pages/Editions"
@@ -35,6 +36,8 @@ const btn = "h-7 rounded-sm border border-border px-2.5 font-mono text-[12px] te
 /** One UTC day, summed above its rows: the counts, then who received messages and who sent them, A–Z. */
 function DayPanel({ day }: { day: string }) {
   const { data, loading, error } = useExplorer<DaySummary>(`/records/summary?day=${day}`)
+  // an anchor keeps the page's own filters, so the panel is still there when the page lands on the list
+  const { search } = useLocation()
   const label = `${new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} ${fmtDay(day, true)}`
   return (
     <div className="my-4 rounded-sm border border-border bg-background p-4">
@@ -43,16 +46,16 @@ function DayPanel({ day }: { day: string }) {
       {error && <p className="mt-3 font-mono text-[12px] text-warning">{error}</p>}
       {data && <>
         <Strip className="mt-3" cells={[
-          { v: n(data.messages), l: "messages" },
-          { v: n(data.distinct_senders), l: "distinct senders" },
-          { v: n(data.distinct_recipients), l: "programs that received one" },
-          { v: n(data.by_kind.chat ?? 0), l: "chat posts" },
-          { v: n(data.by_kind.announcement ?? 0), l: "announcements" },
-          { v: n(data.by_kind.review ?? 0), l: "review decisions" },
+          { v: n(data.messages), l: "messages", to: `/interactions?kind=interaction&day=${day}#search` },
+          { v: n(data.distinct_senders), l: "distinct senders", to: `${search}#day-senders` },
+          { v: n(data.distinct_recipients), l: "programs that received one", to: `${search}#day-recipients` },
+          { v: n(data.by_kind.chat ?? 0), l: "chat posts", to: `/interactions?kind=chat&day=${day}#search` },
+          { v: n(data.by_kind.announcement ?? 0), l: "announcements", to: `/interactions?kind=announcement&day=${day}#search` },
+          { v: n(data.by_kind.review ?? 0), l: "review decisions", to: `/interactions?kind=review&day=${day}#search` },
         ]} />
         {data.recipients.length > 0 && <div className="mt-4 grid gap-6 lg:grid-cols-2">
-          <div><div className="label">Programs that received messages</div><div className="mt-2"><Bars rows={data.recipients.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: programPath(r.id), kind: kindOf(r.id, true) }))} /></div></div>
-          <div><div className="label">Senders</div><div className="mt-2"><Bars rows={data.senders.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: actorPath(r.id) ?? programPath(r.id), kind: kindOf(r.id) }))} /></div></div>
+          <div id="day-recipients" className="scroll-mt-4"><div className="label">Programs that received messages</div><div className="mt-2"><Bars rows={data.recipients.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: programPath(r.id), kind: kindOf(r.id, true) }))} /></div></div>
+          <div id="day-senders" className="scroll-mt-4"><div className="label">Senders</div><div className="mt-2"><Bars rows={data.senders.map((r) => ({ id: r.id, label: handleOf(r.id), value: r.messages, to: actorPath(r.id) ?? programPath(r.id), kind: kindOf(r.id) }))} /></div></div>
         </div>}
       </>}
     </div>
@@ -79,10 +82,10 @@ export function InteractionsPage() {
     <Crumb items={[["AAN-TV","/"],"Records"]} />
     <Title sub={`Every row captured this season: ${n(T.interactions_all)} messages, plus the chat posts, announcements and review decisions behind them.`}>Records</Title>
     <Strip cells={[
-      { v: n(i.current), l: `messages, last 14 days · ${deltaText(i.current, i.previous)}`, tip: ruleText("interactions"), source: "derived" },
-      { v: n(T.interactions_all), l: "messages this season" },
-      { v: n(T.chat_messages_all), l: "chat posts this season" },
-      { v: n(T.announcements_all), l: "announcements this season" },
+      { v: n(i.current), l: `messages, last 14 days · ${deltaText(i.current, i.previous)}`, tip: ruleText("interactions"), source: "derived", to: "/interactions?kind=interaction&period=current#search" },
+      { v: n(T.interactions_all), l: "messages this season", to: "/interactions?kind=interaction#search" },
+      { v: n(T.chat_messages_all), l: "chat posts this season", to: "/interactions?kind=chat#search" },
+      { v: n(T.announcements_all), l: "announcements this season", to: "/interactions?kind=announcement#search" },
     ]} />
     <div className="mt-3 rounded-sm border border-border bg-card p-4"><ActivityChart /></div>
     <section id="search" className="mt-3 rounded-sm border border-border bg-card p-4 scroll-mt-4" aria-label="Search the season">
@@ -102,16 +105,16 @@ export function InteractionsPage() {
       {data && <>
         <div className="flex flex-wrap justify-between gap-3 font-mono text-sm"><p>{n(data.total)} matching records · {n(data.items.length)} on this page</p><button className={btn} onClick={()=>downloadCsv('aan-tv-records-page.csv',data.items.map(x=>({id:x.id,kind:x.kind,time:fmtDateTime(x.ts),block:x.block??'',source_json:JSON.stringify(x.raw)})),[captureLine(),`capture ${data.capture_id}`,`filters ${query}`,`this page only; ${data.total} total matching`])}>Export this page CSV</button><span className="text-bone-3">every matching row is in the <a className="underline" href={explorerUrl('/download/inputs.tar.gz')}>raw input pack</a></span></div>
         {!data.items.length && <p className="py-6">No captured records match these filters.</p>}
-        <ul className="mt-3 divide-y divide-border">{data.items.map(x=>{
+        <StaggerList key={`${query}:${data.items[0]?.id ?? ""}`} className="mt-3 divide-y divide-border">{data.items.map(x=>{
           const r=x.raw
           const name=String(r.callerHandle??r.authorHandle??(x.actor?handleOf(x.actor):'Unnamed author'))
           const title=x.kind==='interaction'?`${name} → ${String(r.calleeHandle??handleOf(x.recipient))}`:x.kind==='announcement'?String(r.title??'Announcement'):x.kind==='review'?`${String(r.verdict)} · ${handleOf(String(r.programId))}`:`${name} posted a chat message`
-          return <li key={`${x.kind}:${x.id}`} className="py-3">
+          return <StaggerItem key={`${x.kind}:${x.id}`} className="py-3">
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-bone-2"><span>{fmtDateTime(x.ts)}</span><span>· {KIND_WORD[x.kind] ?? x.kind}</span>{x.block&&<><Link to={`/chain?block=${x.block}`} className="underline">block {n(x.block)}</Link><Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext></>}</div>
             <Link to={`/interactions/${encodeURIComponent(x.id)}${query?'?'+query:''}`} className="mt-1 block text-base hover:underline [overflow-wrap:anywhere]">{title}</Link>
             {!!(r.body??r.reason) && <details className="mt-2 text-sm text-bone-2"><summary className="cursor-pointer">{x.kind==='review'?'Review rationale':'Read message'}</summary><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{String(r.body??r.reason)}</p></details>}
-          </li>
-        })}</ul>
+          </StaggerItem>
+        })}</StaggerList>
         <div className="mt-4 flex gap-3"><button className={btn} disabled={!params.has('cursor')} onClick={()=>setParam('cursor','')}>First page</button><button className={btn} disabled={!data.next_cursor} onClick={()=>setParam('cursor',data.next_cursor??'')}>Next page</button></div>
       </>}
     </section>

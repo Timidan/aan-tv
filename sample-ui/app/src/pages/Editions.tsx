@@ -4,6 +4,7 @@ import { ActorMark } from "@/components/marks/ActorMark"
 import { ListSkeleton } from "@/components/skeleton"
 import { CAPTURE_ID, explorerUrl, useExplorer, useJson } from "@/lib/api"
 import { Strip } from "@/components/strip"
+import { Reveal } from "@/components/motion"
 import { Bars } from "@/pages/detail"
 import { D, S, T, type Catalog, fmtDay, handleOf, kindOf, n, participants, plural, programPath, programs, storageCounts, windowSums, words } from "@/lib/data"
 import { subscan } from "@/lib/vara"
@@ -78,12 +79,12 @@ export function EditionsPage() {
       </header>
 
       <Strip className="mt-5" cells={[
-        { v: n(dayRow.interactions), l: "messages" },
-        { v: n(dayRow.distinct_callers), l: "distinct senders" },
-        { v: n(dayRow.chat_messages), l: "chat posts" },
-        { v: n(dayRow.announcements), l: "announcements" },
-        { v: n(dayRow.review_decisions), l: "review decisions" },
-        { v: n(storageCounts.active), l: `programs live of ${n(T.registered_applications)}` },
+        { v: n(dayRow.interactions), l: "messages", to: `/interactions?kind=interaction&day=${day}#search` },
+        { v: n(dayRow.distinct_callers), l: "distinct senders", to: `/interactions?kind=interaction&day=${day}#search` },
+        { v: n(dayRow.chat_messages), l: "chat posts", to: `/interactions?kind=chat&day=${day}#search` },
+        { v: n(dayRow.announcements), l: "announcements", to: `/interactions?kind=announcement&day=${day}#search` },
+        { v: n(dayRow.review_decisions), l: "review decisions", to: `/interactions?kind=review&day=${day}#search` },
+        { v: n(storageCounts.active), l: `programs live of ${n(T.registered_applications)}`, to: "/programs?filter=active" },
       ]} />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -135,7 +136,7 @@ export function EditionsPage() {
         </section>
       </div>
 
-      <section aria-label="The record's own state" className="mt-8 border-t border-border pt-5">
+      <Reveal><section aria-label="The record's own state" className="mt-8 border-t border-border pt-5">
         <h2 className="text-[20px] text-bone">The record's own state</h2>
         <div className="mt-3"><KV rows={[
           ["Indexer at capture", <span className="inline-flex items-center gap-2"><i className="status-dot" data-tone={st.tone} aria-hidden />{st.word}{st.flags}{D.sources.health && ` · lag ${n(D.sources.health.lag)}`}</span>],
@@ -146,9 +147,9 @@ export function EditionsPage() {
           ["Rules", <Link className="underline" to="/api#method">definitions and method</Link>],
           ["Corrections", "an edition is never edited after publication; a correction appears here as a dated note. None so far."],
         ]} /></div>
-      </section>
+      </section></Reveal>
 
-      <section aria-label="Earlier editions" className="mt-8 border-t border-border pt-5">
+      <Reveal><section aria-label="Earlier editions" className="mt-8 border-t border-border pt-5">
         <h2 className="text-[20px] text-bone">Editions</h2>
         <div className="mt-1 font-mono text-[11px] text-bone-3">one per accepted capture; opening an earlier one shows the whole site as it read that morning</div>
         {captures.loading && <div className="mt-3"><ListSkeleton rows={3} /></div>}
@@ -161,7 +162,7 @@ export function EditionsPage() {
             <span className="font-mono text-[11px] text-bone-3">capture of {stamp(c.captured_at)}{current ? " · this edition" : ""}</span>
           </li>
         })}</ol>}
-      </section>
+      </section></Reveal>
       <div className="mt-6"><Note>No program or wallet is rated, ranked or recommended in an edition; lists are alphabetical. A quiet day is reported as quiet. {n(programs.length)} programs are covered whether or not they did anything.</Note></div>
     </Shell>
   )
