@@ -54,8 +54,10 @@ class RouteBoundary extends Component<{ children: ReactNode }, { error: Error | 
 /** Vite fires this when a lazy chunk is gone (a newer build replaced it); one reload picks up the new files. */
 function reloadOnStaleChunk() {
   window.addEventListener("vite:preloadError", (event) => {
-    if (sessionStorage.getItem("reloaded-for-chunk")) return
-    sessionStorage.setItem("reloaded-for-chunk", "1")
+    // one reload per minute, not one per session: a tab left open across two deploys must still heal itself
+    const last = Number(sessionStorage.getItem("reloaded-for-chunk") ?? 0)
+    if (Date.now() - last < 60_000) return
+    sessionStorage.setItem("reloaded-for-chunk", String(Date.now()))
     event.preventDefault()
     location.reload()
   })
