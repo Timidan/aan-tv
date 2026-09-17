@@ -20,3 +20,14 @@ var/
 *.db-wal
 *.key
 *.pem
+
+# Notes, plans and research used while building stay local. Only the README and the asset credits are tracked.
+*.md
+!/README.md
+!/web/public/room/CREDITS.md
+!/web/public/brand/ATTRIBUTION.md
+!/editorial/**/*.md
+/docs/goals/
+/docs/research/
+/docs/strategy/
+/docs/testing/
