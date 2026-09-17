@@ -125,9 +125,12 @@ export function Landing() {
             {st.flags}
             <span className="rc-nav-long">{" · block "}<span className="rc-mono">{n(D.sources.chain.finalized_block)}</span></span>
           </span>
+          {/* a row in the masthead; on phones, a tab bar along the bottom edge */}
+          <span className="rc-tabs">
           {SECTIONS.map(([to, label, Icon]) => (
             <Link key={to} to={to} aria-label={label}><Icon className="nav-ic" weight="light" /><span className="rc-nav-label">{label}</span></Link>
           ))}
+          </span>
           <ThemeToggle className="rc-theme" />
         </div>
       </nav>

@@ -1807,3 +1807,67 @@ a.rc-newest:focus-visible .rc-newest-v {
     top: 128px;
   }
 }
+
+/* ---------- phones: the sections in a tab bar, the stage read down the page ---------- */
+
+.rc-tabs {
+  display: contents;
+}
+
+@media (width < 48rem) {
+  .roll-call {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .rc-nav {
+    padding: 14px 16px;
+  }
+
+  .rc-tabs {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: flex;
+    background: var(--rc-ground);
+    border-top: 1px solid var(--rc-rule);
+    padding: 4px 4px max(4px, env(safe-area-inset-bottom));
+  }
+
+  .rc-nav-end .rc-tabs a {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+
+  .rc-nav-end .rc-tabs a .nav-ic {
+    display: block;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+  }
+
+  .rc-stage:not([data-scrub='on']) .rc-layer {
+    padding: 72px 16px 24px;
+  }
+
+  /* nothing scrubs on a phone, so there is nothing to scroll for, and the deck would repeat the standfirst above it */
+  .rc-stage:not([data-scrub='on']) .rc-cue,
+  .rc-stage:not([data-scrub='on']) .rc-dek {
+    display: none;
+  }
+
+  /* with the sections at the bottom, the status and the theme switch share the wordmark's row */
+  .rc-nav-end {
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  .rc-nav-end .rc-nav-state {
+    flex: 0 1 auto;
+    text-align: right;
+  }
+}
