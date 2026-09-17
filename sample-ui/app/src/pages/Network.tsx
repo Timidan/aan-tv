@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react"
 import { Link } from "react-router"
 import { Card, CardContent } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -12,6 +13,9 @@ import { CallGraph } from "@/components/graph"
 import { Info, MatchBar, nb } from "@/components/viz"
 import { D, STORAGE_STATE, T, rule, fmtDate, fmtDay, n, programs, storageCounts, windowSums, type StorageKey } from "@/lib/data"
 import { PageMeta, Shell } from "@/Shell"
+
+/* Design sample, dev only: the chain readings drawn as instruments. Their values are not in the capture yet. */
+const ChainStrip = import.meta.env.DEV ? lazy(() => import("./samples/chain-strip").then((m) => ({ default: m.ChainStrip }))) : null
 
 /* One 12-column grid for the page. Tiles span 3 and panels span 3, 6, 9 or 12, so every panel edge falls on a tile
    edge; panels in a row stretch to the tallest one, so a short panel never leaves a hole beside a tall one. */
@@ -112,6 +116,7 @@ export function NetworkPage() {
             </li>
           </ul>
         </Panel>
+        {ChainStrip && <Panel className="col-span-12"><Suspense fallback={null}><ChainStrip /></Suspense></Panel>}
         <Panel className="col-span-12 xl:col-span-9">
           <Tabs defaultValue="programs">
             <div className="flex flex-wrap items-center justify-between gap-3">

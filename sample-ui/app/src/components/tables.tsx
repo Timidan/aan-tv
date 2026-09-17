@@ -11,7 +11,8 @@ import { ActorMark } from "./marks/ActorMark"
 import { KIND_WORD } from "./marks/GlyphMark"
 import { Ignite, IgniteGroup } from "./marks/Ignite"
 import { downloadCsv } from "@/lib/export"
-import { LOWER_BOUND, D, S, STORAGE_STATE, type Account, captureLine, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, n, participants, programs, slug, storageKey, vara } from "@/lib/data"
+import { useClock } from "@/lib/freshness"
+import { ageOf, LOWER_BOUND, D, S, STORAGE_STATE, type Account, captureLine, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, n, participants, programs, slug, storageKey, vara } from "@/lib/data"
 
 const dates = S.map((r) => r.date)
 const BLOCK = n(D.sources.chain?.finalized_block ?? 0)
@@ -434,6 +435,8 @@ function Actor({ id, asProgram }: { id?: string | null; asProgram?: boolean }) {
 const LINE = "order-last flex min-w-0 basis-full items-center gap-1.5 pl-5 sm:order-none sm:basis-auto sm:pl-0 xl:order-last xl:basis-full xl:pl-5 [&>svg]:shrink-0"
 
 export function Feed() {
+  useClock() // the ages below move with the shared clock; nothing here fetches
+
   const items: Item[] = [
     ...D.recent_interactions.slice(0, 8).map((x) => ({ ts: x.ts, kind: "interaction" as const, text: `${x.caller_handle ?? handleOf(x.caller)} → ${x.callee_handle ?? handleOf(x.callee)}`, block: x.block, to: `/interactions/${x.id.slice(12, 24)}`, actor: x.caller })),
     ...D.recent_chat.slice(0, 4).map((x) => ({ ts: x.ts, kind: "chat" as const, text: `${x.author_handle ?? "message"} posted${x.mentions ? `, ${n(x.mentions)} mention${x.mentions > 1 ? "s" : ""}` : ""}`, block: x.block, actor: x.author_ref?.split(":")[1], asProgram: x.author_ref?.startsWith("Application:") })),
@@ -454,7 +457,7 @@ export function Feed() {
               <TooltipTrigger asChild><i className="size-2 shrink-0" style={{ background: tone[it.kind] }} /></TooltipTrigger>
               <Tip>{kindWord[it.kind]}</Tip>
             </Tooltip>
-            <span className="num shrink-0 font-mono text-[12px] text-bone-3">{fmtDateTime(it.ts).slice(0, 16)}</span>
+            <time dateTime={new Date(it.ts).toISOString()} title={fmtDateTime(it.ts)} className="num shrink-0 cursor-help font-mono text-[12px] text-bone-3 underline decoration-dotted decoration-bone-3 underline-offset-4">{ageOf(new Date(it.ts).toISOString())}</time>
             {it.to
               ? <Link to={it.to} className={`group ${LINE}`}><Actor id={it.actor} asProgram={it.asProgram} /><span className="truncate text-bone group-hover:underline">{it.text}</span></Link>
               : <span className={LINE}><Actor id={it.actor} asProgram={it.asProgram} /><span className="truncate text-bone-2">{it.text}</span></span>}

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, NavLink, useNavigate } from "react-router"
 import { ArrowSquareOut, ArrowsLeftRight, Broadcast, Newspaper, Robot, Rows } from "@phosphor-icons/react"
-import { CAPTURE_ID, CAPTURE_PINNED, useJson } from "@/lib/api"
+import { CAPTURE_ID, CAPTURE_PINNED } from "@/lib/api"
+import { since, useFreshness } from "@/lib/freshness"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ActorMark } from "@/components/marks/ActorMark"
@@ -61,10 +62,23 @@ export function PageMeta({ title, description = SITE_DESCRIPTION, canonical, ima
   )
 }
 
+/** The indexer's state at capture, then how long ago we last asked the API which capture is current. The dot resolves
+ *  once each time an answer arrives (DESIGN.md's live-channel ignition); it never loops and never pulses while idle. */
+export function SyncDot() {
+  const st = status()
+  const { checkedAt, checking, error, newer } = useFreshness()
+  return (
+    <span className="flex items-center gap-2">
+      <i key={checkedAt ?? "first"} className="status-dot sync-dot" data-tone={error ? "critical" : st.tone} aria-hidden />
+      <span className="text-bone-3">{error ? "check failed" : checking ? "checking…" : newer ? "newer capture ready" : since(checkedAt)}</span>
+    </span>
+  )
+}
+
 /** The two things the reader must see before any number: the last refresh failed, or a newer capture exists.
  *  Every page renders this, the landing included, so the state is never hidden behind one route. */
 export function CaptureBanner() {
-  const { data: latest } = useJson<{ capture_id: string; refresh: { state: string } | null }>("/v1/explorer/current")
+  const { latest } = useFreshness()
   return (
     <>
       {latest?.refresh?.state === "failed" && <p role="status" className="border-b border-warning py-2 text-sm text-warning">The latest refresh failed. Showing the last accepted capture.</p>}
@@ -146,7 +160,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
             </form>
             <ThemeToggle className="grid size-7 place-items-center rounded-md border border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone" />
             </div>
-            <i className="status-dot" data-tone={st.tone} aria-hidden />
+            <SyncDot />
             <span>{`Indexer ${st.word} at capture`}{st.age && <>{"\u00a0· "}<span className="whitespace-nowrap">{st.age}</span></>}{st.flags}{"\u00a0· "}<Link to={`/chain?block=${D.sources.chain?.finalized_block ?? 0}`} className="whitespace-nowrap hover:underline">block {n(D.sources.chain?.finalized_block ?? 0)}</Link></span>
           </div>
         </header>
