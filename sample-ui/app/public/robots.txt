@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /samples/
-Sitemap: https://aan.tv/sitemap.xml
+Sitemap: https://aan-tv.vercel.app/sitemap.xml

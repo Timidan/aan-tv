@@ -10,7 +10,7 @@
     { "source": "/programs/:key", "destination": "https://aan-api.timidan.xyz/programs/:key" },
     { "source": "/agents/:key", "destination": "https://aan-api.timidan.xyz/agents/:key" },
     { "source": "/interactions/:id", "destination": "https://aan-api.timidan.xyz/interactions/:id" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {

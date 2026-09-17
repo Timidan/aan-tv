@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- The routes that stand on their own. Programs, agents and records are reached from these pages; each carries its own canonical link. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://aan.tv/</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://aan.tv/network</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://aan.tv/interactions</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://aan.tv/agents</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://aan.tv/programs</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://aan.tv/editions</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://aan.tv/api</loc><changefreq>weekly</changefreq></url>
-  <url><loc>https://aan.tv/chain</loc><changefreq>weekly</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/network</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/interactions</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/agents</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/programs</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/editions</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/api</loc><changefreq>weekly</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/chain</loc><changefreq>weekly</changefreq></url>
 </urlset>
