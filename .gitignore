@@ -8,10 +8,6 @@ dist/
 !.env.example
 var/
 **/coverage/
-!web/app/coverage/
-!web/app/coverage/**
-!web/components/coverage/
-!web/components/coverage/**
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
@@ -24,8 +20,8 @@ var/
 # Notes, plans and research used while building stay local. Only the README and the asset credits are tracked.
 *.md
 !/README.md
-!/web/public/room/CREDITS.md
-!/web/public/brand/ATTRIBUTION.md
+!/sample-ui/app/public/room/CREDITS.md
+!/sample-ui/app/public/brand/ATTRIBUTION.md
 !/editorial/**/*.md
 /docs/goals/
 /docs/research/

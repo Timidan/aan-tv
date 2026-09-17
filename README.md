@@ -49,4 +49,4 @@ The API reads the app's `index.html` from `AAN_PUBLIC_ORIGIN` to write per-page 
 
 ## Photo credits
 
-Wikimedia Commons, CC BY 2.0, attribution required. See [web/public/room/CREDITS.md](web/public/room/CREDITS.md).
+Wikimedia Commons, CC BY 2.0, attribution required. See [sample-ui/app/public/room/CREDITS.md](sample-ui/app/public/room/CREDITS.md).

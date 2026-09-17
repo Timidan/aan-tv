@@ -18,10 +18,10 @@ static assets and does not read outside the web package.
 
 ## Photograph
 
-`web/public/room/control-room.jpg` is served by the landing page as decoration
+`sample-ui/app/public/room/control-room.jpg` is served by the landing page as decoration
 behind the register, and the page prints its credit beside the tape line and in
 the foot. It is "Goddard TV Control Room", NASA Goddard, CC BY 2.0, recorded in
-`web/public/room/CREDITS.md`. Attribution travels with every public page that
+`sample-ui/app/public/room/CREDITS.md`. Attribution travels with every public page that
 draws it. Nothing is read from the image.
 
 ## Icons
