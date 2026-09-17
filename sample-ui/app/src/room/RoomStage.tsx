@@ -108,9 +108,7 @@ export function RoomStage({
     }
     if (context === null) return;
 
-    // Phones read the stage down the page: a scrubbed, pinned arena at that width scatters the copy over the dither.
-    // ponytail: read once per mount, so rotating a phone past the breakpoint keeps its first mode until the next visit.
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce), (width < 48rem)').matches;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const image = new Image();
     let disposed = false;
 

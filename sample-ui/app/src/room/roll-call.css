@@ -1854,7 +1854,31 @@ a.rc-newest:focus-visible .rc-newest-v {
     padding: 72px 16px 24px;
   }
 
-  /* nothing scrubs on a phone, so there is nothing to scroll for, and the deck would repeat the standfirst above it */
+  /* a phone scrubs through the same sequence over a longer run, so each reading holds for a screen or more
+     instead of flashing past in half a swipe */
+  .rc-stage[data-scrub='on'] {
+    height: 360vh;
+  }
+
+  /* the key to the marks belongs to the opening frame; once the headline goes it would sit on the figures */
+  .rc-stage[data-scrub='on'] .rc-top-strip {
+    transition: opacity 0.5s var(--rc-ease-out), visibility 0s 0s;
+  }
+
+  /* on a desktop the register stands beside the headline; a phone has no beside, so it waits for the headline to go */
+  .rc-stage[data-scrub='on']:not(:has(.rc-lead.rc-hid)) .rc-register {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.5s var(--rc-ease-out), transform 0.7s var(--rc-ease-out), visibility 0s 0.5s;
+  }
+
+  .rc-stage[data-scrub='on']:has(.rc-lead.rc-hid) .rc-top-strip {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.5s var(--rc-ease-out), visibility 0s 0.5s;
+  }
+
+  /* without motion nothing scrubs, so there is nothing to scroll for, and the deck would repeat the standfirst above it */
   .rc-stage:not([data-scrub='on']) .rc-cue,
   .rc-stage:not([data-scrub='on']) .rc-dek {
     display: none;
