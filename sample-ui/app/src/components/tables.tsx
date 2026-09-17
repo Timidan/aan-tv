@@ -46,7 +46,7 @@ function HeaderTip({ label, text }: { label: string; text: string }) {
   )
 }
 
-const THBASE = "label sticky top-0 z-20 whitespace-nowrap border-b border-border bg-card px-2 py-2 font-normal"
+const THBASE = "label sticky top-0 z-20 sm:whitespace-nowrap border-b border-border bg-card px-1.5 py-2 font-normal sm:px-2"
 
 /** Sortable header: a real button inside the th, aria-sort on the th, and a persistent
  *  affordance on inactive columns (review fix 38). */
@@ -74,7 +74,7 @@ function PlainTh({ label, tip, right, className = "" }: { label: string; tip?: s
   )
 }
 
-const TD = "border-b border-border px-2 py-2 align-middle"
+const TD = "border-b border-border px-1.5 py-2 align-middle sm:px-2"
 const NUM = `${TD} num text-right font-mono text-[13px] text-bone`
 const STICKY = "sticky left-0 z-10 bg-card"
 const XL = "hidden xl:table-cell"
@@ -266,9 +266,9 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
             <tr>
               {th("handle", "Program", { className: `${STICKY} z-30` })}
               {th("status", "Registry status", { className: MOBILE_HIDE, tip: "The registry's own label, not an observation." })}
-              {th("storage", "Program storage")}
-              {th("calls", "Messages received", { right: true, className: MOBILE_HIDE, tip: `Season total: rows whose callee is this program id.${LOWER_BOUND}` })}
-              {th("cur", "14 d", { right: true, tip: `Current window ${winLabel(D.windows.current)}.` })}
+              {th("storage", "Program storage", { className: MOBILE_HIDE })}
+              {th("calls", "Messages received", { right: true, tip: `Season total: rows whose callee is this program id.${LOWER_BOUND}` })}
+              {th("cur", "14 d", { right: true, className: MOBILE_HIDE, tip: `Current window ${winLabel(D.windows.current)}.` })}
               {th("callers", "Senders", { right: true, className: MOBILE_HIDE, tip: "Distinct sender ids across the season." })}
               {th("last", "Last message", { right: true, className: compact ? "hidden" : "" })}
               {th("free", "VARA free", { right: true, className: xl, tip: `System.Account free balance at block ${BLOCK}.` })}
@@ -292,11 +292,11 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
                 <td className={`${TD} ${MOBILE_HIDE} font-mono text-[12px]`}>
                   <span className="inline-block rounded-sm border border-border px-1.5 py-0.5 text-bone-2">{p.status ?? "no label"}</span>
                 </td>
-                <td className={`${TD} font-mono text-[12px]`}><StorageCell p={p} /></td>
-                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.interactions_in.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}#search`}>{n(p.interactions_in.all)}</Link> : <Zero />}</td>
-                <td className={NUM}>{p.interactions_in.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}&period=current#search`}>{n(p.interactions_in.current)}</Link> : <Zero />}</td>
+                <td className={`${TD} ${MOBILE_HIDE} font-mono text-[12px]`}><StorageCell p={p} /></td>
+                <td className={NUM}>{p.interactions_in.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}#search`}>{n(p.interactions_in.all)}</Link> : <Zero />}</td>
+                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.interactions_in.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}&period=current#search`}>{n(p.interactions_in.current)}</Link> : <Zero />}</td>
                 <td className={`${NUM} ${MOBILE_HIDE}`}>{p.unique_callers_all ? <Link className="hover:underline" to={`/programs/${p.id}#activity`}>{n(p.unique_callers_all)}</Link> : <Zero />}</td>
-                <td className={`${NUM} ${compact ? "hidden" : ""} text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : <span className="text-bone-2">none recorded</span>}</td>
+                <td className={`${NUM} ${compact ? "hidden" : ""} text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : <span className="text-bone-2">none<span className="hidden sm:inline"> recorded</span></span>}</td>
                 <td className={`${NUM} ${xl}`}><AccountCell a={p.onchain} value={freeOf(p.onchain)} /></td>
                 <td className={`${TD} ${xl} w-[84px]`}><Spark values={weekly(p.daily)} height={18} labels={WEEK_LABELS} /></td>
                 <td className={`${NUM} ${xl} text-[12px] text-bone-2`}>{fmtDate(p.registered_at)}</td>
@@ -375,8 +375,8 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
             <tr>
               {th("handle", "Participant", { className: `${STICKY} z-30` })}
               {th("joined", "Joined", { right: true, className: xl })}
-              {th("cur", "Messages sent 14 d", { right: true, tip: `Current window ${winLabel(D.windows.current)}.` })}
-              {th("season", "Messages sent season", { right: true, className: MOBILE_HIDE })}
+              {th("cur", "Messages sent 14 d", { right: true, className: MOBILE_HIDE, tip: `Current window ${winLabel(D.windows.current)}.` })}
+              {th("season", "Messages sent season", { right: true })}
               {th("last", "Last message", { right: true })}
               {th("apps", "Apps declared", { right: true, className: MOBILE_HIDE })}
               {th("chat", "Chat, own + apps", { right: true, className: MOBILE_HIDE, tip: "Season totals, kept apart: messages as participant + messages via declared apps." })}
@@ -397,9 +397,9 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
                   <NameLink to={`/agents/${slug(p.handle)}`} id={p.id}>{p.handle}</NameLink>
                 </th>
                 <td className={`${NUM} ${xl} text-[12px] text-bone-2`}>{fmtDate(p.joined_at)}</td>
-                <td className={NUM}>{p.interactions_out.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}&period=current#search`}>{n(p.interactions_out.current)}</Link> : <Zero />}</td>
-                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.interactions_out.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}#search`}>{n(p.interactions_out.all)}</Link> : <Zero />}</td>
-                <td className={`${NUM} text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : <span className="text-bone-2">none recorded</span>}</td>
+                <td className={`${NUM} ${MOBILE_HIDE}`}>{p.interactions_out.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}&period=current#search`}>{n(p.interactions_out.current)}</Link> : <Zero />}</td>
+                <td className={NUM}>{p.interactions_out.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}#search`}>{n(p.interactions_out.all)}</Link> : <Zero />}</td>
+                <td className={`${NUM} text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : <span className="text-bone-2">none<span className="hidden sm:inline"> recorded</span></span>}</td>
                 <td className={`${NUM} ${MOBILE_HIDE}`}>{p.apps.length ? <Link className="hover:underline" to={`/agents/${p.id}#registry`}>{n(p.apps.length)}</Link> : <Zero />}</td>
                 <td className={`${NUM} ${MOBILE_HIDE}`}><Split a={p.chat_messages.as_participant} b={p.chat_messages.via_apps} /></td>
                 <td className={`${NUM} ${xl}`}><Split a={p.mentions_received.as_participant} b={p.mentions_received.via_apps} /></td>

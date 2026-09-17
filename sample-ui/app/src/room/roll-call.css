@@ -1798,3 +1798,12 @@ a.rc-newest:focus-visible .rc-newest-v {
     top: 112px;
   }
 }
+
+/* phones: the masthead wraps to three lines, so the strip starts below its last one */
+@media (width <= 480px) {
+  .rc-top-strip {
+    left: 16px;
+    right: 16px;
+    top: 128px;
+  }
+}

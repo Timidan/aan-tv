@@ -539,7 +539,7 @@ function ProgramDetailPage({ id }: { id: string }) {
       </>}>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="h-auto flex-wrap rounded-md bg-secondary p-0.5">{tabs.map(([v, l]) => <TabButton key={v} value={v} active={tab === v}>{l}</TabButton>)}</TabsList>
-          <TabsContent value="activity"><Settle className="mt-3 grid gap-3">
+          <TabsContent value="activity"><Settle className="mt-3 grid grid-cols-1 gap-3">
             <Panel icon={ChartBar} title="Messages received per day" right={`covered period · ${WIN}`}>
               <LinkedDays id={`p-${p.id}`}><DailyBars daily={p.daily} label="messages received" refs={reg ? [{ x1: reg, label: "registered" }] : undefined} /><div className="mt-3"><MonthHeat daily={p.daily} label="messages received" /></div></LinkedDays>
             </Panel>
@@ -555,7 +555,7 @@ function ProgramDetailPage({ id }: { id: string }) {
               <Note>paid to the wallet named in each row, not to this program</Note>
             </Panel>}
           </Settle></TabsContent>
-          <TabsContent value="registry"><Settle className="mt-3 grid gap-3">
+          <TabsContent value="registry"><Settle className="mt-3 grid grid-cols-1 gap-3">
             <Panel icon={IdentificationCard} title="Declarations">
               <div className="grid gap-3">
                 {p.description ? <p className="max-w-[70ch] text-[15px] leading-snug text-bone">{p.description}</p> : <span className="font-mono text-[12px] text-bone-3">no description declared</span>}
@@ -684,7 +684,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
       </>}>
         <Tabs value={tab} onValueChange={setTab}>
           <TabsList className="h-auto flex-wrap rounded-md bg-secondary p-0.5">{tabs.map(([v, l]) => <TabButton key={v} value={v} active={tab === v}>{l}</TabButton>)}</TabsList>
-          <TabsContent value="activity"><Settle className="mt-3 grid gap-3">
+          <TabsContent value="activity"><Settle className="mt-3 grid grid-cols-1 gap-3">
             <Panel icon={ChartBar} title="Messages sent per day" right={`covered period · ${WIN}`}>
               <LinkedDays id={`a-${p.id}`}>
                 <DailyBars daily={p.daily_interactions} label="messages sent" refs={joined ? [{ x1: joined, label: "joined" }] : undefined} />
@@ -699,7 +699,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
                 : <QuietState glyph="tape">no messages recorded from this wallet in the covered period</QuietState>}
             </Panel>
           </Settle></TabsContent>
-          <TabsContent value="registry"><Settle className="mt-3 grid gap-3">
+          <TabsContent value="registry"><Settle className="mt-3 grid grid-cols-1 gap-3">
             <Panel icon={IdentificationCard} title="Declarations">
               <div className="grid gap-3">
                 <IdentityCard card={p.identity_card} whose="wallet" id={p.id} handle={p.handle} />
@@ -907,7 +907,7 @@ export function InteractionPage() {
       <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,340px)_1fr]">
         <div className={cell}>
           <div className="font-mono text-[12px] text-bone-3">{at(x.ts)}</div>
-          <div className="mt-3 grid gap-3">
+          <div className="mt-3 grid grid-cols-1 gap-3">
             <div><div className="label">From</div><div className="text-[17px] text-bone"><Who id={x.caller} name={sender} size={20} asProgram={byProgram} /></div><div className="font-mono text-[11px] text-bone-3">{kindLine(x.caller, byProgram, `unregistered ${words(x.caller_kind)?.toLowerCase() ?? "address"}`)}</div></div>
             <div><div className="label">To</div><div className="text-[17px] text-bone"><Who id={x.callee} name={recipient} size={20} asProgram /></div><div className="font-mono text-[11px] text-bone-3">{kindLine(x.callee, true, "unresolved address")}</div></div>
             <div><div className="label">Method</div>

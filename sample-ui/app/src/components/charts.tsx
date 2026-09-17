@@ -34,7 +34,7 @@ const SERIES: { key: keyof Daily; label: string; color: string; rule: string; ki
 /** The storage states the programs list can filter by. */
 const STORAGE_FILTER: Record<string, string> = { active: "active", terminated: "terminated", absent: "noentry" }
 
-const RANGES: [Range, string][] = [["14d", "14 calendar days"], ["28d", "28 calendar days"], ["season", "Season"]]
+const RANGES: [Range, string, string][] = [["14d", "14 calendar days", "14 days"], ["28d", "28 calendar days", "28 days"], ["season", "Season", "Season"]]
 
 /** Daily counts as bars on one zero-based count axis. The range control belongs to this chart
  *  and to nothing else on the page (review fix 14). */
@@ -66,9 +66,9 @@ export function ActivityChart({ range: initial = "season", onRange, refs }: { ra
             </TabsList>
           </Tabs>
           <div className="flex max-w-full flex-wrap items-center gap-2">
-            <ToggleGroup type="single" spacing={1} aria-label="Chart range" value={range} onValueChange={(v) => v && pick(v as Range)} className="h-7 max-w-full flex-wrap justify-start gap-0.5 rounded-md bg-secondary p-0.5">
-              {RANGES.map(([r, l]) => (
-                <ToggleGroupItem key={r} value={r} className="h-6 rounded-md px-2 font-mono text-[12px] text-bone-2 data-[state=on]:bg-card data-[state=on]:text-bone">{l}</ToggleGroupItem>
+            <ToggleGroup type="single" spacing={1} aria-label="Chart range" value={range} onValueChange={(v) => v && pick(v as Range)} className="min-h-7 max-w-full flex-wrap justify-start gap-0.5 rounded-md bg-secondary p-0.5">
+              {RANGES.map(([r, l, short]) => (
+                <ToggleGroupItem key={r} value={r} className="h-6 rounded-md px-2 font-mono text-[12px] text-bone-2 data-[state=on]:bg-card data-[state=on]:text-bone"><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{l}</span></ToggleGroupItem>
               ))}
             </ToggleGroup>
           </div>

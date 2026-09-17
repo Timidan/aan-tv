@@ -111,27 +111,28 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
   }
   return (
     <TooltipProvider delayDuration={150}>
-      <div className={`min-h-screen pb-16 ${wide ? "px-[clamp(16px,2.5vw,40px)]" : "mx-auto max-w-[1280px] px-[clamp(16px,2.5vw,40px)]"}`}>
+      <div className={`min-h-screen pb-24 md:pb-16 ${wide ? "px-[clamp(16px,2.5vw,40px)]" : "mx-auto max-w-[1280px] px-[clamp(16px,2.5vw,40px)]"}`}>
         <CaptureBanner />
         <a href="#main" className="skip-link">Skip to content</a>
-        <header className="grid grid-cols-1 items-center gap-y-3 py-4 xl:grid-cols-[1fr_auto_1fr] xl:gap-6">
-          <Link to="/" className="inline-flex items-center gap-[0.4em] justify-self-start whitespace-nowrap font-display text-[30px] leading-none text-bone"><Mark className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[3px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</Link>
-          <nav aria-label="Sections" className="no-scrollbar flex items-stretch gap-1 overflow-x-auto rounded-sm border border-border bg-card p-1">
+        {/* phones: one row of logo, search and theme; the sections move to a tab bar along the bottom edge */}
+        <header className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-3 py-3 md:grid-cols-1 md:py-4 xl:grid-cols-[1fr_auto_1fr] xl:gap-6">
+          <Link to="/" className="inline-flex items-center gap-[0.4em] justify-self-start whitespace-nowrap font-display text-[24px] leading-none text-bone md:text-[30px]"><Mark className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[3px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</Link>
+          <nav aria-label="Sections" className="no-scrollbar fixed inset-x-0 bottom-0 z-40 flex items-stretch gap-1 overflow-x-auto border-t border-border bg-card px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] md:static md:rounded-sm md:border md:p-1">
             {NAV.map(([to, label, Icon]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `relative flex flex-1 flex-col items-center gap-1.5 rounded-[2px] px-1 py-2.5 font-mono text-[12px] leading-none transition-colors sm:px-3 sm:text-[13px] xl:min-w-[120px] xl:flex-none xl:px-5 ${isActive ? "text-bone" : "text-bone-2 hover:bg-secondary hover:text-bone"}`}>
+              <NavLink key={to} to={to} className={({ isActive }) => `relative flex flex-1 flex-col items-center gap-1.5 rounded-[2px] px-1 py-2 font-mono text-[12px] md:py-2.5 leading-none transition-colors sm:px-3 sm:text-[13px] xl:min-w-[120px] xl:flex-none xl:px-5 ${isActive ? "text-bone" : "text-bone-2 hover:bg-secondary hover:text-bone"}`}>
                 {({ isActive }) => (
                   <>
                     <Magnet className="flex-col items-center gap-1.5"><Icon size={22} weight="light" /><span>{label}</span></Magnet>
-                    {isActive && <span className="absolute inset-x-2 bottom-0 h-[2px] bg-bone" />}
+                    {isActive && <span className="absolute inset-x-2 top-0 h-[2px] bg-bone md:top-auto md:bottom-0" />}
                   </>
                 )}
               </NavLink>
             ))}
           </nav>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-[13px] text-bone-2 xl:justify-end xl:justify-self-end xl:text-right">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[13px] text-bone-2 xl:justify-end xl:justify-self-end xl:text-right">
             {/* search and the theme switch stay on one line; the status reading may wrap below them */}
-            <div className="flex min-w-0 items-center gap-2">
-            <form role="search" className="relative flex min-w-0 items-center gap-1" onSubmit={search} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSearchOpen(false) }}>
+            <div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
+            <form role="search" className="relative flex min-w-0 flex-1 items-center gap-1 md:flex-none" onSubmit={search} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSearchOpen(false) }}>
               <label className="sr-only" htmlFor="site-search">Find a registered handle or address</label>
               <input id="site-search" role="combobox" aria-autocomplete="list" aria-expanded={showSuggestions} aria-controls={showSuggestions ? "site-search-results" : undefined} aria-activedescendant={showSuggestions && suggestions[activeHit] ? `site-search-hit-${activeHit}` : undefined} value={query}
                 onChange={(e) => { setQuery(e.target.value); setSearchOpen(true); setActiveHit(0) }} onFocus={() => setSearchOpen(true)}
@@ -141,9 +142,9 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
                     e.preventDefault(); setSearchOpen(true)
                     setActiveHit(i => !showSuggestions ? (e.key === "ArrowDown" ? 0 : suggestions.length - 1) : (i + (e.key === "ArrowDown" ? 1 : -1) + suggestions.length) % suggestions.length)
                   }
-                }} className="h-7 w-40 min-w-0 rounded-md border border-border bg-card px-2 font-mono text-[14px] text-bone placeholder:text-bone-3 sm:w-48 xl:w-40 2xl:w-48" type="search" maxLength={128} placeholder="handle or address" autoComplete="off" spellCheck={false} />
-              <button className="btn h-7 px-2" type="submit">Find</button>
-              {showSuggestions && <div className="absolute top-full left-0 z-50 mt-2 w-[360px] max-w-[calc(100vw-32px)] overflow-hidden rounded-sm border border-border bg-card shadow-xl motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150 xl:right-0 xl:left-auto">
+                }} className="h-9 w-full min-w-0 rounded-md border border-border bg-card px-2 font-mono text-[14px] text-bone placeholder:text-bone-3 md:h-7 md:w-48 xl:w-40 2xl:w-48" type="search" maxLength={128} placeholder="handle or address" autoComplete="off" spellCheck={false} />
+              <button className="btn h-9 px-2 md:h-7" type="submit">Find</button>
+              {showSuggestions && <div className="absolute top-full left-0 z-50 mt-2 w-[360px] max-w-[calc(100vw-32px)] max-md:fixed max-md:inset-x-4 max-md:top-14 max-md:mt-0 max-md:w-auto max-md:max-w-none overflow-hidden rounded-sm border border-border bg-card shadow-xl motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150 xl:right-0 xl:left-auto">
                 <ul ref={resultList} id="site-search-results" role="listbox" aria-label="Matching agents and programs" className="max-h-[50vh] overflow-y-auto p-1">
                   {suggestions.map((h, i) => {
                     const start = h.label.toLowerCase().indexOf(query.trim().toLowerCase())
@@ -158,10 +159,11 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
                 {matches.length > suggestions.length && <div className="flex justify-between gap-3 border-t border-border px-4 py-2 text-[13px]"><Link to={`/agents?q=${encodeURIComponent(query.trim())}`} onClick={closeSearch} className="hover:text-bone hover:underline">All matching agents</Link><Link to={`/programs?q=${encodeURIComponent(query.trim())}`} onClick={closeSearch} className="hover:text-bone hover:underline">All matching programs</Link></div>}
               </div>}
             </form>
-            <ThemeToggle className="grid size-7 place-items-center rounded-md border border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone" />
+            <ThemeToggle className="grid size-9 shrink-0 place-items-center md:size-7 rounded-md border border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone" />
             </div>
-            <SyncDot />
-            <span>{`Indexer ${st.word} at capture`}{st.age && <>{"\u00a0· "}<span className="whitespace-nowrap">{st.age}</span></>}{st.flags}{"\u00a0· "}<Link to={`/chain?block=${D.sources.chain?.finalized_block ?? 0}`} className="whitespace-nowrap hover:underline">block {n(D.sources.chain?.finalized_block ?? 0)}</Link></span>
+            {/* phones read the capture state in the footer */}
+            <span className="hidden md:contents"><SyncDot /></span>
+            <span className="hidden md:inline">{`Indexer ${st.word} at capture`}{st.age && <>{"\u00a0· "}<span className="whitespace-nowrap">{st.age}</span></>}{st.flags}{"\u00a0· "}<Link to={`/chain?block=${D.sources.chain?.finalized_block ?? 0}`} className="whitespace-nowrap hover:underline">block {n(D.sources.chain?.finalized_block ?? 0)}</Link></span>
           </div>
         </header>
         <main id="main">{children}</main>
