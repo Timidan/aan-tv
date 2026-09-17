@@ -461,6 +461,8 @@ export function ApiPage() {
 
 /** A body is read only after the status is known, and never assumed to be JSON: a proxy error page must not surface as a parser error. */
 const parseBody = async (response: Response): Promise<Record<string, unknown> | null> => { try { return await response.json() } catch { return null } }
+/** Corrections go straight to the API host when the app is served from another one, so the intake limit sees the reader, not a proxy. */
+const INTAKE: string = import.meta.env.VITE_INTAKE_ORIGIN ?? ''
 /** What each intake state means for the reader. A receipt confirms intake, not a correction. */
 const STATE_MEANING: Record<string, string> = {
   received: 'logged in the private intake spool and waiting for triage; a receipt confirms intake, not that a correction has been accepted',
@@ -481,7 +483,7 @@ function CorrectionForm() {
     event.preventDefault();setBusy(true);setMessage('')
     const form=event.currentTarget, fields=new FormData(form)
     try {
-      const response=await fetch('/intake/v1/disputes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schema_version:1,target:{kind:'capture',id:CAPTURE_ID},reason:fields.get('reason'),supporting_text:fields.get('text'),supporting_urls:fields.get('url')?[fields.get('url')]:[],private_contact:fields.get('contact')||null,honeypot:fields.get('website')||''})})
+      const response=await fetch(`${INTAKE}/intake/v1/disputes`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schema_version:1,target:{kind:'capture',id:CAPTURE_ID},reason:fields.get('reason'),supporting_text:fields.get('text'),supporting_urls:fields.get('url')?[fields.get('url')]:[],private_contact:fields.get('contact')||null,honeypot:fields.get('website')||''})})
       const body=await parseBody(response)
       if(!response.ok)throw new Error(typeof body?.detail==='string'?body.detail:`Correction could not be received (${response.status})`)
       setReceipt(String(body?.receipt_token??''));setReceiptState(String(body?.state??''));setReceiptTimes({received:body?.received_at,updated:body?.updated_at});setMessage('Correction received. Keep the private receipt token to check its status.');form.reset()
@@ -491,7 +493,7 @@ function CorrectionForm() {
     setBusy(true)
     try {
       if(!/^receipt_[A-Za-z0-9_-]{43}$/.test(receipt))throw new Error('Enter a valid private receipt token')
-      const response=await fetch(`/intake/v1/disputes/${encodeURIComponent(receipt)}/status`)
+      const response=await fetch(`${INTAKE}/intake/v1/disputes/${encodeURIComponent(receipt)}/status`)
       const body=await parseBody(response)
       if(!response.ok)throw new Error(typeof body?.detail==='string'?body.detail:`Receipt not found (${response.status})`)
       setReceiptState(String(body?.state??''));setReceiptTimes({received:body?.received_at,updated:body?.updated_at});setMessage('Receipt status retrieved')

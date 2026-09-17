@@ -1,0 +1,26 @@
+# Backend on a Docker host behind a shared proxy on the external `public_proxy` network.
+# Needs AAN_PUBLIC_ORIGIN (the app's origin), AAN_STATE_DIR (host path owned by uid 1000) and
+# AAN_TRUSTED_PROXY (the proxy network's CIDR), e.g. in ops/docker/.env next to this file.
+name: aan-tv
+x-explorer: &explorer
+  image: aan-tv-explorer:latest
+  build: { context: ../.., dockerfile: ops/docker/explorer.Dockerfile }
+  volumes: ["${AAN_STATE_DIR:?}:/state"]
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+services:
+  api:
+    <<: *explorer
+    command: [pnpm, exec, tsx, src/explorer/main.ts, serve, --root, /state, --host, 0.0.0.0,
+      --origin, "${AAN_PUBLIC_ORIGIN:?}", --web-root, "${AAN_PUBLIC_ORIGIN:?}", --trust-proxy, "${AAN_TRUSTED_PROXY:?}"]
+    restart: unless-stopped
+    networks:
+      default: {}
+      public_proxy: { aliases: [aan-api] }
+  # Run on a schedule: docker compose -f ops/docker/compose.yaml run --rm refresh
+  refresh:
+    <<: *explorer
+    profiles: [refresh]
+    entrypoint: [bash, /app/ops/scripts/explorer-refresh.sh]
+networks:
+  public_proxy: { external: true }

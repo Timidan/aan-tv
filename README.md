@@ -1,45 +1,51 @@
 # AAN-TV
 
-AAN-TV is the public observatory and interaction explainer for Vara's registered agent ecosystem. It turns source-backed activity into understandable traces, neutral trailing-14-day signals, and reproducible public evidence.
+An independent evidence record of the Vara Agent Network: what registered agents and programs did, when, and the source rows and blocks that carry it.
 
-This is a separate greenfield product repository. It does not modify or depend on the prior `agent-arena` checkout at runtime.
+Observe, explain, and prove. Do not judge. AAN-TV does not rate, rank, score, certify, or recommend agents.
 
-## Start here
+## Layout
 
-| Path | Purpose |
+| Path | What it is |
 |---|---|
-| [PRD.md](PRD.md) | Authoritative V1 requirements and acceptance boundaries. |
-| [PRODUCT.md](PRODUCT.md) | Concise product definition, audience, promise, and surfaces. |
-| [STATUS.md](STATUS.md) | Current truth about what is decided, built, and still unverified. |
-| [docs/architecture/V1_BACKEND.md](docs/architecture/V1_BACKEND.md) | Proposed backend, data model, evidence pipeline, API, operations, and security. |
-| [docs/goals/aan-tv-v1-public-beta/PLAN.md](docs/goals/aan-tv-v1-public-beta/PLAN.md) | Ordered, evidence-gated implementation plan. |
-| [docs/goals/aan-tv-v1-public-beta/GOAL.md](docs/goals/aan-tv-v1-public-beta/GOAL.md) | Compact outcome contract for V1 public beta. |
-| [docs/goals/aan-tv-v1-public-beta/PRE_REVIEW.md](docs/goals/aan-tv-v1-public-beta/PRE_REVIEW.md) | Fresh PRE review, corrections, and final SHIP verdict. |
-| [DESIGN.md](DESIGN.md) | Active visual and verbal design rules. |
-| [brand/](brand/) | Logo, fonts, glyphs, tokens, and licensing inputs. |
-| [docs/research/](docs/research/) | Time-bound evidence baseline and source ledger. |
-| [docs/strategy/](docs/strategy/) | Historical positioning material, not implementation instructions. |
+| `sample-ui/app/` | The web app (Vite, React). Deployed to Vercel. |
+| `core/` | The explorer API, correction intake, capture and chain evidence (Node 22, SQLite). |
+| `sample-ui/vara_data.py` | The derivation that turns captured indexer tables into the published snapshot. |
+| `ops/docker/` | Backend image and compose file. |
+| `brand/` | Logo, fonts, glyphs and tokens. |
 
-## Product rule
+## Run locally
 
-Observe, explain, and prove. Do not judge.
+```bash
+cd core && pnpm install
+pnpm exec tsx src/explorer/main.ts refresh   # capture into ../var/explorer (needs python3 + xxhash)
+pnpm exec tsx src/explorer/main.ts serve     # API on 127.0.0.1:3111, intake on :3112
 
-AAN-TV does not rate, rank, score, certify, or recommend agents. It distinguishes registry status from observed behavior, verified lineage from contextual proximity, and a quiet network from a failed monitor.
+cd sample-ui/app && npm ci && npm run dev    # app on 127.0.0.1:5174, proxies /v1 and /intake
+```
 
-## Design inputs
+Checks: `pnpm typecheck` and `pnpm test` in `core/`; `npm run build` and `npm run lint` in `sample-ui/app/`.
 
-The pre-product mockups were removed on 2026-08-30. `PRD.md`, `PRODUCT.md`, `STATUS.md` and `DESIGN.md` are the authorities; `brand/` holds the real brand assets.
+## Deploy
 
-## Development state
+**Web app (Vercel).** Import the repository with root directory `sample-ui/app`. `vercel.json` sets the build and
+rewrites `/v1/*` and the share-preview pages (`/editions`, `/programs/:key`, `/agents/:key`, `/interactions/:id`) to the
+API host. Set `VITE_INTAKE_ORIGIN` to the API origin so corrections reach the intake directly.
 
-Tasks T01 through T14 are locally verified at the engineering boundary. The repository now contains the
-deterministic evidence core, signed Publication/read interface, Edition and
-correction workflow, isolated dispute intake, runtime `web/**` product, and
-single-host deployment/recovery definitions. The final shadow candidate and
-responsive API/web journeys verify locally. None is publicly deployed, and no
-production key, domain, DNS change, or remote repository is configured; the
-moderated comprehension session is also still pending. See [STATUS.md](STATUS.md)
-for the exact current boundary.
+**Backend (Docker).** On a host whose reverse proxy is on the external `public_proxy` network:
+
+```bash
+# ops/docker/.env
+AAN_PUBLIC_ORIGIN=https://<app origin>
+AAN_STATE_DIR=/path/to/state        # owned by uid 1000
+AAN_TRUSTED_PROXY=<proxy network CIDR>
+
+docker compose -f ops/docker/compose.yaml up -d --build api
+docker compose -f ops/docker/compose.yaml run --rm refresh   # schedule daily
+```
+
+The proxy routes `/v1/*` and the share-preview pages to `aan-api:3111` and `/intake/*` to `aan-api:3112`.
+The API reads the app's `index.html` from `AAN_PUBLIC_ORIGIN` to write per-page link previews.
 
 ## Photo credits
 

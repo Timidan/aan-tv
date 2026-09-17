@@ -1,0 +1,7 @@
+*
+!core/
+!sample-ui/vara_data.py
+!ops/scripts/explorer-refresh.sh
+core/node_modules
+core/dist
+core/test

@@ -15,6 +15,8 @@ export interface IntakeServerOptions {
   spool_root: string;
   rate_limit_secret: Uint8Array;
   cors_origin: string;
+  /** Proxies whose forwarding headers name the client; loopback when the proxy shares the host. */
+  trust_proxy?: string[];
   now?: () => Date;
   random_bytes?: RandomBytes;
   body_limit_bytes?: number;
@@ -30,9 +32,9 @@ export async function createIntakeServer(
   const server = Fastify({
     logger: false,
     bodyLimit: options.body_limit_bytes ?? 16 * 1024,
-    // Production terminates TLS on the same host. Trust forwarding headers only
-    // from that loopback proxy so the application limit keys the real client.
-    trustProxy: ['127.0.0.1', '::1'],
+    // Trust forwarding headers only from the proxy in front of this server so the
+    // application limit keys the real client: loopback on one host, the proxy's network in a container.
+    trustProxy: options.trust_proxy ?? ['127.0.0.1', '::1'],
   });
   const spool = new DisputeSpool({
     root: options.spool_root,

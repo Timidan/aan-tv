@@ -53,9 +53,18 @@ export function registerShellRoutes(
   select: (query: Record<string, string>) => Capture,
   options: { web_root: string; public_base_url: string },
 ): void {
-  const file = join(options.web_root, 'index.html');
+  const remote = /^https?:\/\//.test(options.web_root);
+  const file = remote ? new URL('/index.html', options.web_root).href : join(options.web_root, 'index.html');
   let cached: { mtime: number; html: string } | null = null;
   const shell = async () => {
+    // The app hosted elsewhere: its current index.html, re-read each minute so a new deploy's asset names arrive.
+    if (remote) {
+      if (cached && Date.now() - cached.mtime < 60_000) return cached.html;
+      const response = await fetch(file).catch(() => null);
+      if (response?.ok) cached = { mtime: Date.now(), html: await response.text() };
+      else if (!cached) throw new Error(`App shell unavailable: ${file}`);
+      return cached.html;
+    }
     const { mtimeMs } = await stat(file);
     if (cached?.mtime !== mtimeMs) cached = { mtime: mtimeMs, html: await readFile(file, 'utf8') };
     return cached.html;
