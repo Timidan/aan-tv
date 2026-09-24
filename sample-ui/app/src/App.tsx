@@ -2,6 +2,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigationType } from "r
 import { Component, Suspense, lazy, useEffect, type ReactNode } from "react"
 import { Crumb, PageMeta, Shell, Title, Unavailable } from "@/Shell"
 import { PageSkeleton } from "@/components/skeleton"
+import { CommandPalette } from "@/components/CommandPalette"
 import { MotionConfig } from "motion/react"
 import { Landing } from "@/pages/Landing"
 
@@ -88,6 +89,7 @@ export default function App() {
   return (
     <>
       <ScrollTop />
+      <CommandPalette />
       {/* every Motion move in the app resolves at once when the reader asks for reduced motion */}
       <MotionConfig reducedMotion="user"><RouteBoundary><Suspense fallback={<Shell wide={false}><PageSkeleton /></Shell>}>
         <Routes>

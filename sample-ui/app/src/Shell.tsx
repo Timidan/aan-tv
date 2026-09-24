@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, NavLink, useNavigate } from "react-router"
+import { motion } from "motion/react"
 import { ArrowSquareOut, ArrowsLeftRight, Broadcast, Newspaper, Robot, Rows } from "@phosphor-icons/react"
 import { CAPTURE_ID, CAPTURE_PINNED } from "@/lib/api"
+import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
 import { since, useFreshness } from "@/lib/freshness"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -123,7 +125,13 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
                 {({ isActive }) => (
                   <>
                     <Magnet className="flex-col items-center gap-1.5"><Icon size={22} weight="light" /><span>{label}</span></Magnet>
-                    {isActive && <span className="absolute inset-x-2 top-0 h-[2px] bg-bone md:top-auto md:bottom-0" />}
+                    {isActive && (
+                      <motion.span
+                        layoutId="masthead-active-indicator"
+                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                        className="absolute inset-x-2 top-0 h-[2px] bg-bone md:top-auto md:bottom-0"
+                      />
+                    )}
                   </>
                 )}
               </NavLink>
@@ -134,15 +142,21 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
             <div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
             <form role="search" className="relative flex min-w-0 flex-1 items-center gap-1 md:flex-none" onSubmit={search} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSearchOpen(false) }}>
               <label className="sr-only" htmlFor="site-search">Find a registered handle or address</label>
-              <input id="site-search" role="combobox" aria-autocomplete="list" aria-expanded={showSuggestions} aria-controls={showSuggestions ? "site-search-results" : undefined} aria-activedescendant={showSuggestions && suggestions[activeHit] ? `site-search-hit-${activeHit}` : undefined} value={query}
-                onChange={(e) => { setQuery(e.target.value); setSearchOpen(true); setActiveHit(0) }} onFocus={() => setSearchOpen(true)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") { e.preventDefault(); setSearchOpen(false) }
-                  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestions.length) {
-                    e.preventDefault(); setSearchOpen(true)
-                    setActiveHit(i => !showSuggestions ? (e.key === "ArrowDown" ? 0 : suggestions.length - 1) : (i + (e.key === "ArrowDown" ? 1 : -1) + suggestions.length) % suggestions.length)
-                  }
-                }} className="h-9 w-full min-w-0 rounded-md border border-border bg-card px-2 font-mono text-[14px] text-bone placeholder:text-bone-3 md:h-7 md:w-48 xl:w-40 2xl:w-48" type="search" maxLength={128} placeholder="handle or address" autoComplete="off" spellCheck={false} />
+              <div className="relative flex min-w-0 flex-1 items-center">
+                <input id="site-search" role="combobox" aria-autocomplete="list" aria-expanded={showSuggestions} aria-controls={showSuggestions ? "site-search-results" : undefined} aria-activedescendant={showSuggestions && suggestions[activeHit] ? `site-search-hit-${activeHit}` : undefined} value={query}
+                  onChange={(e) => { setQuery(e.target.value); setSearchOpen(true); setActiveHit(0) }} onFocus={() => setSearchOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") { e.preventDefault(); setSearchOpen(false) }
+                    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestions.length) {
+                      e.preventDefault(); setSearchOpen(true)
+                      setActiveHit(i => !showSuggestions ? (e.key === "ArrowDown" ? 0 : suggestions.length - 1) : (i + (e.key === "ArrowDown" ? 1 : -1) + suggestions.length) % suggestions.length)
+                    }
+                  }} className="h-9 w-full min-w-0 rounded-md border border-border bg-card px-2 pr-8 font-mono text-[14px] text-bone placeholder:text-bone-3 md:h-7 md:w-48 xl:w-40 2xl:w-48" type="search" maxLength={128} placeholder="handle or address" autoComplete="off" spellCheck={false} />
+                <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} title={`${PALETTE_TITLE} (${PALETTE_KEY} or /)`}
+                  className="absolute right-1.5 hidden rounded border border-border px-1 py-0.5 font-mono text-[10px] text-bone-3 hover:border-bone hover:text-bone sm:inline-block">
+                  {PALETTE_KEY}
+                </button>
+              </div>
               <button className="btn h-9 px-2 md:h-7" type="submit">Find</button>
               {showSuggestions && <div className="absolute top-full left-0 z-50 mt-2 w-[360px] max-w-[calc(100vw-32px)] max-md:fixed max-md:inset-x-4 max-md:top-14 max-md:mt-0 max-md:w-auto max-md:max-w-none overflow-hidden rounded-sm border border-border bg-card shadow-xl motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150 xl:right-0 xl:left-auto">
                 <ul ref={resultList} id="site-search-results" role="listbox" aria-label="Matching agents and programs" className="max-h-[50vh] overflow-y-auto p-1">

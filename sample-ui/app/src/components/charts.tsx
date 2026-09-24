@@ -79,7 +79,7 @@ export function ActivityChart({ range: initial = "season", onRange, refs }: { ra
       <ChartContainer config={config} className="h-[220px] w-full cursor-pointer">
         {/* a column opens that UTC day in the record search, filtered to the series on show */}
         <BarChart data={rows} margin={{ left: 0, right: 28, top: 20, bottom: 0 }} onClick={(state) => { if (state.activeLabel) navigate(`/interactions?kind=${s.kind}&day=${state.activeLabel}#search`) }}>
-          <CartesianGrid vertical={false} stroke="var(--grid)" />
+          <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />
           <XAxis dataKey="date" tickFormatter={tick} minTickGap={48} tickLine={false} axisLine={{ stroke: "var(--axis)" }} tick={{ fill: "var(--muted-ink)", fontSize: 11, fontFamily: "Geist Mono" }} />
           <YAxis width={60} allowDecimals={false} domain={total ? [0, "auto"] : [0, 1]} tickLine={false} axisLine={false} tick={{ fill: "var(--muted-ink)", fontSize: 11, fontFamily: "Geist Mono" }} tickFormatter={(v) => n(v)} />
           <ChartTooltip
@@ -91,7 +91,7 @@ export function ActivityChart({ range: initial = "season", onRange, refs }: { ra
                 formatter={(value, _name, item) => (
                   <div className="grid w-full gap-0.5">
                     <div className="flex w-full items-center gap-2">
-                      <i className="size-2.5 shrink-0 rounded-[2px]" style={{ background: s.color }} />
+                      <i className="size-2.5 shrink-0 rounded-[0px]" style={{ background: s.color }} />
                       <span className="text-bone-2">{s.label}</span>
                       <b className="num ml-auto font-medium text-bone">{n(Number(value))}</b>
                     </div>
@@ -102,7 +102,7 @@ export function ActivityChart({ range: initial = "season", onRange, refs }: { ra
               />
             }
           />
-          <Bar dataKey={key} radius={2} isAnimationActive={false}>
+          <Bar dataKey={key} radius={[0, 0, 0, 0]} isAnimationActive={false}>
             {rows.map((r) => <Cell key={r.date} fill={s.color} fillOpacity={r.partial ? 0.4 : 1} />)}
           </Bar>
           {refs?.[key]?.map(dateRef)}

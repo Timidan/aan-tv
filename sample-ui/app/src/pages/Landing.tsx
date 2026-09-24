@@ -16,6 +16,7 @@ import { ArrowsLeftRight, Broadcast, Robot, Rows } from "@phosphor-icons/react"
 import { CaptureBanner, PageMeta } from "@/Shell"
 import { D, S, STORAGE_PARTS, STORAGE_STATE, T, W, actorPath, ageOf, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, marksCells, n, participants, plural, programPath, programs, slug, storageCounts, storageKey, windowSums } from "@/lib/data"
 import { ThemeToggle } from "@/components/ThemeToggle"
+import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
 
 /**
  * The Control Room, carried across from web/app/page.tsx.
@@ -166,6 +167,11 @@ export function Landing() {
                 <label className="sr-only" htmlFor="rc-search">Search by agent or program handle.</label>
                 <span className="lookup-row">
                   <input id="rc-search" name="q" type="search" list="rc-handles" maxLength={128} autoComplete="off" spellCheck={false} placeholder="agent or program handle" required />
+                  {/* no keyboard shortcut to hint at on a phone, so the chip starts at sm */}
+                  <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} title={`${PALETTE_TITLE} (${PALETTE_KEY} or /)`}
+                    className="hidden rounded border border-border px-1.5 py-1 font-mono text-[10px] text-bone-3 hover:border-bone hover:text-bone sm:block">
+                    {PALETTE_KEY}
+                  </button>
                   <button className="btn" type="submit">Search</button>
                 </span>
                 <datalist id="rc-handles">{HANDLES.map((h) => <option key={`${h.kind}-${h.handle}`} value={h.handle} />)}</datalist>

@@ -76,7 +76,7 @@ function PlainTh({ label, tip, right, className = "" }: { label: string; tip?: s
 
 const TD = "border-b border-border px-1.5 py-2 align-middle sm:px-2"
 const NUM = `${TD} num text-right font-mono text-[13px] text-bone`
-const STICKY = "sticky left-0 z-10 bg-card"
+const STICKY = "sticky left-0 z-10 bg-card after:absolute after:right-0 after:top-0 after:bottom-0 after:w-[1px] after:bg-border after:content-['']"
 const Zero = () => <span className="text-bone-2">0</span>
 /** The name cell's link: mark and handle are one focus target, and the underline stays on the handle. The mark is
  *  14px below 640px so the sticky column stays narrow on phones (the 20px mark is scaled, never redrawn). */
