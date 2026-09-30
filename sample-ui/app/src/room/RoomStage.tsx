@@ -115,6 +115,7 @@ export function RoomStage({
     let width = 0;
     let height = 0;
     let fine = 2;
+    let ratio = 1;
     let fineWidth = 0;
     let fineHeight = 0;
     let luminance = new Float32Array(0);
@@ -134,12 +135,12 @@ export function RoomStage({
     let frameHandle = 0;
 
     function layout() {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      ratio = Math.min(window.devicePixelRatio || 1, 2);
       width = canvas!.clientWidth;
       height = canvas!.clientHeight;
       if (width === 0 || height === 0) return;
-      canvas!.width = width * ratio;
-      canvas!.height = height * ratio;
+      canvas!.width = Math.round(width * ratio);
+      canvas!.height = Math.round(height * ratio);
       context!.setTransform(ratio, 0, 0, ratio, 0, 0);
 
       fine = width < 700 ? 3 : 2;
@@ -212,8 +213,13 @@ export function RoomStage({
       const pan = 0.04 * smooth(ease(0.1, 0.95, p));
       const exposure = 0.22 + 0.58 * smooth(ease(0, 0.45, p));
 
-      const columns = Math.ceil(width / cell);
-      const rows = Math.ceil(height / cell);
+      // A cell is a whole number of device pixels. At a display scaling or zoom such as 1.25 a 2 px cell is 2.5
+      // device pixels, and drawn through the scaled context it came out 2 or 3 pixels wide by turns, which
+      // printed a lattice over the whole halftone.
+      const cellDevice = Math.max(1, Math.round(cell * ratio));
+      const cellCss = cellDevice / ratio;
+      const columns = Math.ceil(width / cellCss);
+      const rows = Math.ceil(height / cellCss);
       if (out.width !== columns || out.height !== rows) {
         out.width = columns;
         out.height = rows;
@@ -223,7 +229,7 @@ export function RoomStage({
       const pixels = frameData.data;
       const centreX = fineWidth / 2;
       const centreY = fineHeight / 2;
-      const step = cell / fine;
+      const step = cellCss / fine;
       for (let y = 0; y < rows; y += 1) {
         for (let x = 0; x < columns; x += 1) {
           const sourceX = centreX + ((x + 0.5) * step - centreX) / zoom + pan * fineWidth;
@@ -245,10 +251,12 @@ export function RoomStage({
         }
       }
       outContext.putImageData(frameData, 0, 0);
+      context!.setTransform(1, 0, 0, 1, 0, 0);
       context!.imageSmoothingEnabled = false;
       context!.fillStyle = css(GROUND);
-      context!.fillRect(0, 0, width, height);
-      context!.drawImage(out, 0, 0, columns, rows, 0, 0, columns * cell, rows * cell);
+      context!.fillRect(0, 0, canvas!.width, canvas!.height);
+      context!.drawImage(out, 0, 0, columns, rows, 0, 0, columns * cellDevice, rows * cellDevice);
+      context!.setTransform(ratio, 0, 0, ratio, 0, 0);
 
       positions = marks.map((mark) => {
         const fx = cropX + mark.u * cropWidth;
