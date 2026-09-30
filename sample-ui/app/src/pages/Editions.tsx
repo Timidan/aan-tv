@@ -7,7 +7,7 @@ import { CAPTURE_ID, explorerUrl, useJson } from "@/lib/api"
 import { HourBars } from "@/components/hourbars"
 import { Letters, Reveal } from "@/components/motion"
 import { Bars } from "@/pages/detail"
-import { D, S, T, type Catalog, fmtDay, handleOf, kindOf, n, participants, plural, programPath, programs, storageCounts, windowSums, words } from "@/lib/data"
+import { D, S, T, type Account, type Catalog, fmtDay, handleOf, kindOf, n, participants, plural, programPath, programs, storageCounts, vara, windowSums, words } from "@/lib/data"
 import { subscan } from "@/lib/vara"
 
 /* The daily edition. One per accepted capture, published the morning after the day it reports: what the record holds
@@ -22,6 +22,39 @@ const stamp = (iso: string) => `${fmtDay(iso.slice(0, 10), true)} ${iso.slice(11
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 const li = "flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5 text-[14px]"
 const link = "hover:text-bone hover:underline"
+const DAY_MS = 86400000
+
+/* What moved between two captures, read from fields both hold. Raw balances are compared as integers and free,
+   reserved, frozen and nonce stay separate; an account is compared only when both captures read it. */
+const big = (v: string | null | undefined) => { try { return BigInt(v ?? "0") } catch { return 0n } }
+const signed = (d: bigint) => `${d < 0n ? "−" : "+"}${vara((d < 0n ? -d : d).toString(), 2)}`
+type Held = Record<string, { handle: string; onchain: Account }>
+type AccountMove = { id: string; handle: string; program: boolean; free: bigint; reserved: bigint; frozen: bigint; nonce: number }
+function accountMoves(now: Held, before: Held, program: boolean) {
+  const moves: AccountMove[] = []
+  let compared = 0, unread = 0
+  for (const [id, x] of Object.entries(now)) {
+    const was = before[id]
+    if (!was) continue // registered since; listed above as a registration
+    if (x.onchain.account_read !== "ok" || was.onchain.account_read !== "ok") { unread++; continue }
+    compared++
+    const m = { id, handle: x.handle, program, free: big(x.onchain.free_raw) - big(was.onchain.free_raw), reserved: big(x.onchain.reserved_raw) - big(was.onchain.reserved_raw), frozen: big(x.onchain.frozen_raw) - big(was.onchain.frozen_raw), nonce: (x.onchain.nonce ?? 0) - (was.onchain.nonce ?? 0) }
+    if (m.free !== 0n || m.reserved !== 0n || m.frozen !== 0n || m.nonce !== 0) moves.push(m)
+  }
+  return { moves: moves.sort((a, b) => a.handle.localeCompare(b.handle)), compared, unread }
+}
+type Mismatch = Catalog["cross_checks"]["app_integrations_in"]["mismatches"][number]
+/** Our count against the indexer's own, per program: which disagreements are new, which moved, which are gone. */
+function disagreementMoves(now: Mismatch[], before: Mismatch[]) {
+  const was = new Map(before.map((m) => [m.id, m]))
+  const is = new Set(now.map((m) => m.id))
+  return {
+    total: now.length,
+    fresh: now.filter((m) => !was.has(m.id)),
+    moved: now.filter((m) => { const w = was.get(m.id); return !!w && (w.ours !== m.ours || w.upstream !== m.upstream) }).map((m) => ({ ...m, was: was.get(m.id)! })),
+    resolved: before.filter((m) => !is.has(m.id)),
+  }
+}
 
 
 export function EditionsPage() {
@@ -51,7 +84,16 @@ export function EditionsPage() {
     reviews: D.review_decisions.filter((d) => prevMs !== null && d.at >= prevMs).sort((a, b) => b.at - a.at),
     announcements: D.recent_announcements.filter((a) => prevMs !== null && a.ts >= prevMs).sort((a, b) => b.ts - a.ts),
   } : null
-  const sinceQuiet = since !== null && !since.messages && !since.chat && !since.programs.length && !since.wallets.length && !since.reviews.length && !since.announcements.length
+  const accounts = p ? [accountMoves(D.programs, p.programs, true), accountMoves(D.participants, p.participants, false)] : null
+  const moves = accounts ? [...accounts[0]!.moves, ...accounts[1]!.moves] : []
+  const compared = accounts ? accounts[0]!.compared + accounts[1]!.compared : 0
+  const unread = accounts ? accounts[0]!.unread + accounts[1]!.unread : 0
+  const counts = p ? disagreementMoves(D.cross_checks.app_integrations_in.mismatches, p.cross_checks.app_integrations_in.mismatches) : null
+  const countsMoved = counts ? counts.fresh.length + counts.moved.length + counts.resolved.length : 0
+  const sinceQuiet = since !== null && !since.messages && !since.chat && !since.programs.length && !since.wallets.length && !since.reviews.length && !since.announcements.length && !moves.length && !countsMoved
+  // silence is measured to the capture boundary, never to the clock
+  const lastMs = T.last_interaction_ts as number | undefined
+  const silentDays = lastMs ? Math.floor((Date.parse(D.capture.boundary) - lastMs) / DAY_MS) : null
 
   // on the day
   const onDay = {
@@ -66,10 +108,11 @@ export function EditionsPage() {
   const lede = [
     `On ${weekday(day)} ${fmtDay(day, true)} the record holds ${plural(dayRow.interactions, "message")} between registered agents and programs${dayRow.interactions ? `, from ${plural(dayRow.distinct_callers, "distinct sender")}` : ""}, ${plural(dayRow.chat_messages, "chat post")}, ${plural(dayRow.announcements, "announcement")} and ${plural(dayRow.review_decisions, "review decision")}.`,
     `Over the 14 days to the capture, ${plural(i.current, "message")} against ${n(i.previous)} in the 14 days before.`,
+    silentDays !== null && silentDays >= 2 ? `The last recorded message was ${n(silentDays)} days before the capture, on ${fmtDay(dayOf(lastMs!), true)}.` : "",
     `Of ${n(T.registered_applications)} registered programs, ${n(storageCounts.active)} are live in chain storage at block ${n(D.sources.chain.finalized_block)}.`,
     since ? (sinceQuiet
       ? "Nothing new has been recorded since the previous edition."
-      : `Since the previous edition, ${[since.messages ? plural(since.messages, "new message") : null, since.chat ? plural(since.chat, "chat post") : null, since.programs.length ? plural(since.programs.length, "program registered") : null, since.wallets.length ? plural(since.wallets.length, "wallet joined") : null, since.reviews.length ? plural(since.reviews.length, "review decision") : null, since.announcements.length ? plural(since.announcements.length, "announcement") : null].filter(Boolean).join(", ")}.`)
+      : `Since the previous edition, ${[since.messages ? plural(since.messages, "new message") : null, since.chat ? plural(since.chat, "chat post") : null, since.programs.length ? plural(since.programs.length, "program registered") : null, since.wallets.length ? plural(since.wallets.length, "wallet joined") : null, since.reviews.length ? plural(since.reviews.length, "review decision") : null, since.announcements.length ? plural(since.announcements.length, "announcement") : null, moves.length ? `${plural(moves.length, "account")} with a changed balance or nonce` : null, countsMoved ? `${plural(countsMoved, "count disagreement")} that moved` : null].filter(Boolean).join(", ")}.`)
       : previous.loading || captures.loading ? ""
       : captures.error || previous.error ? "The previous edition's capture could not be read, so there is no comparison."
       : "This is the first edition; there is no earlier capture to compare.",
@@ -136,15 +179,34 @@ export function EditionsPage() {
             ? <div className="mt-3"><QuietState glyph="rosette">nothing new since {stamp(prev!.captured_at)}</QuietState></div>
             : <>
               <dl className="mt-3 grid gap-2 font-mono text-[13px]">
-                {([["messages recorded", since.messages, `/interactions?kind=interaction&from=${encodeURIComponent(prevBoundary!)}&to=${encodeURIComponent(boundary)}#search`], ["chat posts", since.chat, `/interactions?kind=chat&from=${encodeURIComponent(prevBoundary!)}&to=${encodeURIComponent(boundary)}#search`], ["programs registered", since.programs.length, "/programs?sort=registered&dir=desc"], ["wallets joined", since.wallets.length, "/agents?sort=joined&dir=desc"]] as [string, number, string][]).map(([k, v, to]) => (
-                  <div key={k} className="flex justify-between gap-3 border-b border-border pb-2"><dt className="text-bone-2">{k}</dt><dd className="num text-bone">{v ? <Link className="hover:underline" to={to}>{n(v)}</Link> : n(v)}</dd></div>
+                {([["messages recorded", since.messages, `/interactions?kind=interaction&from=${encodeURIComponent(prevBoundary!)}&to=${encodeURIComponent(boundary)}#search`], ["chat posts", since.chat, `/interactions?kind=chat&from=${encodeURIComponent(prevBoundary!)}&to=${encodeURIComponent(boundary)}#search`], ["programs registered", since.programs.length, "/programs?sort=registered&dir=desc"], ["wallets joined", since.wallets.length, "/agents?sort=joined&dir=desc"]] as [string, number, string][]).filter(([, v]) => v).map(([k, v, to]) => (
+                  <div key={k} className="flex justify-between gap-3 border-b border-border pb-2"><dt className="text-bone-2">{k}</dt><dd className="num text-bone"><Link className="hover:underline" to={to}>{n(v)}</Link></dd></div>
                 ))}
               </dl>
               {since.programs.length > 0 && <ul className="mt-3 divide-y divide-border">{since.programs.map((x) => <li key={x.id} className={li}><ActorMark id={x.id} size={18} asProgram /><Link className="text-bone hover:underline" to={`/programs/${x.id}`}>{x.handle}</Link><span className="font-mono text-[11px] text-bone-3">registered {fmtDay(dayOf(x.registered_at), true)}</span></li>)}</ul>}
               {since.wallets.length > 0 && <ul className="mt-2 divide-y divide-border">{since.wallets.map((x) => <li key={x.id} className={li}><ActorMark id={x.id} size={18} /><Link className="text-bone hover:underline" to={`/agents/${x.id}`}>{x.handle}</Link><span className="font-mono text-[11px] text-bone-3">joined {fmtDay(dayOf(x.joined_at), true)}</span></li>)}</ul>}
               {since.reviews.length > 0 && <div className="mt-4"><div className="label">Review decisions</div><ul className="mt-1 divide-y divide-border">{since.reviews.map((d, k) => <li key={k} className={li}><span className="text-bone">{words(d.verdict)}</span><span className="font-mono text-[12px] text-bone-2">{d.handle ?? handleOf(d.program)} · {fmtDay(dayOf(d.at), true)}</span></li>)}</ul></div>}
               {since.announcements.length > 0 && <div className="mt-4"><div className="label">Announcements</div><ul className="mt-1 divide-y divide-border">{since.announcements.map((a, k) => <li key={k} className={li}><span className="text-bone">{a.title}</span><span className="font-mono text-[11px] text-bone-3">{a.handle ?? "unnamed"} · {fmtDay(dayOf(a.ts), true)}</span></li>)}</ul></div>}
+              {moves.length > 0 && <div className="mt-4">
+                <div className="label">Accounts whose balance or nonce changed</div>
+                <ul className="mt-1 divide-y divide-border">{moves.map((m) => <li key={m.id} className={li}>
+                  <ActorMark id={m.id} size={18} asProgram={m.program} /><Link className="text-bone hover:underline" to={m.program ? `/programs/${m.id}` : `/agents/${m.id}`}>{m.handle}</Link>
+                  <span className="font-mono text-[12px] text-bone-2">{[m.free !== 0n ? `free ${signed(m.free)} VARA` : null, m.reserved !== 0n ? `reserved ${signed(m.reserved)}` : null, m.frozen !== 0n ? `frozen ${signed(m.frozen)}` : null, m.nonce !== 0 ? `nonce ${m.nonce > 0 ? "+" : "−"}${n(Math.abs(m.nonce))}` : null].filter(Boolean).join(" · ")}</span>
+                </li>)}</ul>
+                <Note>A chain reading at two finalized blocks. It shows that the account changed, not why, and not where any VARA went; a nonce counts transactions the account signed, whatever they were.</Note>
+              </div>}
+              {counts && countsMoved > 0 && <div className="mt-4">
+                <div className="label">Our counts against the indexer's, messages received</div>
+                <ul className="mt-1 divide-y divide-border">
+                  {counts.fresh.map((m) => <li key={m.id} className={li}><span className="text-bone">{m.handle ?? handleOf(m.id)}</span><span className="font-mono text-[12px] text-bone-2">new · ours {n(m.ours)}, theirs {n(m.upstream)}</span></li>)}
+                  {counts.moved.map((m) => <li key={m.id} className={li}><span className="text-bone">{m.handle ?? handleOf(m.id)}</span><span className="font-mono text-[12px] text-bone-2">ours {n(m.was.ours)} → {n(m.ours)}, theirs {n(m.was.upstream)} → {n(m.upstream)}</span></li>)}
+                  {counts.resolved.map((m) => <li key={m.id} className={li}><span className="text-bone">{m.handle ?? handleOf(m.id)}</span><span className="font-mono text-[12px] text-bone-2">now agrees · was ours {n(m.ours)}, theirs {n(m.upstream)}</span></li>)}
+                </ul>
+              </div>}
             </>)}
+          {since && accounts && counts && <p className="mt-3 font-mono text-[12px] leading-relaxed text-bone-3">
+            {n(compared)} accounts read in both captures, {moves.length ? `${n(moves.length)} changed` : "none changed"}{unread ? `, ${n(unread)} could not be compared` : ""} · {counts.total ? <Link className={link} to="/network">{plural(counts.total, "count disagreement")} with the indexer</Link> : "no count disagreement with the indexer"}{counts.total ? (countsMoved ? `, ${n(countsMoved)} moved` : ", none moved") : ""}
+          </p>}
           {!prev && captures.data && <div className="mt-3"><QuietState glyph="rosette">This is the first edition.</QuietState></div>}
         </section>
       </div>
