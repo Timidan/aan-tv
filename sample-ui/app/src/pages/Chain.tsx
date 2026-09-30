@@ -4,7 +4,8 @@ import { Crumb, Ext, KV, Note, PageMeta, Section, Shell, Unavailable } from "@/S
 import { subscan } from "@/lib/vara"
 import { ListSkeleton } from "@/components/skeleton"
 import { useJson } from "@/lib/api"
-import { D, fmtDate, n, rule } from "@/lib/data"
+import { D, fmtDate, fmtDateTime, n, rule, vara, varaNumber } from "@/lib/data"
+import { Vara } from "@/components/vara"
 import { Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts"
 import { ChartContainer } from "@/components/ui/chart"
 import { Info } from "@/components/viz"
@@ -32,6 +33,11 @@ export function ChainPage() {
   const recordedItems = [...new Set(bounds.flatMap(([a, b]) => (a === b ? [n(a)] : [`${n(a)}–${n(b)}`])))]
   const recordedList = recordedItems.join(", ")
   const c = D.chain
+  const ve = D.vara_eth
+  const pc = (v: number | null | undefined) => (v == null ? "not read" : `${v}%`)
+  const when = (ms: number) => `${fmtDateTime(ms).slice(0, 16)} UTC`
+  /** Whole tokens of an ERC-20 amount at its own decimals. */
+  const tokens = (raw: string, decimals: number) => n(Number(BigInt(raw) / 10n ** BigInt(decimals)))
   return <Shell wide={false}>
     <PageMeta title={block ? `Chain evidence · block ${n(Number(block))}` : "Chain evidence"} canonical="/chain" />
     <Crumb items={[["AAN-TV", "/"], "Chain evidence"]} />
@@ -62,6 +68,55 @@ export function ChainPage() {
         {c.governance.referenda.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>#</th><th>Title</th><th>State</th><th>Track</th><th>Submitted</th><th>Decided</th></tr></thead><tbody>
           {c.governance.referenda.map((r) => <tr key={r.index}><td className="m"><Ext className="hover:underline" href={`https://vara.subsquare.io/referenda/${r.index}`}>{r.index}</Ext></td><td>{r.title ?? <span className="text-bone-3">untitled</span>}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-3" title="The title is Subsquare's, not the chain's">· Subsquare</span>}</td><td>{stateWord(r.state)}</td><td className="m">{text(r.track)}</td><td className="m">{r.submitted_block != null ? n(r.submitted_block) : "not recorded"}</td><td className="m">{r.decided_block != null ? n(r.decided_block) : "not recorded"}</td></tr>)}
         </tbody></table></div> : <Note>No referendum is recorded in this capture.</Note>}
+      </Section>}
+      {c && (c.bridge || c.treasury || c.supply) && <Section id="economy" title="Bridge, treasury and supply">
+        {/* two readings side by side, the third across: a row label and its value need the width */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          {c.bridge && <div>
+            <div className="flex items-center gap-1"><span className="label">Bridge to Ethereum, Vara side</span><Info label="Bridge to Ethereum">{rule("bridge")}</Info></div>
+            <div className="mt-2"><KV rows={[
+              ["State", c.bridge.paused ? "paused" : c.bridge.initialized ? "open" : "not initialised"],
+              ["Messages queued, all time", n(Number(c.bridge.message_nonce))],
+              ["In the current queue", n(c.bridge.queue_length)],
+              ["Fee per message", <Vara value={varaNumber(c.bridge.transport_fee_raw)}>{vara(c.bridge.transport_fee_raw)}</Vara>],
+            ]} /></div>
+          </div>}
+          {c.treasury && <div>
+            <div className="flex items-center gap-1"><span className="label">Treasury</span><Info label="Treasury">{rule("treasury")}</Info></div>
+            <div className="mt-2"><KV rows={[
+              ["Held by its account", c.treasury.account_read === "ok" ? <Vara value={varaNumber(c.treasury.free_raw)}>{vara(c.treasury.free_raw, 2)}</Vara> : c.treasury.account_read === "absent" ? "no account entry" : "read failed"],
+              ["Proposals, all time", n(c.treasury.proposal_count)],
+              ["Spends, all time", c.treasury.spend_count == null ? "not read" : n(c.treasury.spend_count)],
+              ["Approved and waiting", n(c.treasury.approvals)],
+            ]} /></div>
+          </div>}
+          {c.supply && <div className="lg:col-span-2">
+            <div className="flex items-center gap-1"><span className="label">Supply and staking</span><Info label="Supply and staking">{rule("supply")}</Info></div>
+            <div className="mt-2"><KV rows={[
+              ["VARA issued", <Vara>{vara(c.supply.total_issuance_raw)}</Vara>],
+              [`Staked${c.supply.active_era != null ? `, era ${n(c.supply.active_era)}` : ""}`, c.supply.era_total_stake_raw ? <><Vara>{vara(c.supply.era_total_stake_raw)}</Vara><div className="text-bone-2">{pc(c.supply.staked_pct_of_issuance)} of all VARA issued · {pc(c.supply.staked_pct_of_stakeable)} of the stakeable share</div></> : "not read"],
+              ["Inflation the chain reports", <>{pc(c.supply.inflation_pct)} a year<div className="text-bone-2">staking return {pc(c.supply.roi_pct)}</div></>],
+              ["Chain settings", <span className="text-bone-2">target inflation {pc(c.supply.target_inflation_pct)} · ideal staked share {pc(c.supply.ideal_staking_ratio_pct)} · non-stakeable share {pc(c.supply.non_stakeable_share_pct)}</span>],
+            ]} /></div>
+          </div>}
+        </div>
+      </Section>}
+      {ve && <Section id="vara-eth" title="Vara.eth">
+        {ve.available ? <>
+          <p className="max-w-[72ch] text-[15px] leading-relaxed text-bone">Vara.eth's Router on Ethereum last committed a batch on {when(ve.last_batch_ms)}, {n(ve.days_since_last_batch)} days before this read. It lists {n(ve.programs)} programs and {n(ve.validators)} validators{ve.paused ? ", and it is paused" : ""}.</p>
+          <div className="mt-4 flex items-center gap-1"><span className="label">Read from the Router on Ethereum</span><Info label="Vara.eth">{rule("vara_eth")}</Info></div>
+          <div className="mt-2"><KV rows={[
+            ["Router", <><span className="[overflow-wrap:anywhere]">{ve.router}</span> <Ext className="hover:underline" href={`https://etherscan.io/address/${ve.router}`}>Etherscan</Ext></>],
+            ["Read at", `Ethereum block ${n(ve.block.number)}, finalized · ${when(ve.block.timestamp * 1000)}`],
+            ["State", ve.paused ? "paused" : "not paused"],
+            ["Last batch committed", `${when(ve.last_batch_ms)} · ${n(ve.days_since_last_batch)} days before this read`],
+            ["Started", when(ve.genesis_ms)],
+            ["Programs created", n(ve.programs)],
+            ["Codes validated", n(ve.validated_codes)],
+            ["Validators", `${n(ve.validators)}, ${n(ve.validators_threshold)} signatures needed`],
+            ["Wrapped VARA", <>{tokens(ve.wvara.total_supply_raw, ve.wvara.decimals)} in supply · {tokens(ve.wvara.held_by_router_raw, ve.wvara.decimals)} held by the Router{!ve.wrapped_vara_matches && " · the Router names a different token"} <Ext className="hover:underline" href={`https://etherscan.io/token/${ve.wvara.address}`}>Etherscan</Ext></>],
+          ]} /></div>
+        </> : <Unavailable what="Vara.eth" why={`The Ethereum read did not complete: ${ve.reason}`} />}
       </Section>}
       <Section id="status" title="Recorded ranges">
         {status.loading && <ListSkeleton rows={3} />}

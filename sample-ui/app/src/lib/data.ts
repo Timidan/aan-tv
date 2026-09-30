@@ -119,6 +119,17 @@ export type Chain = {
   target_seconds: number
   sample: { blocks: number; from_block: number | null; to_block: number | null; with_non_inherent: number; non_inherent_calls: number; to_registered_programs: number; by_call: Record<string, number>; lit: number[] }
   governance: { referendum_count: number; referenda: Referendum[] }
+  /** The three below arrived later on 2026-09-30; a capture from earlier that day has the readings above and none of these. */
+  bridge?: { paused: boolean; initialized: boolean; message_nonce: string; queue_length: number; queue_merkle_root: string | null; transport_fee_raw: string }
+  treasury?: { proposal_count: number; spend_count: number | null; approvals: number; account: string; account_read: ReadState; free_raw: string | null; reserved_raw: string | null; frozen_raw: string | null; nonce: number | null }
+  supply?: { total_issuance_raw: string; inactive_issuance_raw: string; active_era: number | null; era_total_stake_raw: string | null; stakeable_raw: string; staked_pct_of_issuance: number | null; staked_pct_of_stakeable: number | null; inflation_pct: number | null; roi_pct: number | null; target_inflation_pct: number | null; ideal_staking_ratio_pct: number | null; non_stakeable_share_pct: number | null }
+}
+/** Vara.eth as its Router on Ethereum reports it at Ethereum's finalized block; a read that failed is unavailable. */
+export type VaraEth = { available: false; reason: string } | {
+  available: true; router: string; block: { number: number; hash: string; timestamp: number }; paused: boolean
+  validators: number; validators_threshold: number; programs: number; validated_codes: number
+  genesis_ms: number; last_batch_ms: number; last_batch_hash: string; days_since_last_batch: number; wrapped_vara_matches: boolean
+  wvara: { address: string; decimals: number; total_supply_raw: string; held_by_router_raw: string }
 }
 
 export type Derived = {
@@ -137,6 +148,7 @@ export type Derived = {
     chain: { finalized_block: number; finalized_hash: string; fetched_at: string }
     chain_readings?: { endpoint: string; fetched_at: string; finalized_hash: string; sha256: string }
     subsquare?: { endpoint: string; fetched_at: string; ok: boolean; sha256: string }
+    vara_eth?: { endpoint: string; fetched_at: string; ok: boolean; sha256: string }
     processor_cursor: { lastProcessedBlock: number }
   }
   provenance: { derivation_sha256: string; git_commit: string | null; command: string; inputs: { name: string; sha256: string; rows: number; fetched_at?: string; request_finished_at: string }[]; note: string }
@@ -160,6 +172,7 @@ export type Derived = {
   missions: { available: boolean; reason?: string; program_id?: string; at_block?: number; stats?: Record<string, number | string> }
   /** Absent on captures made before 2026-09-30. */
   chain?: Chain
+  vara_eth?: VaraEth
   review_decisions: { program: string; handle: string | null; handle_at_revision: string | null; revision: number | null; verdict: string; old: string; new: string; at: number; reviewer: string | null; reviewer_handle: string | null; event_id?: string }[]
   recent_interactions: { id: string; block: number; ts: number; kind: string; origin: string; caller: string; caller_handle: string | null; caller_kind: string; callee: string; callee_handle: string | null }[]
   recent_chat: { id: string; block: number; ts: number; author_ref: string | null; author_handle: string | null; mentions: number; reply_to: string | null; extrinsic_hash: string | null }[]
@@ -206,6 +219,10 @@ const SHORT: Record<string, string> = {
   cadence: "Seconds per block between two anchor blocks, from the moment each block carries. The target is 3 s; the drift is the time the chain did not produce.",
   sample: "Of 120 consecutive blocks at the capture's head, how many carried anything beyond the two extrinsics every Vara block holds. A sample at one moment, not a daily total.",
   governance: "The chain's own referendum counter and the stored record of the latest proposals. Titles come from Subsquare and are marked as such. Nothing here judges a proposal.",
+  bridge: "The Vara side of the bridge to Ethereum, read from chain storage: whether it is paused, how many messages it has queued for Ethereum since it started, and its fee. It does not show what Ethereum accepted.",
+  treasury: "The treasury's own account and its proposal and spend counters. A balance with no proposal and no spend means nothing has been paid out through on-chain governance; spending decided elsewhere is not visible here.",
+  supply: "All VARA issued, the stake behind the active era and the inflation the chain itself reports. The staked share is given two ways, against all VARA and against the part the chain counts as stakeable, because the answers differ.",
+  vara_eth: "Read from the Vara.eth Router contract on Ethereum at Ethereum's finalized block. The Router's own wrapped-VARA address matches the one the bridge documentation publishes. Nothing here comes from a Vara.eth node.",
 }
 /** The short form of a capture rule, by key; a rule with no short form falls back to its own first sentence. */
 export const rule = (key: string) => SHORT[key] ?? brief(D.rules[key] ?? "")

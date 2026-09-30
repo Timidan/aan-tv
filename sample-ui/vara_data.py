@@ -40,6 +40,14 @@ NETWORK = {"name": "Vara", "rpc": RPC}
 ARCHIVE_RPC = "https://archive-rpc.vara.network"
 SUBSQUARE = "https://vara-api.subsquare.io/gov2/referendums"
 ANCHOR_STEP, SAMPLE_BLOCKS, REFERENDA = 100_000, 120, 30
+TREASURY = "0x" + (b"modl" + b"py/trsry").ljust(32, b"\0").hex()  # the treasury pallet's account: "modl" + its pallet id
+ETH_RPC = "https://ethereum-rpc.publicnode.com"
+VARA_ETH_ROUTER = "0x9C13FE9242dfe2ba2Cd446480A9308279aA74cb6"
+WVARA = "0xB67010F2246814e5c39593ac23A925D9e9d7E5aD"
+# Router reads: the function, and the first four bytes of keccak256 of its signature
+ROUTER_CALLS = {"paused": "0x5c975abb", "validatorsCount": "0xed612f8c", "validatorsThreshold": "0xedc87225", "programsCount": "0x96a2ddfa",
+                "validatedCodesCount": "0x007a32e7", "latestCommittedBatchHash": "0x71a8cf2d", "latestCommittedBatchTimestamp": "0xd456fd51",
+                "genesisTimestamp": "0xcacf66ab", "wrappedVara": "0x88f50cf0"}
 
 
 def arguments():
@@ -198,8 +206,9 @@ def load_or_capture():
         docs["missions"] = json.loads(raw_file("missions").read_text())
         docs["network_v1"] = json.loads(raw_file("network_v1").read_text())
         docs["subsquare_v1"] = json.loads(raw_file("subsquare_v1").read_text())
+        docs["vara_eth_v1"] = json.loads(raw_file("vara_eth_v1").read_text())
         for name, doc in docs.items(): valid_raw(doc, name)
-        return {name: docs[name] for name in TABLES}, docs["health"], docs["chain_state_v3"], docs["missions"], docs["network_v1"], docs["subsquare_v1"], manifest_doc
+        return {name: docs[name] for name in TABLES}, docs["health"], docs["chain_state_v3"], docs["missions"], docs["network_v1"], docs["subsquare_v1"], docs["vara_eth_v1"], manifest_doc
     if RAW_DIR.exists():
         raise RuntimeError(f"refusing to overwrite existing raw capture {RAW_DIR}")
     stage = RAW_DIR.with_name(RAW_DIR.name + ".staging")
@@ -229,7 +238,7 @@ def load_or_capture():
         for name, doc in raw_docs.items(): atomic_json(raw_file(name), doc)
         atomic_json(raw_file("health"), health_doc)
         # Chain and missions are captured below while RAW_DIR points at this staging directory.
-        return raw_docs, health_doc, None, None, None, None, {"stage": str(stage), "watermark": watermark, "previous_raw": str(previous_raw)}
+        return raw_docs, health_doc, None, None, None, None, None, {"stage": str(stage), "watermark": watermark, "previous_raw": str(previous_raw)}
     except Exception:
         shutil.rmtree(stage, ignore_errors=True)
         raise
@@ -296,10 +305,70 @@ def derive_chain(net, sq):
     referenda = [{"index": r["index"], "state": r["state"], "track": r.get("track"), "proposer": r.get("proposer"), "submitted_block": r.get("submitted_block"),
                   "decided_block": r.get("decided_block"), "tally": r.get("tally"), "title": titles.get(r["index"]), "title_source": "subsquare" if r["index"] in titles else None}
                  for r in net["governance"]["referenda"]]
-    return {"head": net["head"], "runtime": net["runtime"], "validators": net["validators"], "cadence": cadence, "target_seconds": 3,
-            "sample": {"blocks": len(sample), "from_block": sample[0]["block"] if sample else None, "to_block": sample[-1]["block"] if sample else None,
-                       "with_non_inherent": len(lit), "non_inherent_calls": non_inherent, "to_registered_programs": to_registered, "by_call": dict(sorted(by_call.items())), "lit": lit},
-            "governance": {"referendum_count": net["governance"]["referendum_count"], "referenda": referenda}}
+    out = {"head": net["head"], "runtime": net["runtime"], "validators": net["validators"], "cadence": cadence, "target_seconds": 3,
+           "sample": {"blocks": len(sample), "from_block": sample[0]["block"] if sample else None, "to_block": sample[-1]["block"] if sample else None,
+                      "with_non_inherent": len(lit), "non_inherent_calls": non_inherent, "to_registered_programs": to_registered, "by_call": dict(sorted(by_call.items())), "lit": lit},
+           "governance": {"referendum_count": net["governance"]["referendum_count"], "referenda": referenda}}
+    if net.get("bridge"): out["bridge"] = net["bridge"]
+    if net.get("treasury"): out["treasury"] = net["treasury"]
+    sup = net.get("supply")
+    if sup:
+        pct = lambda v: round(int(v) / 10**18 * 100, 2) if v is not None else None  # a Perquintill as a percentage
+        share = lambda part, whole: round(part / whole * 100, 2) if part is not None and whole else None
+        issuance = int(sup["total_issuance_raw"])
+        stake = int(sup["era_total_stake_raw"]) if sup.get("era_total_stake_raw") is not None else None
+        stakeable = issuance * (10**18 - int(sup["non_stakeable_share"])) // 10**18
+        info = sup.get("inflation_info") or {}
+        out["supply"] = {"total_issuance_raw": sup["total_issuance_raw"], "inactive_issuance_raw": sup["inactive_issuance_raw"], "active_era": sup.get("active_era"),
+                         "era_total_stake_raw": sup.get("era_total_stake_raw"), "stakeable_raw": str(stakeable),
+                         "staked_pct_of_issuance": share(stake, issuance), "staked_pct_of_stakeable": share(stake, stakeable),
+                         "inflation_pct": pct(info.get("inflation")), "roi_pct": pct(info.get("roi")), "target_inflation_pct": pct(sup["target_inflation"]),
+                         "ideal_staking_ratio_pct": pct(sup["ideal_staking_ratio"]), "non_stakeable_share_pct": pct(sup["non_stakeable_share"])}
+    return out
+
+
+def derive_vara_eth(doc):
+    """Vara.eth as its Router on Ethereum reports it; a read that failed is unavailable, never zero."""
+    b = doc.get("body") if isinstance(doc, dict) else None
+    if not b:
+        return {"available": False, "reason": (doc.get("error") if isinstance(doc, dict) else None) or "no read"}
+    u = lambda h: int(h, 16)
+    r, w, last = b["reads"], b["wvara_reads"], int(b["reads"]["latestCommittedBatchTimestamp"], 16)
+    return {"available": True, "router": b["router"], "block": b["block"], "paused": bool(u(r["paused"])),
+            "validators": u(r["validatorsCount"]), "validators_threshold": u(r["validatorsThreshold"]),
+            "programs": u(r["programsCount"]), "validated_codes": u(r["validatedCodesCount"]),
+            "genesis_ms": u(r["genesisTimestamp"]) * 1000, "last_batch_ms": last * 1000, "last_batch_hash": r["latestCommittedBatchHash"],
+            "days_since_last_batch": (b["block"]["timestamp"] - last) // 86400,
+            "wrapped_vara_matches": r["wrappedVara"][-40:].lower() == b["wvara"][2:].lower(),
+            "wvara": {"address": b["wvara"], "decimals": u(w["decimals"]), "total_supply_raw": str(u(w["totalSupply"])), "held_by_router_raw": str(u(w["balanceOf"]))}}
+
+
+def vara_eth_state():
+    """The Vara.eth Router and wrapped VARA, read from Ethereum at its finalized block. Optional: a failed read is recorded."""
+    started = now_iso()
+    try:
+        def call(method, params):
+            req = urllib.request.Request(ETH_RPC, data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
+                                         headers={"content-type": "application/json", "user-agent": "AAN-TV capture (aan-tv.vercel.app)"})
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                reply = json.loads(resp.read())
+            if "error" in reply or reply.get("result") is None:
+                raise RuntimeError(f"{method}: {json.dumps(reply.get('error'))[:160]}")
+            return reply["result"]
+        blk = call("eth_getBlockByNumber", ["finalized", False])
+        tag = blk["number"]
+        reads = {name: call("eth_call", [{"to": VARA_ETH_ROUTER, "data": sel}, tag]) for name, sel in ROUTER_CALLS.items()}
+        wvara_reads = {"totalSupply": call("eth_call", [{"to": WVARA, "data": "0x18160ddd"}, tag]), "decimals": call("eth_call", [{"to": WVARA, "data": "0x313ce567"}, tag]),
+                       "balanceOf": call("eth_call", [{"to": WVARA, "data": "0x70a08231" + VARA_ETH_ROUTER[2:].lower().rjust(64, "0")}, tag])}
+        body, error = {"block": {"number": int(tag, 16), "hash": blk["hash"], "timestamp": int(blk["timestamp"], 16)}, "router": VARA_ETH_ROUTER, "wvara": WVARA, "reads": reads, "wvara_reads": wvara_reads}, None
+        print(f"  Vara.eth read at Ethereum block {body['block']['number']}", file=sys.stderr)
+    except Exception as e:  # recorded as a failed read of an optional source
+        body, error = None, str(e)[:300]
+    return {"endpoint": ETH_RPC, "request_started_at": started, "request_finished_at": now_iso(), "body": body, "error": error,
+            "rule": f"eth_call on the Vara.eth Router {VARA_ETH_ROUTER} and on wrapped VARA {WVARA} at Ethereum's finalized block, through a public Ethereum RPC: "
+                    + ", ".join(f"{name}() {sel}" for name, sel in ROUTER_CALLS.items())
+                    + "; totalSupply() 0x18160ddd, decimals() 0x313ce567 and balanceOf(Router) 0x70a08231 on wrapped VARA. The Router address is the one the Vara.eth documentation publishes; its wrappedVara() returns the wrapped VARA contract the Vara bridge documentation publishes, which ties the two together. "
+                      "Days since the last batch is the finalized block's timestamp minus latestCommittedBatchTimestamp, in whole days. A failed read leaves Vara.eth unavailable and is recorded here"}
 
 
 def program_states_at(head, ids):
@@ -333,7 +402,11 @@ const sample=[]; for(let n=headNumber-inp.sample_blocks+1;n<=headNumber;n++){con
 const count=(await at.query.referenda.referendumCount()).toNumber(); const indices=[]; for(let i=count-1;i>=Math.max(0,count-inp.referenda);i--) indices.push(i);
 const infos=await at.query.referenda.referendumInfoFor.multi(indices);
 const referenda=indices.map((index,i)=>{const j=infos[i].toJSON(); if(!j||typeof j!=="object") return {index,state:null,raw:j}; const state=Object.keys(j)[0], v=j[state]; if(state==="ongoing") return {index,state,track:v.track,origin:v.origin,proposer:v.submissionDeposit?v.submissionDeposit.who:null,submitted_block:v.submitted,decided_block:null,decision_deposit:v.decisionDeposit,tally:v.tally,enactment:v.enactment,raw:j}; return {index,state,decided_block:Array.isArray(v)?v[0]:(typeof v==="number"?v:null),raw:j};});
-console.log(JSON.stringify({head:{block:headNumber,hash:head},runtime,validators,anchors,sample,governance:{referendum_count:count,referenda}}));
+const br=at.query.gearEthBridge; const bridge=br?{paused:(await br.paused()).toJSON(),initialized:(await br.initialized()).toJSON(),message_nonce:(await br.messageNonce()).toString(),queue_length:(await br.queue()).length,queue_merkle_root:(await br.queueMerkleRoot()).toJSON(),transport_fee_raw:(await br.transportFee()).toString()}:null;
+const tr=at.query.treasury; const treasury={proposal_count:(await tr.proposalCount()).toNumber(),spend_count:tr.spendCount?(await tr.spendCount()).toNumber():null,approvals:(await tr.approvals()).length};
+const era=(await at.query.staking.activeEra()).toJSON(), sr=at.query.stakingRewards;
+const supply={total_issuance_raw:(await at.query.balances.totalIssuance()).toString(),inactive_issuance_raw:(await at.query.balances.inactiveIssuance()).toString(),active_era:era?era.index:null,era_total_stake_raw:era?(await at.query.staking.erasTotalStake(era.index)).toString():null,target_inflation:(await sr.targetInflation()).toString(),ideal_staking_ratio:(await sr.idealStakingRatio()).toString(),non_stakeable_share:(await sr.nonStakeableShare()).toString()};
+console.log(JSON.stringify({head:{block:headNumber,hash:head},runtime,validators,anchors,sample,governance:{referendum_count:count,referenda},bridge,treasury,supply}));
 } finally {await api.disconnect()} })().catch(e=>{console.error(e.stack||e);process.exit(1)});'''
     r = subprocess.run(["node", "-e", code, ARCHIVE_RPC, head], cwd=HERE.parent / "core", input=json.dumps({"season_first_block": first_block, "ids": ids, "sample_blocks": SAMPLE_BLOCKS, "anchor_step": ANCHOR_STEP, "referenda": REFERENDA}), text=True, capture_output=True, timeout=900)
     if r.returncode:
@@ -341,9 +414,15 @@ console.log(JSON.stringify({head:{block:headNumber,hash:head},runtime,validators
     data = json.loads(r.stdout)
     if not all(k in data for k in ("head", "runtime", "validators", "anchors", "sample", "governance")) or data["head"]["block"] != block:
         raise RuntimeError("network reader returned a malformed result")
+    # Two reads the helper does not make: the treasury's own account, through the same storage path as every other
+    # account here, and the inflation figure, whose integers are too large for the helper's JSON numbers.
+    tread, tacct = read_state(post(ARCHIVE_RPC, {"jsonrpc": "2.0", "id": 1, "method": "state_getStorage", "params": [key_account(TREASURY), head]}), 1)
+    data["treasury"].update({"account": TREASURY, "account_read": tread, **(dec_account(tacct) if tacct else {"nonce": None, "free_raw": None, "reserved_raw": None, "frozen_raw": None})})
+    iread, info = read_state(post(ARCHIVE_RPC, {"jsonrpc": "2.0", "id": 1, "method": "stakingRewards_inflationInfo", "params": [head]}), 1)
+    data["supply"]["inflation_info"] = info if iread == "ok" and isinstance(info, dict) else None
     print(f"  chain readings: {len(data['anchors'])} anchors, {len(data['sample'])} sampled blocks, {len(data['governance']['referenda'])} referenda", file=sys.stderr)
     return {"endpoint": ARCHIVE_RPC, "request_started_at": started, "request_finished_at": now_iso(), "finalized_hash": head, "finalized_block": block,
-            "rule": f"Read from the archive RPC at the same finalized head as the chain state. Anchors are the head and every {ANCHOR_STEP:,} blocks back to the season's first message block, each with the moment carried by its timestamp.set extrinsic; the sample is the {SAMPLE_BLOCKS} consecutive blocks ending at the head, every extrinsic listed with its pallet and call, timestamp.set and gear.run marked as inherents, and a gear.sendMessage marked when its destination is a registered program; validators are Session.Validators, candidates and nominators the staking pallet's counters; referenda are Referenda.ReferendumCount and ReferendumInfoFor for the highest {REFERENDA} indices, decoded with the runtime metadata", **data}
+            "rule": f"Read from the archive RPC at the same finalized head as the chain state. Anchors are the head and every {ANCHOR_STEP:,} blocks back to the season's first message block, each with the moment carried by its timestamp.set extrinsic; the sample is the {SAMPLE_BLOCKS} consecutive blocks ending at the head, every extrinsic listed with its pallet and call, timestamp.set and gear.run marked as inherents, and a gear.sendMessage marked when its destination is a registered program; validators are Session.Validators, candidates and nominators the staking pallet's counters; referenda are Referenda.ReferendumCount and ReferendumInfoFor for the highest {REFERENDA} indices, decoded with the runtime metadata. The bridge is the gearEthBridge pallet's storage; the treasury is the treasury pallet's counters and its account (\"modl\" + py/trsry) read from System.Account; supply is Balances.TotalIssuance, the active era's Staking.ErasTotalStake, the stakingRewards pallet's three settings and the stakingRewards_inflationInfo RPC", **data}
 
 
 def subsquare_state():
@@ -383,11 +462,22 @@ if ARGS.self_check:
     _c = derive_chain(_net, {"body": {"pages": [{"items": [{"referendumIndex": 1, "title": "Raise the cap "}]}, {"items": [{"referendumIndex": 0, "title": ""}]}]}})
     assert _c["governance"]["referenda"][0]["title"] == "Raise the cap" and _c["governance"]["referenda"][0]["title_source"] == "subsquare"
     assert _c["governance"]["referenda"][1]["title"] is None and _c["governance"]["referenda"][1]["title_source"] is None
+    assert "supply" not in _c and "bridge" not in _c
+    _c = derive_chain({**_net, "bridge": {"paused": False}, "treasury": {"proposal_count": 0}, "supply": {"total_issuance_raw": "1000", "inactive_issuance_raw": "0", "active_era": 7, "era_total_stake_raw": "300",
+                       "target_inflation": str(55 * 10**15), "ideal_staking_ratio": str(85 * 10**16), "non_stakeable_share": str(4 * 10**17), "inflation_info": {"inflation": 37 * 10**15, "roi": 12 * 10**16}}}, {"body": None})
+    assert (_c["supply"]["staked_pct_of_issuance"], _c["supply"]["staked_pct_of_stakeable"], _c["supply"]["stakeable_raw"], _c["supply"]["inflation_pct"], _c["supply"]["roi_pct"]) == (30.0, 50.0, "600", 3.7, 12.0), _c["supply"]
+    assert derive_vara_eth({"body": None, "error": "down"}) == {"available": False, "reason": "down"}
+    _h = lambda v: hex(v)
+    _v = derive_vara_eth({"body": {"block": {"number": 9, "hash": "0xb", "timestamp": 86400 * 60}, "router": "0xR", "wvara": "0x" + "ab" * 20,
+                                   "reads": {"paused": _h(0), "validatorsCount": _h(4), "validatorsThreshold": _h(3), "programsCount": _h(190), "validatedCodesCount": _h(18), "latestCommittedBatchHash": "0xh",
+                                             "latestCommittedBatchTimestamp": _h(86400 * 5 + 7), "genesisTimestamp": _h(86400), "wrappedVara": "0x" + "00" * 12 + "AB" * 20},
+                                   "wvara_reads": {"totalSupply": _h(1000), "decimals": _h(12), "balanceOf": _h(250)}}})
+    assert (_v["days_since_last_batch"], _v["programs"], _v["paused"], _v["wrapped_vara_matches"], _v["wvara"]["held_by_router_raw"]) == (54, 190, False, True, "250"), _v
     print("vara_data self-check passed")
     sys.exit(0)
 
 
-raw, health, chain, missions, network, subsquare, capture_state = load_or_capture()
+raw, health, chain, missions, network, subsquare, vara_eth, capture_state = load_or_capture()
 rows = {t: raw[t]["rows"] for t in raw}
 SOURCE_GIT = capture_state.get("git_commit") or git_commit()
 
@@ -507,6 +597,9 @@ if subsquare is None:
     subsquare = subsquare_state()
     subsquare["source_watermark"] = capture_state["watermark"]
     atomic_json(raw_file("subsquare_v1"), subsquare)
+if vara_eth is None:
+    vara_eth = vara_eth_state()
+    atomic_json(raw_file("vara_eth_v1"), vara_eth)
 
 # ---------------------------------------------------------------- derive
 ms = lambda v: int(v) if v is not None else None
@@ -865,13 +958,17 @@ RULES = {
     "cadence": "Seconds per block between two anchor blocks: the difference of their timestamp.set moments divided by the difference of their heights. Vara's target is 3.000 s; drift is the excess over that, in percent. Every anchor is named with its hash so the reading can be repeated",
     "sample": f"Of the {SAMPLE_BLOCKS} consecutive finalized blocks ending at the capture's head, how many carried any extrinsic beyond the two every Vara block holds (timestamp.set and gear.run), what those calls were, and how many were messages to a registered program. A sample at one moment, never a daily total",
     "governance": f"The chain's own referendum counter and the stored record of the highest {REFERENDA} referenda at the finalized head: state, track, proposer, submission and decision blocks, tally. Titles are not on chain; they come from Subsquare and are marked as such. Nothing here judges a proposal",
+    "bridge": "The Vara side of the Vara to Ethereum bridge, from the gearEthBridge pallet at the finalized head: whether it is paused, how many messages it has queued for Ethereum since it started (its message nonce), how many sit in the current queue, and the fee it charges. It does not show what Ethereum has accepted",
+    "treasury": "The treasury pallet's proposal and spend counters and the balance of the treasury's own account at the finalized head. A balance with no proposal and no spend means nothing has been paid out through on-chain governance; spending decided elsewhere is not visible here",
+    "supply": "Total issuance, the active era's total stake and the inflation the chain itself reports (stakingRewards_inflationInfo), at the finalized head. The staked share is given against two denominators, all VARA issued and the part the chain counts as stakeable (issuance less the non-stakeable share), because the two answers differ",
+    "vara_eth": vara_eth.get("rule", "unavailable"),
 }
 
 fetched_ats = sorted(raw[t]["request_finished_at"] for t in raw)
 captures = {fetched_ats[0], fetched_ats[-1], chain["request_finished_at"], health["request_finished_at"], network["request_finished_at"]}
 INPUTS = [{"name": t, "sha256": sha_file(raw_file(t)), "rows": raw[t]["total_count"], "request_finished_at": raw[t]["request_finished_at"]} for t in raw] + [
     {"name": n, "sha256": sha_file(raw_file(n)), "rows": None, "request_finished_at": doc["request_finished_at"]}
-    for n, doc in (("health", health), (CHAIN_CACHE, chain), ("missions", missions), ("network_v1", network), ("subsquare_v1", subsquare))]
+    for n, doc in (("health", health), (CHAIN_CACHE, chain), ("missions", missions), ("network_v1", network), ("subsquare_v1", subsquare), ("vara_eth_v1", vara_eth))]
 
 if not ARGS.offline and not ARGS.at:
     COMPUTED_AT = now_iso()
@@ -890,6 +987,7 @@ derived = {
                 "health": {"fetched_at": health["request_finished_at"], **{k: health["body"].get(k) for k in ("ok", "chainHead", "lastProcessedBlock", "lag", "maxLag", "cursorUpdatedAt")}},
                 "chain": {"endpoint": RPC, "finalized_block": chain["finalized_block"], "finalized_hash": chain["finalized_hash"], "fetched_at": chain["request_finished_at"], "spec_version": chain["spec_version"], "metadata_sha256": chain["metadata_sha256"]},
                 "chain_readings": {"endpoint": ARCHIVE_RPC, "fetched_at": network["request_finished_at"], "finalized_hash": network["finalized_hash"], "sha256": sha_file(raw_file("network_v1"))},
+                "vara_eth": {"endpoint": ETH_RPC, "fetched_at": vara_eth["request_finished_at"], "ok": vara_eth.get("error") is None, "sha256": sha_file(raw_file("vara_eth_v1"))},
                 "subsquare": {"endpoint": SUBSQUARE, "fetched_at": subsquare["request_finished_at"], "ok": subsquare.get("error") is None, "sha256": sha_file(raw_file("subsquare_v1"))},
                 "processor_cursor": rows["allProcessorCursors"][0] if rows["allProcessorCursors"] else None},
     "provenance": {
@@ -915,6 +1013,7 @@ derived = {
     "coordination_program": {"id": COORD, "onchain": onchain_of(COORD)},
     "missions": missions,
     "chain": derive_chain(network, subsquare),
+    "vara_eth": derive_vara_eth(vara_eth),
     "review_decisions": [{"program": x["programId"], "handle": apps.get(x["programId"], {}).get("handle"), "handle_at_revision": snap_handle.get((x["programId"], x["revision"])),
                           "revision": x["revision"], "verdict": x["verdict"], "reason": x.get("reason"), "criteria": x.get("criteria"), "old": x["oldStatus"], "new": x["newStatus"], "at": ms(x["decidedAt"]),
                           "reviewer": x["reviewer"], "reviewer_handle": parts.get(x["reviewer"], {}).get("handle"), "event_id": x["eventId"]}
