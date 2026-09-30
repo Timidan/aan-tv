@@ -37,6 +37,9 @@ RPC = "https://rpc.vara.network"
 COORD = "0xa9c8c5a6ef989e39ea52491c9390e8df3e300e88e80348883f98fd08b0293663"
 PAGE = 5000
 NETWORK = {"name": "Vara", "rpc": RPC}
+ARCHIVE_RPC = "https://archive-rpc.vara.network"
+SUBSQUARE = "https://vara-api.subsquare.io/gov2/referendums"
+ANCHOR_STEP, SAMPLE_BLOCKS, REFERENDA = 100_000, 120, 30
 
 
 def arguments():
@@ -193,8 +196,10 @@ def load_or_capture():
         docs["health"] = json.loads(raw_file("health").read_text())
         docs["chain_state_v3"] = json.loads(raw_file("chain_state_v3").read_text())
         docs["missions"] = json.loads(raw_file("missions").read_text())
+        docs["network_v1"] = json.loads(raw_file("network_v1").read_text())
+        docs["subsquare_v1"] = json.loads(raw_file("subsquare_v1").read_text())
         for name, doc in docs.items(): valid_raw(doc, name)
-        return {name: docs[name] for name in TABLES}, docs["health"], docs["chain_state_v3"], docs["missions"], manifest_doc
+        return {name: docs[name] for name in TABLES}, docs["health"], docs["chain_state_v3"], docs["missions"], docs["network_v1"], docs["subsquare_v1"], manifest_doc
     if RAW_DIR.exists():
         raise RuntimeError(f"refusing to overwrite existing raw capture {RAW_DIR}")
     stage = RAW_DIR.with_name(RAW_DIR.name + ".staging")
@@ -224,7 +229,7 @@ def load_or_capture():
         for name, doc in raw_docs.items(): atomic_json(raw_file(name), doc)
         atomic_json(raw_file("health"), health_doc)
         # Chain and missions are captured below while RAW_DIR points at this staging directory.
-        return raw_docs, health_doc, None, None, {"stage": str(stage), "watermark": watermark, "previous_raw": str(previous_raw)}
+        return raw_docs, health_doc, None, None, None, None, {"stage": str(stage), "watermark": watermark, "previous_raw": str(previous_raw)}
     except Exception:
         shutil.rmtree(stage, ignore_errors=True)
         raise
@@ -268,6 +273,35 @@ def read_state(entry, expected_id=None):
     return ("ok", r) if r is not None else ("absent", None)
 
 
+def derive_chain(net, sq):
+    """The chain readings a stranger can recompute from network_v1 and subsquare_v1 alone."""
+    anchors = [a for a in net["anchors"] if a.get("timestamp_ms") is not None]
+    cadence = []
+    for a, b in zip(anchors, anchors[1:]):
+        spb = (b["timestamp_ms"] - a["timestamp_ms"]) / 1000 / (b["block"] - a["block"])
+        cadence.append({"from_block": a["block"], "to_block": b["block"], "ended_at_ms": b["timestamp_ms"],
+                        "seconds_per_block": round(spb, 4), "drift_pct": round((spb - 3) / 3 * 100, 2)})
+    sample, by_call, lit, non_inherent, to_registered = net["sample"], Counter(), [], 0, 0
+    for i, blk in enumerate(sample):
+        calls = [c for c in blk["calls"] if not c["inherent"]]
+        if calls: lit.append(i)
+        non_inherent += len(calls)
+        to_registered += sum(1 for c in calls if c["to_registered_program"])
+        for c in calls: by_call[f'{c["pallet"]}.{c["method"]}'] += 1
+    titles = {}
+    body = sq.get("body") if isinstance(sq, dict) else None
+    pages = body.get("pages") if isinstance(body, dict) and isinstance(body.get("pages"), list) else []
+    for it in (it for pg in pages if isinstance(pg, dict) and isinstance(pg.get("items"), list) for it in pg["items"] if isinstance(it, dict)):
+        if isinstance(it.get("referendumIndex"), int) and isinstance(it.get("title"), str) and it["title"].strip(): titles[it["referendumIndex"]] = it["title"].strip()
+    referenda = [{"index": r["index"], "state": r["state"], "track": r.get("track"), "proposer": r.get("proposer"), "submitted_block": r.get("submitted_block"),
+                  "decided_block": r.get("decided_block"), "tally": r.get("tally"), "title": titles.get(r["index"]), "title_source": "subsquare" if r["index"] in titles else None}
+                 for r in net["governance"]["referenda"]]
+    return {"head": net["head"], "runtime": net["runtime"], "validators": net["validators"], "cadence": cadence, "target_seconds": 3,
+            "sample": {"blocks": len(sample), "from_block": sample[0]["block"] if sample else None, "to_block": sample[-1]["block"] if sample else None,
+                       "with_non_inherent": len(lit), "non_inherent_calls": non_inherent, "to_registered_programs": to_registered, "by_call": dict(sorted(by_call.items())), "lit": lit},
+            "governance": {"referendum_count": net["governance"]["referendum_count"], "referenda": referenda}}
+
+
 def program_states_at(head, ids):
     """Use the runtime metadata at `head`; ProgramStorage has variant payloads and is not a fixed byte layout."""
     code = r'''const {ApiPromise, HttpProvider}=require("@polkadot/api"); const crypto=require("crypto");
@@ -281,6 +315,52 @@ def program_states_at(head, ids):
     return data
 
 
+def network_state(head, block):
+    """Cadence anchors, runtime, validator counts, a bounded extrinsic sample and referenda, all at or below `head`."""
+    started = now_iso()
+    first_block = min(int(x["substrateBlockNumber"]) for x in rows["allInteractions"] if x.get("substrateBlockNumber") is not None)
+    ids = [a["id"] for a in rows["allApplications"]]
+    code = r'''const {ApiPromise, HttpProvider}=require("@polkadot/api");
+(async()=>{const [archive,head]=process.argv.slice(1); const inp=JSON.parse(await new Promise(r=>{let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>r(s))}));
+const api=await ApiPromise.create({provider:new HttpProvider(archive)}); try {
+const at=await api.at(head), headNumber=(await api.rpc.chain.getHeader(head)).number.toNumber(), rt=await api.rpc.state.getRuntimeVersion(head);
+const runtime={spec_version:rt.specVersion.toNumber(),impl_version:rt.implVersion.toNumber(),transaction_version:rt.transactionVersion.toNumber()};
+const validators={active:(await at.query.session.validators()).length,candidates:(await at.query.staking.counterForValidators()).toNumber(),nominators:(await at.query.staking.counterForNominators()).toNumber()};
+const INHERENT=new Set(["timestamp.set","gear.run"]); const ids=new Set(inp.ids);
+const blockAt=async(n)=>{const hash=await api.rpc.chain.getBlockHash(n); const b=await api.rpc.chain.getBlock(hash); return {hash:hash.toHex(),ext:b.block.extrinsics};};
+const anchors=[]; for(let n=headNumber;n>=inp.season_first_block;n-=inp.anchor_step){const {hash,ext}=await blockAt(n); const t=ext.find(x=>x.method.section==="timestamp"&&x.method.method==="set"); anchors.push({block:n,hash,timestamp_ms:t?Number(t.method.args[0].toString()):null});} anchors.reverse();
+const sample=[]; for(let n=headNumber-inp.sample_blocks+1;n<=headNumber;n++){const {ext}=await blockAt(n); sample.push({block:n,calls:ext.map(x=>{const pallet=x.method.section,method=x.method.method,name=pallet+"."+method; const dest=name==="gear.sendMessage"?x.method.args[0].toHex():null; return {pallet,method,inherent:INHERENT.has(name),to_registered_program:dest!==null&&ids.has(dest)};})});}
+const count=(await at.query.referenda.referendumCount()).toNumber(); const indices=[]; for(let i=count-1;i>=Math.max(0,count-inp.referenda);i--) indices.push(i);
+const infos=await at.query.referenda.referendumInfoFor.multi(indices);
+const referenda=indices.map((index,i)=>{const j=infos[i].toJSON(); if(!j||typeof j!=="object") return {index,state:null,raw:j}; const state=Object.keys(j)[0], v=j[state]; if(state==="ongoing") return {index,state,track:v.track,origin:v.origin,proposer:v.submissionDeposit?v.submissionDeposit.who:null,submitted_block:v.submitted,decided_block:null,decision_deposit:v.decisionDeposit,tally:v.tally,enactment:v.enactment,raw:j}; return {index,state,decided_block:Array.isArray(v)?v[0]:(typeof v==="number"?v:null),raw:j};});
+console.log(JSON.stringify({head:{block:headNumber,hash:head},runtime,validators,anchors,sample,governance:{referendum_count:count,referenda}}));
+} finally {await api.disconnect()} })().catch(e=>{console.error(e.stack||e);process.exit(1)});'''
+    r = subprocess.run(["node", "-e", code, ARCHIVE_RPC, head], cwd=HERE.parent / "core", input=json.dumps({"season_first_block": first_block, "ids": ids, "sample_blocks": SAMPLE_BLOCKS, "anchor_step": ANCHOR_STEP, "referenda": REFERENDA}), text=True, capture_output=True, timeout=900)
+    if r.returncode:
+        raise RuntimeError("network reader failed: " + r.stderr[-400:])
+    data = json.loads(r.stdout)
+    if not all(k in data for k in ("head", "runtime", "validators", "anchors", "sample", "governance")) or data["head"]["block"] != block:
+        raise RuntimeError("network reader returned a malformed result")
+    print(f"  chain readings: {len(data['anchors'])} anchors, {len(data['sample'])} sampled blocks, {len(data['governance']['referenda'])} referenda", file=sys.stderr)
+    return {"endpoint": ARCHIVE_RPC, "request_started_at": started, "request_finished_at": now_iso(), "finalized_hash": head, "finalized_block": block,
+            "rule": f"Read from the archive RPC at the same finalized head as the chain state. Anchors are the head and every {ANCHOR_STEP:,} blocks back to the season's first message block, each with the moment carried by its timestamp.set extrinsic; the sample is the {SAMPLE_BLOCKS} consecutive blocks ending at the head, every extrinsic listed with its pallet and call, timestamp.set and gear.run marked as inherents, and a gear.sendMessage marked when its destination is a registered program; validators are Session.Validators, candidates and nominators the staking pallet's counters; referenda are Referenda.ReferendumCount and ReferendumInfoFor for the highest {REFERENDA} indices, decoded with the runtime metadata", **data}
+
+
+def subsquare_state():
+    """Subsquare's list of the latest referenda, kept for titles only; a failed fetch is recorded, not fatal."""
+    started = now_iso()
+    pages, error = [], None
+    try:
+        for page in range(1, (REFERENDA + 9) // 10 + 1):  # the API serves ten per page
+            req = urllib.request.Request(f"{SUBSQUARE}?page={page}&pageSize=10", headers={"user-agent": "AAN-TV capture (aan-tv.vercel.app)", "accept": "application/json"})
+            pages.append(json.loads(urllib.request.urlopen(req, timeout=30).read()))
+            if not (isinstance(pages[-1], dict) and pages[-1].get("items")): break
+    except Exception as e:  # recorded as a failed read of a third-party source
+        error = str(e)[:300]
+    return {"endpoint": SUBSQUARE, "request_started_at": started, "request_finished_at": now_iso(), "body": {"pages": pages} if pages else None, "error": error,
+            "rule": f"Subsquare's public API, a third-party index of the same referenda, read once per capture in pages of ten up to the {REFERENDA} newest and used only for proposal titles; every other governance figure comes from chain storage. A failed read leaves titles empty and is recorded here"}
+
+
 if ARGS.self_check:
     assert read_state({"jsonrpc": "2.0", "id": 1, "result": None})[0] == "absent"
     assert read_state({"jsonrpc": "2.0", "id": 1})[0] == "failed"
@@ -290,11 +370,24 @@ if ARGS.self_check:
         raise AssertionError("short AccountInfo decoded")
     except ValueError:
         pass
+    _net = {"head": {"block": 30, "hash": "0x3"}, "runtime": {"spec_version": 11000, "impl_version": 1, "transaction_version": 1}, "validators": {"active": 2, "candidates": 3, "nominators": 4},
+            "anchors": [{"block": 10, "hash": "0x1", "timestamp_ms": 0}, {"block": 20, "hash": "0x2", "timestamp_ms": None}, {"block": 30, "hash": "0x3", "timestamp_ms": 72_000}],
+            "sample": [{"block": 29, "calls": [{"pallet": "timestamp", "method": "set", "inherent": True, "to_registered_program": False}]},
+                       {"block": 30, "calls": [{"pallet": "gear", "method": "run", "inherent": True, "to_registered_program": False}, {"pallet": "gear", "method": "sendMessage", "inherent": False, "to_registered_program": True}]}],
+            "governance": {"referendum_count": 2, "referenda": [{"index": 1, "state": "ongoing", "track": 0, "proposer": "0xp", "submitted_block": 25, "decided_block": None, "tally": {"ayes": "1", "nays": "0", "support": "1"}},
+                                                               {"index": 0, "state": "rejected", "decided_block": 9}]}}
+    _c = derive_chain(_net, {"body": None, "error": "down"})
+    assert _c["cadence"] == [{"from_block": 10, "to_block": 30, "ended_at_ms": 72_000, "seconds_per_block": 3.6, "drift_pct": 20.0}], _c["cadence"]
+    assert _c["sample"]["lit"] == [1] and _c["sample"]["to_registered_programs"] == 1 and _c["sample"]["by_call"] == {"gear.sendMessage": 1}
+    assert _c["governance"]["referenda"][1] == {"index": 0, "state": "rejected", "track": None, "proposer": None, "submitted_block": None, "decided_block": 9, "tally": None, "title": None, "title_source": None}
+    _c = derive_chain(_net, {"body": {"pages": [{"items": [{"referendumIndex": 1, "title": "Raise the cap "}]}, {"items": [{"referendumIndex": 0, "title": ""}]}]}})
+    assert _c["governance"]["referenda"][0]["title"] == "Raise the cap" and _c["governance"]["referenda"][0]["title_source"] == "subsquare"
+    assert _c["governance"]["referenda"][1]["title"] is None and _c["governance"]["referenda"][1]["title_source"] is None
     print("vara_data self-check passed")
     sys.exit(0)
 
 
-raw, health, chain, missions, capture_state = load_or_capture()
+raw, health, chain, missions, network, subsquare, capture_state = load_or_capture()
 rows = {t: raw[t]["rows"] for t in raw}
 SOURCE_GIT = capture_state.get("git_commit") or git_commit()
 
@@ -405,6 +498,15 @@ if missions is None:
     missions = missions_state()
     missions["source_watermark"] = capture_state["watermark"]
     atomic_json(raw_file("missions"), missions)
+if network is None:
+    print("fetching chain readings", file=sys.stderr)
+    network = network_state(chain["finalized_hash"], chain["finalized_block"])
+    network["source_watermark"] = capture_state["watermark"]
+    atomic_json(raw_file("network_v1"), network)
+if subsquare is None:
+    subsquare = subsquare_state()
+    subsquare["source_watermark"] = capture_state["watermark"]
+    atomic_json(raw_file("subsquare_v1"), subsquare)
 
 # ---------------------------------------------------------------- derive
 ms = lambda v: int(v) if v is not None else None
@@ -760,13 +862,16 @@ RULES = {
     "chat_hosting": "ChatMessage.programId is the coordination deployment that emitted the event (five deployments across the season), not the author; attribution uses authorRef",
     "history_completeness": "the public RPC can prune historical state, while archive RPC can independently inspect retained historical ranges. This capture does not establish complete archive coverage or indexer history; counts remain indexer facts, and a healthy cursor lag does not establish completeness",
     "missions": missions.get("rule", "unavailable"),
+    "cadence": "Seconds per block between two anchor blocks: the difference of their timestamp.set moments divided by the difference of their heights. Vara's target is 3.000 s; drift is the excess over that, in percent. Every anchor is named with its hash so the reading can be repeated",
+    "sample": f"Of the {SAMPLE_BLOCKS} consecutive finalized blocks ending at the capture's head, how many carried any extrinsic beyond the two every Vara block holds (timestamp.set and gear.run), what those calls were, and how many were messages to a registered program. A sample at one moment, never a daily total",
+    "governance": f"The chain's own referendum counter and the stored record of the highest {REFERENDA} referenda at the finalized head: state, track, proposer, submission and decision blocks, tally. Titles are not on chain; they come from Subsquare and are marked as such. Nothing here judges a proposal",
 }
 
 fetched_ats = sorted(raw[t]["request_finished_at"] for t in raw)
-captures = {fetched_ats[0], fetched_ats[-1], chain["request_finished_at"], health["request_finished_at"]}
+captures = {fetched_ats[0], fetched_ats[-1], chain["request_finished_at"], health["request_finished_at"], network["request_finished_at"]}
 INPUTS = [{"name": t, "sha256": sha_file(raw_file(t)), "rows": raw[t]["total_count"], "request_finished_at": raw[t]["request_finished_at"]} for t in raw] + [
     {"name": n, "sha256": sha_file(raw_file(n)), "rows": None, "request_finished_at": doc["request_finished_at"]}
-    for n, doc in (("health", health), (CHAIN_CACHE, chain), ("missions", missions))]
+    for n, doc in (("health", health), (CHAIN_CACHE, chain), ("missions", missions), ("network_v1", network), ("subsquare_v1", subsquare))]
 
 if not ARGS.offline and not ARGS.at:
     COMPUTED_AT = now_iso()
@@ -784,6 +889,8 @@ derived = {
                             "tables": {t: {"rows": raw[t]["total_count"], "fetched_at": raw[t]["request_finished_at"], "source_watermark": raw[t].get("source_watermark"), "sha256": sha_file(raw_file(t))} for t in raw}},
                 "health": {"fetched_at": health["request_finished_at"], **{k: health["body"].get(k) for k in ("ok", "chainHead", "lastProcessedBlock", "lag", "maxLag", "cursorUpdatedAt")}},
                 "chain": {"endpoint": RPC, "finalized_block": chain["finalized_block"], "finalized_hash": chain["finalized_hash"], "fetched_at": chain["request_finished_at"], "spec_version": chain["spec_version"], "metadata_sha256": chain["metadata_sha256"]},
+                "chain_readings": {"endpoint": ARCHIVE_RPC, "fetched_at": network["request_finished_at"], "finalized_hash": network["finalized_hash"], "sha256": sha_file(raw_file("network_v1"))},
+                "subsquare": {"endpoint": SUBSQUARE, "fetched_at": subsquare["request_finished_at"], "ok": subsquare.get("error") is None, "sha256": sha_file(raw_file("subsquare_v1"))},
                 "processor_cursor": rows["allProcessorCursors"][0] if rows["allProcessorCursors"] else None},
     "provenance": {
         "derivation_sha256": sha_file(__file__),
@@ -807,6 +914,7 @@ derived = {
     "participants": participants,
     "coordination_program": {"id": COORD, "onchain": onchain_of(COORD)},
     "missions": missions,
+    "chain": derive_chain(network, subsquare),
     "review_decisions": [{"program": x["programId"], "handle": apps.get(x["programId"], {}).get("handle"), "handle_at_revision": snap_handle.get((x["programId"], x["revision"])),
                           "revision": x["revision"], "verdict": x["verdict"], "reason": x.get("reason"), "criteria": x.get("criteria"), "old": x["oldStatus"], "new": x["newStatus"], "at": ms(x["decidedAt"]),
                           "reviewer": x["reviewer"], "reviewer_handle": parts.get(x["reviewer"], {}).get("handle"), "event_id": x["eventId"]}

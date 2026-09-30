@@ -4,7 +4,11 @@ import { Crumb, Ext, KV, Note, PageMeta, Section, Shell, Unavailable } from "@/S
 import { subscan } from "@/lib/vara"
 import { ListSkeleton } from "@/components/skeleton"
 import { useJson } from "@/lib/api"
-import { n } from "@/lib/data"
+import { D, fmtDate, n, rule } from "@/lib/data"
+import { Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts"
+import { ChartContainer } from "@/components/ui/chart"
+import { Info } from "@/components/viz"
+import { stateWord } from "@/components/chain-strip"
 
 type Json = Record<string, unknown>
 const text = (v: unknown) => typeof v === "string" ? v : v == null ? "not recorded" : String(v)
@@ -27,17 +31,39 @@ export function ChainPage() {
   const recorded = block && bounds.length ? bounds.some(([a, b]) => Number(block) >= a && Number(block) <= b) : null
   const recordedItems = [...new Set(bounds.flatMap(([a, b]) => (a === b ? [n(a)] : [`${n(a)}–${n(b)}`])))]
   const recordedList = recordedItems.join(", ")
+  const c = D.chain
   return <Shell wide={false}>
     <PageMeta title={block ? `Chain evidence · block ${n(Number(block))}` : "Chain evidence"} canonical="/chain" />
     <Crumb items={[["AAN-TV", "/"], "Chain evidence"]} />
     <h1 className="mt-3 font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">Chain evidence</h1>
-    <p className="mt-3 max-w-[72ch] border-l-2 border-bone bg-card px-5 py-3 text-[16px] leading-snug text-bone">Recorded finalized-chain evidence is shown separately from indexer observations. A matching block number does not by itself establish a protocol-message match.</p>
+    <p className="mt-3 max-w-[72ch] border-l-2 border-bone bg-card px-5 py-3 text-[16px] leading-snug text-bone">Blocks AAN-TV read straight from the chain, kept apart from the indexer's rows. A matching block number does not by itself establish a message.</p>
     <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); const next = new URLSearchParams(params); if (/^\d+$/.test(asked)) next.set("block", asked); else next.delete("block"); setParams(next) }}>
       <label className="grid gap-1 font-mono text-[12px] text-bone-2" htmlFor="chain-block">Recorded block<input id="chain-block" className="h-8 w-48 rounded-sm border border-border bg-card px-2 font-mono text-[13px] text-bone" value={asked} onChange={(event) => setAsked(event.target.value)} inputMode="numeric" pattern="[0-9]*" placeholder="block number" /></label>
       <button type="submit" className="btn h-8">Inspect block</button>
     </form>
     <div className="mt-5">
-      <Section n={1} id="status" title="Recorded ranges" hint="available independent chain evidence">
+      {c && <Section n={1} id="readings" title={`The chain at block ${n(c.head.block)}`} hint="cadence, runtime, validators, proposals">
+        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+          <div>
+            <div className="flex items-center gap-1"><span className="label">Seconds per block, season</span><Info label="Seconds per block">{rule("cadence")}</Info></div>
+            <ChartContainer config={{}} className="mt-2 aspect-auto w-full" style={{ height: 160 }}>
+              <LineChart data={c.cadence.map((x) => ({ at: fmtDate(x.ended_at_ms), secs: x.seconds_per_block }))} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+                <XAxis dataKey="at" tickLine={false} axisLine={false} fontSize={11} minTickGap={24} />
+                <YAxis domain={[c.target_seconds - 0.1, "auto"]} tickLine={false} axisLine={false} fontSize={11} width={32} />
+                <ReferenceLine y={c.target_seconds} stroke="var(--aan-bone-3)" strokeDasharray="3 3" />
+                <Line dataKey="secs" stroke="var(--series-1)" strokeWidth={2} dot={false} isAnimationActive={false} />
+              </LineChart>
+            </ChartContainer>
+            <p className="mt-1 font-mono text-[12px] text-bone-3">{c.cadence.length ? `${c.cadence.at(-1)!.seconds_per_block.toFixed(3)} s per block over the last ${n(c.cadence.at(-1)!.to_block - c.cadence.at(-1)!.from_block)} blocks, ${c.cadence.at(-1)!.drift_pct > 0 ? "+" : ""}${c.cadence.at(-1)!.drift_pct}% against the ${c.target_seconds} s target` : "no anchor pair in this capture"}</p>
+          </div>
+          <KV rows={[["Runtime", `spec ${c.runtime.spec_version} · impl ${c.runtime.impl_version} · tx ${c.runtime.transaction_version}`], ["Validators", `${c.validators.active} of ${c.validators.candidates} candidates`], ["Nominators", n(c.validators.nominators)], ["Blocks with a call", `${c.sample.with_non_inherent} of ${c.sample.blocks} sampled`], ["Calls to registered programs", n(c.sample.to_registered_programs)], ["Calls seen", Object.entries(c.sample.by_call).map(([k, v]) => `${k} ×${v}`).join(", ") || "none beyond the inherents"], ["Referenda", n(c.governance.referendum_count)]]} />
+        </div>
+        <div className="mt-5 flex items-center gap-1"><span className="label">Proposals, newest first</span><Info label="Proposals">{rule("governance")}</Info></div>
+        {c.governance.referenda.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>#</th><th>Title</th><th>State</th><th>Track</th><th>Submitted</th><th>Decided</th></tr></thead><tbody>
+          {c.governance.referenda.map((r) => <tr key={r.index}><td className="m"><Ext className="hover:underline" href={`https://vara.subsquare.io/referenda/${r.index}`}>{r.index}</Ext></td><td>{r.title ?? <span className="text-bone-3">untitled</span>}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-3" title="The title is Subsquare's, not the chain's">· Subsquare</span>}</td><td>{stateWord(r.state)}</td><td className="m">{text(r.track)}</td><td className="m">{r.submitted_block != null ? n(r.submitted_block) : "not recorded"}</td><td className="m">{r.decided_block != null ? n(r.decided_block) : "not recorded"}</td></tr>)}
+        </tbody></table></div> : <Note>No referendum is recorded in this capture.</Note>}
+      </Section>}
+      <Section n={c ? 2 : 1} id="status" title="Recorded ranges" hint="available independent chain evidence">
         {status.loading && <ListSkeleton rows={3} />}
         {status.error && <Unavailable what="Chain status unavailable" why={status.error} />}
         {status.data && <>
@@ -49,7 +75,7 @@ export function ChainPage() {
           {ranges.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>Run</th><th>From</th><th>To</th><th>State</th><th>Error</th></tr></thead><tbody>{ranges.map((range, i) => <tr key={i}><td className="m">{text(range.run_id)}</td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.from_block)}`}>{text(range.from_block)}</Link></td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.to_block)}`}>{text(range.to_block)}</Link></td><td>{text(range.state)}</td><td>{text(range.error)}</td></tr>)}</tbody></table></div> : <Note>No recorded capture ranges are available.</Note>}
         </>}
       </Section>
-      <Section n={2} id="events" title="Events at a block" hint="recorded event payloads only">
+      <Section n={c ? 3 : 2} id="events" title="Events at a block" hint="recorded event payloads only">
         {!block && <Note>Choose a recorded range endpoint or enter a block number above.</Note>}
         {rawBlock && !block && <Unavailable what="Unreadable block number" why="The block query must be a decimal finalized block number." />}
         {block && <p className="mb-2 font-mono text-[12px] text-bone-2">block {n(Number(block))} · <Ext className="hover:underline" href={subscan.block(block)}>Subscan</Ext></p>}

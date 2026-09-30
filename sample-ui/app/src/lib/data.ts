@@ -109,6 +109,18 @@ export type Participant = {
 type Match = { match: number; total: number; comparable: true }
 type Loaded = { loaded: number; total: number; oldest_ts?: number }
 
+export type Referendum = { index: number; state: string | null; track: number | null; proposer: string | null; submitted_block: number | null; decided_block: number | null; tally: { ayes: string | number; nays: string | number; support: string | number } | null; title: string | null; title_source: "subsquare" | null }
+/** The chain the agents run on, read at the capture's finalized head: cadence anchors, runtime, validators, a bounded block sample and referenda. */
+export type Chain = {
+  head: { block: number; hash: string }
+  runtime: { spec_version: number; impl_version: number; transaction_version: number }
+  validators: { active: number; candidates: number; nominators: number }
+  cadence: { from_block: number; to_block: number; ended_at_ms: number; seconds_per_block: number; drift_pct: number }[]
+  target_seconds: number
+  sample: { blocks: number; from_block: number | null; to_block: number | null; with_non_inherent: number; non_inherent_calls: number; to_registered_programs: number; by_call: Record<string, number>; lit: number[] }
+  governance: { referendum_count: number; referenda: Referendum[] }
+}
+
 export type Derived = {
   schema_version: 3
   season_id: number
@@ -123,6 +135,8 @@ export type Derived = {
     indexer: { endpoint: string; tables: Record<string, { rows: number; fetched_at: string; sha256: string }>; fetched_at?: string }
     health: { fetched_at: string; ok: boolean; chainHead: number; lastProcessedBlock: number; lag: number; maxLag: number; cursorUpdatedAt: string | null }
     chain: { finalized_block: number; finalized_hash: string; fetched_at: string }
+    chain_readings?: { endpoint: string; fetched_at: string; finalized_hash: string; sha256: string }
+    subsquare?: { endpoint: string; fetched_at: string; ok: boolean; sha256: string }
     processor_cursor: { lastProcessedBlock: number }
   }
   provenance: { derivation_sha256: string; git_commit: string | null; command: string; inputs: { name: string; sha256: string; rows: number; fetched_at?: string; request_finished_at: string }[]; note: string }
@@ -144,6 +158,8 @@ export type Derived = {
   participants: Record<string, Participant>
   coordination_program?: Record<string, any>
   missions: { available: boolean; reason?: string; program_id?: string; at_block?: number; stats?: Record<string, number | string> }
+  /** Absent on captures made before 2026-09-30. */
+  chain?: Chain
   review_decisions: { program: string; handle: string | null; handle_at_revision: string | null; revision: number | null; verdict: string; old: string; new: string; at: number; reviewer: string | null; reviewer_handle: string | null; event_id?: string }[]
   recent_interactions: { id: string; block: number; ts: number; kind: string; origin: string; caller: string; caller_handle: string | null; caller_kind: string; callee: string; callee_handle: string | null }[]
   recent_chat: { id: string; block: number; ts: number; author_ref: string | null; author_handle: string | null; mentions: number; reply_to: string | null; extrinsic_hash: string | null }[]
@@ -187,6 +203,9 @@ const SHORT: Record<string, string> = {
   per_participant: "Messages this wallet sent, and the addresses it sent them to: listed programs, the coordination program, and addresses outside this capture.",
   chat_hosting: "A chat post names the coordination deployment that carried it, not its author; the author comes from the post itself.",
   missions: "Read from the missions program at the finalized block. The read is a simulation: nothing is signed and nothing is sent.",
+  cadence: "Seconds per block between two anchor blocks, from the moment each block carries. The target is 3 s; the drift is the time the chain did not produce.",
+  sample: "Of 120 consecutive blocks at the capture's head, how many carried anything beyond the two extrinsics every Vara block holds. A sample at one moment, not a daily total.",
+  governance: "The chain's own referendum counter and the stored record of the latest proposals. Titles come from Subsquare and are marked as such. Nothing here judges a proposal.",
 }
 /** The short form of a capture rule, by key; a rule with no short form falls back to its own first sentence. */
 export const rule = (key: string) => SHORT[key] ?? brief(D.rules[key] ?? "")
