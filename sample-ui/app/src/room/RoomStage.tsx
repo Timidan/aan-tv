@@ -401,6 +401,9 @@ export function RoomStage({
 
     image.onload = () => {
       if (disposed) return;
+      // the pin is 100svh only once the scrub is on; measured before that, the canvas is sized for the content-tall
+      // unpinned plate and then squashed into the pinned one, which flattens every cell and mark
+      if (!reduce) stage.dataset.scrub = 'on';
       layout();
       readProgress();
       window.addEventListener('resize', onResize);
@@ -410,7 +413,6 @@ export function RoomStage({
         schedule();
         return;
       }
-      stage.dataset.scrub = 'on';
       applyLayers();
       window.addEventListener('scroll', onScroll, { passive: true });
       schedule();
