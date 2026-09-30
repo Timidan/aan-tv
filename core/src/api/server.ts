@@ -88,8 +88,8 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   registerFileRoutes(server, reader, { public_base_url: publicBaseUrl });
   registerEditorialRoutes(server, reader, { public_base_url: publicBaseUrl });
   if (options.database_path) {
-    await registerExplorerRoutes(server, options.database_path, { public_base_url: publicBaseUrl, ...(options.web_root ? { web_root: options.web_root } : {}) });
-    registerChainRoutes(server, options.database_path);
+    const explorerDatabase = await registerExplorerRoutes(server, options.database_path, { public_base_url: publicBaseUrl, ...(options.web_root ? { web_root: options.web_root } : {}) });
+    registerChainRoutes(server, explorerDatabase);
   }
 
   server.setNotFoundHandler((request, reply) => {

@@ -6,7 +6,7 @@ import Fastify from 'fastify';
 import { afterEach, expect, test } from 'vitest';
 
 import { registerChainRoutes } from '../../src/chain/routes.js';
-import { openEvidenceWriter } from '../../src/evidence/database.js';
+import { openEvidenceReader, openEvidenceWriter } from '../../src/evidence/database.js';
 
 const roots: string[] = [];
 
@@ -22,7 +22,7 @@ test('serves decoded chain event data with its applied extrinsic', async () => {
     database.prepare('insert into chain_extrinsics values (?, ?, ?)').run('0x' + 'b'.repeat(64), 1, JSON.stringify({ call: 'gear.run' }));
     database.prepare('insert into chain_events values (?, ?, ?, ?, ?, ?, ?, ?)').run('chain_' + 'b'.repeat(64) + '_0', '0x' + 'b'.repeat(64), 0, JSON.stringify({ applyExtrinsic: 1 }), 'gear', 'UserMessageSent', JSON.stringify([{ id: '0xmessage', payload: '0x01' }]), '0xmessage');
   } finally { database.close(); }
-  const server = Fastify(); registerChainRoutes(server, path); await server.ready();
+  const server = Fastify(); const reader = await openEvidenceReader(path); server.addHook('onClose', async () => { reader.close(); }); registerChainRoutes(server, reader); await server.ready();
   try {
     const response = await server.inject('/v1/chain/events?message_id=0xmessage');
     expect(response.statusCode).toBe(200);

@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sendCanonicalJson } from '../api/cache.js';
 import { ApiProblem } from '../api/errors.js';
 import { stringQuery } from '../api/routes/shared.js';
-import { openEvidenceReader } from '../evidence/database.js';
+import type Database from 'better-sqlite3';
 
 function positiveInteger(value: string, name: string, maximum: number): number {
   if (!/^[1-9][0-9]*$/.test(value)) throw new ApiProblem(400, 'invalid-request', name + ' must be a positive integer.');
@@ -28,11 +28,9 @@ function eventId(request: FastifyRequest): string {
   return (params as { id: string }).id;
 }
 
-export function registerChainRoutes(server: FastifyInstance, databasePath: string): void {
+export function registerChainRoutes(server: FastifyInstance, database: Database.Database): void {
   server.get('/v1/chain/status', async (request, reply) => {
     stringQuery(request, new Set());
-    const database = await openEvidenceReader(databasePath);
-    try {
       const networks = database.prepare([
         'select genesis_hash, chain_name, rpc_url, first_seen_at from chain_networks order by first_seen_at desc',
       ].join(' ')).all();
@@ -44,7 +42,6 @@ export function registerChainRoutes(server: FastifyInstance, databasePath: strin
         source: { kind: 'finalized-archive-rpc', completeness: 'ranges-recorded-not-inferred' },
         networks, ranges,
       }, 'mutable');
-    } finally { database.close(); }
   });
 
   server.get('/v1/chain/events', async (request, reply) => {
@@ -61,8 +58,6 @@ export function registerChainRoutes(server: FastifyInstance, databasePath: strin
     for (const [key, column] of [['pallet', 'e.pallet'], ['event_name', 'e.event_name'], ['message_id', 'e.protocol_message_id']] as const) {
       if (query[key]) { if (query[key]!.length > 256) throw new ApiProblem(400, 'invalid-request', key + ' was too long.'); filters.push(column + ' = ?'); values.push(query[key]!); }
     }
-    const database = await openEvidenceReader(databasePath);
-    try {
       const where = filters.length ? 'where ' + filters.join(' and ') : '';
       const items = database.prepare([
         'select e.event_id, b.block_hash, b.block_number, b.block_time_iso, b.spec_version, b.metadata_sha256,',
@@ -74,13 +69,10 @@ export function registerChainRoutes(server: FastifyInstance, databasePath: strin
         return { ...event, phase: JSON.parse(phase_json as string), data: JSON.parse(event_json as string) };
       });
       return sendCanonicalJson(request, reply, { schema_version: 1, items, limit, offset }, 'mutable');
-    } finally { database.close(); }
   });
 
   server.get('/v1/chain/events/:id', async (request, reply) => {
     const id = eventId(request); stringQuery(request, new Set());
-    const database = await openEvidenceReader(databasePath);
-    try {
       const row = database.prepare([
         'select e.event_id, b.block_hash, b.block_number, b.block_time_iso, b.spec_version, b.metadata_sha256,',
         'e.event_index, e.phase_json, e.pallet, e.event_name, e.event_json, e.protocol_message_id',
@@ -102,6 +94,5 @@ export function registerChainRoutes(server: FastifyInstance, databasePath: strin
         data: JSON.parse(row.event_json as string),
         extrinsic: extrinsic ? { extrinsic_index: extrinsic.extrinsic_index, data: JSON.parse(extrinsic.extrinsic_json) } : null,
       }, 'mutable');
-    } finally { database.close(); }
   });
 }

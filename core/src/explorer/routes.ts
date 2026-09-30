@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type Database from 'better-sqlite3';
 import { openEvidenceReader } from '../evidence/database.js';
 import { ApiProblem } from '../api/errors.js';
 import { sendCanonicalJson } from '../api/cache.js';
@@ -10,7 +11,7 @@ import { registerShellRoutes } from './shell.js';
 import { ExplorerSchema, TABLES, type Snapshot } from './store.js';
 
 type Capture = { id: string; captured_at: string; imported_at: string; raw_directory: string; derived_json: string };
-export async function registerExplorerRoutes(server: FastifyInstance, databasePath: string, shell?: { web_root?: string; public_base_url: string }): Promise<void> {
+export async function registerExplorerRoutes(server: FastifyInstance, databasePath: string, shell?: { web_root?: string; public_base_url: string }): Promise<Database.Database> {
   const db = await openEvidenceReader(databasePath);
   server.addHook('onClose', async () => { db.close(); });
   const invalid = (message: string): never => { throw new ApiProblem(400, 'invalid-request', message); };
@@ -193,4 +194,5 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
     );
     return reply.type(file.endsWith('.gz') ? 'application/gzip' : file.endsWith('.py') ? 'text/plain' : 'application/json').send(await readFile(join(c.raw_directory,file)));
   });
+  return db;
 }
