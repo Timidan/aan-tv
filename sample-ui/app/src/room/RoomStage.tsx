@@ -208,7 +208,11 @@ export function RoomStage({
       if (out === null || outContext === null || fineWidth === 0) return;
       const p = progress;
       const resolution = smooth(ease(0.05, 0.55, p));
-      const cell = Math.max(fine, Math.round((1 - resolution) * 10 + fine));
+      // On paper the grain is fine from the first frame: a cell is never larger than twice the finest, so the dither
+      // reads as a halftone behind the marks. At the 12 px the dark stage opens with, black cells on a bright sheet
+      // are the size and the ink of a program mark and cannot be told from one.
+      const coarse = theme === 'paper' ? 2 : 10;
+      const cell = Math.max(fine, Math.round((1 - resolution) * coarse + fine));
       const zoom = 1 + 0.18 * smooth(ease(0.1, 0.95, p));
       const pan = 0.04 * smooth(ease(0.1, 0.95, p));
       const exposure = 0.22 + 0.58 * smooth(ease(0, 0.45, p));
