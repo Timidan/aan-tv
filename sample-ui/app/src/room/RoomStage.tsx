@@ -46,8 +46,9 @@ const BAYER: readonly (readonly number[])[] = [
 ].map((row) => row.map((value) => (value + 0.5) / 64));
 
 type Rgb = readonly [number, number, number];
-/** Dither dot and ground per theme. On paper the same mask is drawn in ink, a negative of the photograph: a print
- *  halftone (ink where the room is dark) would black out most of the stage. */
+/** Dither dot and ground per theme. Dark lights the bright parts of the room: bone dots on black, a screen's
+ *  glow. Paper prints the photograph as a positive: black ink where the room is dark, bare paper where a monitor
+ *  is lit. */
 const PALETTE: Record<'dark' | 'paper', { dot: Rgb; ground: Rgb }> = {
   dark: { dot: [232, 224, 213], ground: [10, 10, 10] },
   paper: { dot: [0, 0, 0], ground: [242, 239, 232] },
@@ -93,6 +94,7 @@ export function RoomStage({
 
   useEffect(() => {
     const { dot: BONE, ground: GROUND } = PALETTE[theme];
+    const paper = theme === 'paper';
     const stage = stageRef.current;
     const canvas = canvasRef.current;
     const tip = tipRef.current;
@@ -208,11 +210,7 @@ export function RoomStage({
       if (out === null || outContext === null || fineWidth === 0) return;
       const p = progress;
       const resolution = smooth(ease(0.05, 0.55, p));
-      // On paper the grain is fine from the first frame: a cell is never larger than twice the finest, so the dither
-      // reads as a halftone behind the marks. At the 12 px the dark stage opens with, black cells on a bright sheet
-      // are the size and the ink of a program mark and cannot be told from one.
-      const coarse = theme === 'paper' ? 2 : 10;
-      const cell = Math.max(fine, Math.round((1 - resolution) * coarse + fine));
+      const cell = Math.max(fine, Math.round((1 - resolution) * 10 + fine));
       const zoom = 1 + 0.18 * smooth(ease(0.1, 0.95, p));
       const pan = 0.04 * smooth(ease(0.1, 0.95, p));
       const exposure = 0.22 + 0.58 * smooth(ease(0, 0.45, p));
@@ -244,8 +242,9 @@ export function RoomStage({
           const vx = (x / columns - 0.5) * 2;
           const vy = (y / rows - 0.5) * 2;
           const vignette = 1 - 0.5 * Math.min(1, vx * vx * 0.6 + vy * vy * 1.1);
-          const value = (inside ? luminance[iy * fineWidth + ix]! : 0) * exposure * vignette;
-          const lit = value > BAYER[y & 7]![x & 7]!;
+          const light = inside ? luminance[iy * fineWidth + ix]! : 0;
+          // dark: a dot where the room is bright. paper: ink where it is dark, heavier toward the edges.
+          const lit = (paper ? (1 - light * vignette) * exposure : light * exposure * vignette) > BAYER[y & 7]![x & 7]!;
           const offset = (y * columns + x) * 4;
           const colour = lit ? BONE : GROUND;
           pixels[offset] = colour[0];
