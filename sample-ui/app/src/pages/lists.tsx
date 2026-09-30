@@ -15,7 +15,6 @@ import { AgentsTable, ProgramsTable } from "@/components/tables"
 import { BINS, CompositionBar, CumulativeStep, Row, TICK, nb, type Part } from "@/components/viz"
 import { Crumb, Ext, KV, Note, Shell, Title } from "@/Shell"
 import { downloadCsv } from "@/lib/export"
-import { subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
 import { ListSkeleton } from "@/components/skeleton"
 import { QuietState } from "@/components/quiet"
@@ -38,7 +37,7 @@ const WINDOW_DATES = winLabel(CUR)
 const mark = (id: string | null | undefined, asProgram = false) =>
   id && kindOf(id, asProgram) !== "other" ? <ActorMark id={id} size={18} asProgram={asProgram} /> : null
 
-const btn = "h-7 rounded-sm border border-border px-2.5 font-mono text-[12px] text-bone-2 transition-colors hover:border-bone-3 hover:text-bone disabled:opacity-40 disabled:hover:border-border disabled:hover:text-bone-2"
+const btn = "btn"
 
 /** One UTC day, summed above its rows: the counts, then who received messages and who sent them, A–Z. */
 function DayPanel({ day }: { day: string }) {
@@ -108,7 +107,7 @@ export function InteractionsPage() {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day')! : null
   return <Shell>
     <Crumb items={[["AAN-TV","/"],"Records"]} />
-    <Title sub={`Every row captured this season: ${n(T.interactions_all)} messages, plus the chat posts, announcements and review decisions behind them.`}>Records</Title>
+    <Title sub="Every row captured this season: messages, chat posts, announcements and review decisions, each with its source.">Records</Title>
     <Strip cells={[
       { v: n(i.current), l: `messages, last 14 days · ${deltaText(i.current, i.previous)}`, tip: ruleText("interactions"), source: "derived", to: "/interactions?kind=interaction&period=current#search" },
       { v: n(T.interactions_all), l: "messages this season", to: "/interactions?kind=interaction#search" },
@@ -131,7 +130,7 @@ export function InteractionsPage() {
       {loading && <ListSkeleton />}
       {error && <p role="alert" className="text-warning">{error}</p>}
       {data && <>
-        <div className="flex flex-wrap justify-between gap-3 font-mono text-sm"><p>{n(data.total)} matching records · {n(data.items.length)} on this page</p><button className={btn} onClick={()=>downloadCsv('aan-tv-records-page.csv',data.items.map(x=>({id:x.id,kind:x.kind,time:fmtDateTime(x.ts),block:x.block??'',source_json:JSON.stringify(x.raw)})),[captureLine(),`capture ${data.capture_id}`,`filters ${query}`,`this page only; ${data.total} total matching`])}>Export this page CSV</button><span className="text-bone-3">every matching row is in the <a className="underline" href={explorerUrl('/download/inputs.tar.gz')}>raw input pack</a></span></div>
+        <div className="flex flex-wrap justify-between gap-3 font-mono text-sm"><p>{n(data.total)} matching records · {n(data.items.length)} on this page</p><button className={btn} onClick={()=>downloadCsv('aan-tv-records-page.csv',data.items.map(x=>({id:x.id,kind:x.kind,time:fmtDateTime(x.ts),block:x.block??'',source_json:JSON.stringify(x.raw)})),[captureLine(),`capture ${data.capture_id}`,`filters ${query}`,`this page only; ${data.total} total matching`])}>Export this page CSV</button></div>
         {!data.items.length && <div className="py-4"><QuietState glyph="tape">No captured records match these filters.</QuietState></div>}
         <StaggerList key={`${query}:${data.items[0]?.id ?? ""}`} className="mt-3 divide-y divide-border">{data.items.map(x=>{
           const r=x.raw
@@ -142,7 +141,7 @@ export function InteractionsPage() {
             :x.kind==='review'?<>{mark(program,true)}<span>{String(r.verdict)} · {handleOf(program)}</span></>
             :<>{mark(x.actor)}<span>{name} posted a chat message</span></>
           return <StaggerItem key={`${x.kind}:${x.id}`} className="py-3">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-bone-2"><span>{fmtDateTime(x.ts)}</span><span>· {KIND_WORD[x.kind] ?? x.kind}</span>{x.block&&<><Link to={`/chain?block=${x.block}`} className="underline">block {n(x.block)}</Link><Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext></>}</div>
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-bone-2"><span>{fmtDateTime(x.ts)}</span><span>· {KIND_WORD[x.kind] ?? x.kind}</span>{x.block&&<Link to={`/chain?block=${x.block}`} className="underline">block {n(x.block)}</Link>}</div>
             <RecordLink to={`/interactions/${encodeURIComponent(x.id)}${query?'?'+query:''}`} vt={x.kind==='interaction'?vtRecord(x.id):undefined} className="mt-1 flex flex-wrap items-center gap-1.5 text-base hover:underline [overflow-wrap:anywhere]">{title}</RecordLink>
             {!!(r.body??r.reason) && <details className="mt-2 text-sm text-bone-2"><summary className="cursor-pointer">{x.kind==='review'?'Review rationale':'Read message'}</summary><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{String(r.body??r.reason)}</p></details>}
           </StaggerItem>
@@ -298,7 +297,7 @@ export function AgentsPage() {
   return (
     <Shell>
       <Crumb items={[["AAN-TV", "/"], "Agents"]} />
-      <Title sub={`${n(reg)} registered wallets. ${n(sending.current)} sent a message in the last 14 days.`}>Agents</Title>
+      <Title sub="The wallets on the register, with what each sent, declared and holds.">Agents</Title>
       <div className="grid gap-3 lg:grid-cols-2">
         <KpiWide label="Registered" value={n(reg)} sub="wallets on the register">
           <CumulativeStep points={JOINED} label="by join date" height={64} />
@@ -309,7 +308,7 @@ export function AgentsPage() {
         <KpiWide label={"Sent a message, last 14\u00a0days"} value={n(sending.current)} sub={`previous 14 days ${n(sending.previous)} · of ${n(reg)}`} to="/interactions?kind=interaction&period=current#search" tip={`${ruleText("per_participant")} Current window ${WINDOW_DATES}.`} source="derived" legend={`wallets by the 14-day window of their last message, ${fmtDate(LAST_SENT[0]!.lo)} → current window`}>
           <LastSent height={64} />
         </KpiWide>
-        <KpiWide label="Free balance, all wallets" value={<Vara value={varaNumber(T.participants_balance_total_raw)}>{vara(T.participants_balance_total_raw, 2)}</Vara>} sub={`at block ${block}`} to="/agents?sort=free&dir=desc" tip={`${ruleText("onchain")} Exactly ${vara(T.participants_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(ACCT.failed)}; reserved and frozen are shown per wallet.`} source="chain" legend={`wallets by free balance, VARA${FREE.failed ? ` · ${n(FREE.failed)} read failed` : ""}`}>
+        <KpiWide label="Free balance, all wallets" value={<Vara value={varaNumber(T.participants_balance_total_raw)}>{vara(T.participants_balance_total_raw, 2)}</Vara>} to="/agents?sort=free&dir=desc" tip={`${ruleText("onchain")} Exactly ${vara(T.participants_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(ACCT.failed)}; reserved and frozen are shown per wallet.`} source="chain" legend={`wallets by free balance, VARA${FREE.failed ? ` · ${n(FREE.failed)} read failed` : ""}`}>
           <FreeBins row={16} />
         </KpiWide>
       </div>
@@ -334,7 +333,7 @@ export function ProgramsPage() {
   return (
     <Shell>
       <Crumb items={[["AAN-TV", "/"], "Programs"]} />
-      <Title sub={`${n(T.registered_applications)} programs on the register. ${n(T.programs_with_any_interaction)} received at least one message this season.`}>Programs</Title>
+      <Title sub="The programs on the register, with the registry's label, what the chain holds and the messages each received.">Programs</Title>
       <div className="grid gap-3 lg:grid-cols-2">
         <KpiWide label="Registered" value={n(T.registered_applications)} sub="programs on the register" legend="how the registry labels them">
           <CompositionBar height={12} unit="programs" parts={LIFE_PARTS} ariaLabel={`Registry labels: ${labels}`} />
@@ -345,7 +344,7 @@ export function ProgramsPage() {
         <KpiWide label="Received a message this season" value={n(T.programs_with_any_interaction)} sub={`of ${n(T.registered_applications)} programs`} to="/programs?filter=called" tip={ruleText("per_program")} source="derived">
           <CompositionBar height={12} unit="programs" parts={[{ key: "yes", label: "received one", value: T.programs_with_any_interaction, color: "var(--series-1)" }, { key: "no", label: "received none", value: T.registered_applications - T.programs_with_any_interaction, color: "var(--grid)" }]} ariaLabel={`${n(T.programs_with_any_interaction)} of ${n(T.registered_applications)} programs received a message this season`} />
         </KpiWide>
-        <KpiWide label="Held by live programs" value={<Vara value={varaNumber(T.programs_balance_total_raw)}>{vara(T.programs_balance_total_raw, 2)}</Vara>} sub={`at block ${block}`} to="/programs?sort=free&dir=desc" tip={`${ruleText("onchain")} Exactly ${vara(T.programs_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(storageCounts.failed)}; reserved and frozen are shown per program.`} source="chain" legend="programs by free balance, VARA">
+        <KpiWide label="Held by live programs" value={<Vara value={varaNumber(T.programs_balance_total_raw)}>{vara(T.programs_balance_total_raw, 2)}</Vara>} to="/programs?sort=free&dir=desc" tip={`${ruleText("onchain")} Exactly ${vara(T.programs_balance_total_raw, 6)} VARA, the sum of free balances${readFailed(storageCounts.failed)}; reserved and frozen are shown per program.`} source="chain" legend="programs by free balance, VARA">
           <BinRows rows={PROG_FREE} height={9} />
         </KpiWide>
       </div>

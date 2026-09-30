@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router"
 import { Dialog } from "radix-ui"
 import { Broadcast, Check, Command, Copy, MagnifyingGlass } from "@phosphor-icons/react"
@@ -9,7 +9,7 @@ import { setTheme, useTheme } from "@/components/ThemeToggle"
 type PaletteItem = {
   id: string
   label: string
-  category: "Pages" | "Programs" | "Agents" | "Actions"
+  category: "Pages" | "Programs" | "Agents" | "Actions" | "Lists"
   path?: string
   action?: () => void
   sub?: string
@@ -77,6 +77,10 @@ function PaletteBody({ close }: { close: () => void }) {
       { id: "page-agents", label: "Agents", category: "Pages", path: "/agents", sub: `${n(participants.length)} registered agents` },
       { id: "page-programs", label: "Programs", category: "Pages", path: "/programs", sub: `${n(programs.length)} registered programs` },
       { id: "page-editions", label: "Editions", category: "Pages", path: "/editions", sub: "The latest edition" },
+      { id: "page-chain", label: "Chain", category: "Pages", path: "/chain", sub: "Block cadence, validators and proposals" },
+      { id: "page-api", label: "API", category: "Pages", path: "/api", sub: "Endpoints and the agent guide" },
+      { id: "page-sources", label: "Data sources", category: "Pages", path: "/api#sources", sub: "What was read, when, and the input pack" },
+      { id: "page-corrections", label: "Report a data issue", category: "Pages", path: "/api#corrections", sub: "Send a correction" },
       { id: "act-theme", label: `Switch to ${next} theme`, category: "Actions", action: () => setTheme(next) },
       { id: "act-active", label: "Programs with active storage", category: "Actions", path: "/programs?filter=active" },
       { id: "act-terminated", label: "Programs with terminated storage", category: "Actions", path: "/programs?filter=terminated" },
@@ -94,7 +98,12 @@ function PaletteBody({ close }: { close: () => void }) {
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
     if (!q) return items.slice(0, 18)
-    return items.filter((x) => x.label.toLowerCase().includes(q) || x.id.toLowerCase().includes(q) || x.sub?.toLowerCase().includes(q)).slice(0, 24)
+    const found = items.filter((x) => x.label.toLowerCase().includes(q) || x.id.toLowerCase().includes(q) || x.sub?.toLowerCase().includes(q)).slice(0, 24)
+    // the full tables, filtered by the same words, for when the match is one of many
+    const typed = query.trim()
+    return [...found,
+      { id: "all-programs", label: `Programs matching “${typed}”`, category: "Lists" as const, path: `/programs?q=${encodeURIComponent(typed)}` },
+      { id: "all-agents", label: `Agents matching “${typed}”`, category: "Lists" as const, path: `/agents?q=${encodeURIComponent(typed)}` }]
   }, [query, items])
 
   const at = results[selected] ? selected : 0
@@ -132,7 +141,6 @@ function PaletteBody({ close }: { close: () => void }) {
           onChange={(e) => { setQuery(e.target.value); setSelected(0) }} onKeyDown={onKeyDown}
           className="flex-1 bg-transparent font-mono text-[14px] text-bone placeholder:text-bone-3 focus:outline-none"
         />
-        <kbd className="rounded border border-border px-1.5 py-0.5 font-mono text-[10px] text-bone-3">esc</kbd>
       </div>
 
       <div className="grid max-h-[60vh] grid-cols-1 divide-y divide-border overflow-hidden md:grid-cols-12 md:divide-x md:divide-y-0">
@@ -140,8 +148,10 @@ function PaletteBody({ close }: { close: () => void }) {
           {results.length === 0 ? (
             <li className="px-4 py-8 text-center font-mono text-[13px] text-bone-3">Nothing matches &ldquo;{query}&rdquo;</li>
           ) : results.map((item, i) => (
+            <Fragment key={item.id}>
+            {(i === 0 || results[i - 1]!.category !== item.category) && <li role="presentation" className="px-3 pt-2 pb-1 font-mono text-[11px] text-bone-3">{item.category}</li>}
             <li
-              key={item.id} id={`palette-opt-${i}`} role="option" aria-selected={i === at}
+              id={`palette-opt-${i}`} role="option" aria-selected={i === at}
               onMouseEnter={() => setSelected(i)} onClick={() => choose(item)}
               className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-[13px] transition-colors ${i === at ? "bg-accent text-bone" : "text-bone-2 hover:bg-secondary"}`}
             >
@@ -151,20 +161,16 @@ function PaletteBody({ close }: { close: () => void }) {
                   : <Command size={15} className="shrink-0 text-bone-3" aria-hidden />}
                 <span className="truncate font-mono font-medium">{item.label}</span>
               </div>
-              <span className="shrink-0 font-mono text-[11px] text-bone-3">{item.category}</span>
             </li>
+            </Fragment>
           ))}
         </ul>
 
         <div className="hidden flex-col justify-between bg-background/50 p-4 font-mono text-[12px] md:col-span-5 md:flex">
           {active ? (
             <div>
-              <div className="border-b border-border pb-2 text-[11px] text-bone-3">Preview</div>
-              <div className="mt-3">
-                <div className="text-base font-semibold text-bone">{active.label}</div>
-                <div className="mt-0.5 text-bone-3">{active.category}</div>
-              </div>
-              {active.sub && <div className="mt-3 border-t border-border pt-2 text-bone-2">{active.sub}</div>}
+              <div className="text-base font-medium text-bone [overflow-wrap:anywhere]">{active.label}</div>
+              {active.sub && <div className="mt-2 text-bone-2">{active.sub}</div>}
               {active.meta && (
                 <dl className="mt-3 space-y-1.5 border-t border-border pt-2 text-[11px]">
                   {active.meta.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-bone-3">{k}</dt><dd className="text-bone">{v}</dd></div>)}

@@ -787,7 +787,7 @@ function SourceRecordPage({ data, backLabel, backTo }: { data: ApiRecord; backLa
       <Crumb items={[["AAN-TV", "/"], [backLabel, backTo], sourceLabel(data.kind)]} />
       <h1 className="mt-3 text-[clamp(26px,3.5vw,40px)] font-medium leading-tight text-bone">{heading}</h1>
       <p className="mt-2 font-mono text-[13px] text-bone-2">{at(data.ts)}{data.block ? ` · block ${n(data.block)}` : ""} · {captureLine()}</p>
-      <p className="mt-4 max-w-[80ch] border-l-2 border-bone bg-card px-5 py-3 text-[16px] leading-snug">{sentence}</p>
+      <p className="mt-4 max-w-[80ch] text-[17px] leading-relaxed text-bone">{sentence}</p>
       {authorId && <p className="mt-3 text-[15px]">Author: <Who id={authorId} name={authorName} asProgram={authorIsProgram} /></p>}
       {(title || body) && (
         <figure className="mt-5 max-w-[80ch] border border-border bg-card p-4">
@@ -798,7 +798,7 @@ function SourceRecordPage({ data, backLabel, backTo }: { data: ApiRecord; backLa
       )}
       {data.parent_chat_id && <p className="my-3"><Link className="underline" to={`/interactions/${encodeURIComponent(data.parent_chat_id)}`}>Open the parent chat message</Link></p>}
       <div className="mt-6">
-        <Section n={1} title="Captured source row" hint="fields retained from the indexer">
+        <Section title="Captured source row">
           <KV rows={[...Object.entries(raw).map(([key, value]) => [sourceLabel(key), <span key={key} className="[overflow-wrap:anywhere]">{value === null ? "not recorded" : typeof value === "object" ? JSON.stringify(value) : String(value)}</span>] as [string, React.ReactNode]), ["Source JSON", <Ext key="json" className="hover:underline" href={explorerUrl(`/records/${encodeURIComponent(data.id)}`)}>{`/v1/explorer/records/${data.id.slice(0, 24)}…`}</Ext>]]} />
         </Section>
       </div>

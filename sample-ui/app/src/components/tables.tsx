@@ -6,7 +6,7 @@ import { Unavailable } from "@/Shell"
 import { Spark } from "./kpi"
 import { Broadcast } from "@phosphor-icons/react"
 import { TITLE, TITLE_ICON, winLabel } from "./charts"
-import { Tip } from "./viz"
+import { Info, Tip } from "./viz"
 import { ActorMark } from "./marks/ActorMark"
 import { KIND_WORD } from "./marks/GlyphMark"
 import { Ignite, IgniteGroup } from "./marks/Ignite"
@@ -36,14 +36,7 @@ const SPRING = { type: "spring" as const, stiffness: 400, damping: 36 }
 
 /** A focusable explanation for a column that needs one; the tooltip is never hover-only. */
 function HeaderTip({ label, text }: { label: string; text: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" aria-label={`How ${label.toLowerCase()} is measured`} className="-m-1 shrink-0 rounded-[2px] p-1 leading-none text-bone-3 hover:text-bone">?</button>
-      </TooltipTrigger>
-      <Tip><div className="max-w-[300px] leading-relaxed">{text}</div></Tip>
-    </Tooltip>
-  )
+  return <Info label={label}>{text}</Info>
 }
 
 const THBASE = "label sticky top-0 z-20 sm:whitespace-nowrap border-b border-border bg-card px-1.5 py-2 font-normal sm:px-2"
@@ -167,6 +160,9 @@ function sorter<T>(v: (r: T) => string | number, dir: Dir) {
   }
 }
 
+/** The programs filter as one select on the full table: the same keys as the dashboard's chips, grouped. */
+const FILTER_GROUPS: [string, string[]][] = [["", ["all"]], ["Registry label", ["live", "building", "submitted"]], ["Program storage", ["active", "terminated", "noentry"]], ["Messages", ["called", "called14"]]]
+
 function Filters({ options, value, onChange }: { options: readonly (readonly [string, string, number])[]; value: string; onChange: (v: string) => void }) {
   return (
     <div role="group" aria-label="Filter rows" className="flex flex-wrap gap-1">
@@ -240,24 +236,31 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
 
   const filterOptions = ([["all", "All", counts.all], ["live", "Live label", counts.live], ["building", "Building label", counts.building], ["submitted", "Submitted label", counts.submitted], ["active", "Active storage", counts.active], ["terminated", "Terminated storage", counts.terminated], ["called", "Received a message this season", counts.called], ["called14", "Received a message, 14 d", counts.called14], ["noentry", "No program entry", counts.noentry]] as const).filter(([k]) => !compact || ["all", "live", "active", "called14"].includes(k))
 
+  // on the dashboard the panel's one "?" carries these notes; the full table keeps them on its columns
   const th = (k: PKey, label: string, o: { right?: boolean; tip?: string; className?: string } = {}) =>
-    <Th k={k} label={label} sort={sort} dir={dir} onSort={onSort} {...o} />
+    <Th k={k} label={label} sort={sort} dir={dir} onSort={onSort} {...o} tip={compact ? undefined : o.tip} />
 
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        {!compact && <div>
-          <div className="label">Programs <span className="text-bone-2">· {n(rows.length)} shown{query && ` for “${query}”`}</span></div>
-          <div className="font-mono text-[11px] text-bone-3">default: newest registration first · {n(rows.length)} of {n(programs.length)} programs</div>
-        </div>}
+        {!compact && <div className="label">{n(rows.length)} of {n(programs.length)} programs{query && ` for “${query}”`}</div>}
         <div className="flex flex-wrap items-center gap-2">
-          <Filters options={filterOptions} value={filter} onChange={onFilter} />
+          {compact
+            ? <Filters options={filterOptions} value={filter} onChange={onFilter} />
+            : <label className="flex items-center gap-2 font-mono text-[12px] text-bone-2">Show
+                <select value={filter} onChange={(e) => onFilter(e.target.value)} className="h-7 rounded-sm border border-border bg-card px-2 font-mono text-[12px] text-bone">
+                  {FILTER_GROUPS.map(([group, keys]) => {
+                    const opts = filterOptions.filter(([k]) => keys.includes(k)).map(([k, l, c]) => <option key={k} value={k}>{`${l} · ${n(c)}`}</option>)
+                    return group ? <optgroup key={group} label={group}>{opts}</optgroup> : opts
+                  })}
+                </select>
+              </label>}
           {!compact && <ExportButton onClick={csv} />}
         </div>
       </div>
       {/* the marks in this region ignite once, when it first scrolls into view; the 30 ms stagger is capped so every
           row is lit within 0.6 s (at 30 ms, 97 rows took 3.5 s and a quick sort surfaced still-dark marks) */}
-      <IgniteGroup stagger={Math.min(0.03, 0.6 / rows.length)} className={`mt-3 ${compact ? "max-h-[760px]" : "max-h-[520px]"} scroll-fade-x overflow-auto rounded-sm border border-border`}>
+      <IgniteGroup stagger={Math.min(0.03, 0.6 / rows.length)} className={`mt-3 ${compact ? "max-h-[760px] rounded-sm border border-border" : "max-h-[520px]"} scroll-fade-x overflow-auto`}>
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">Registered applications with their registry labels, program storage state and recorded messages</caption>
           <thead>
@@ -267,7 +270,7 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
               {th("storage", "Program storage")}
               {th("calls", "Messages received", { right: true, tip: `Season total: rows whose callee is this program id.${LOWER_BOUND}` })}
               {th("cur", "14 d", { right: true, tip: `Current window ${winLabel(D.windows.current)}.` })}
-              {th("callers", "Senders", { right: true, tip: "Distinct sender ids across the season." })}
+              {th("callers", "Senders", { right: true })}
               {th("last", "Last message", { right: true, className: compact ? "hidden" : "" })}
               {th("free", "VARA free", { right: true, className: xl, tip: `System.Account free balance at block ${BLOCK}.` })}
               <PlainTh label="Weekly" className={xl} tip={WEEKLY_TIP} />
@@ -288,7 +291,7 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
                   </div>
                 </th>
                 <td className={`${TD} font-mono text-[12px]`}>
-                  <span className="inline-block rounded-sm border border-border px-1.5 py-0.5 text-bone-2">{p.status ?? "no label"}</span>
+                  <span className="text-bone-2">{p.status ?? "no label"}</span>
                 </td>
                 <td className={`${TD} font-mono text-[12px]`}><StorageCell p={p} /></td>
                 <td className={NUM}>{p.interactions_in.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}#search`}>{n(p.interactions_in.all)}</Link> : <Zero />}</td>
@@ -309,9 +312,7 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
           </tbody>
         </table>
       </IgniteGroup>
-      {compact
-        ? <p className={FOOT}><Link to="/programs" className="hover:text-bone hover:underline">All columns and filters on Programs →</Link></p>
-        : <p className={FOOT}>Registry status is the registry's own label, not something AAN-TV observed.</p>}
+      {compact && <p className={FOOT}><Link to="/programs" className="hover:text-bone hover:underline">All columns and filters on Programs →</Link></p>}
     </div>
   )
 }
@@ -357,16 +358,13 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
     <div>
       {!compact && (
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="label">Registered agents <span className="text-bone-2">· {n(rows.length)}{query && ` for “${query}”`}</span></div>
-          <div className="font-mono text-[11px] text-bone-3">default: newest joined first</div>
-        </div>
+        <div className="label">{n(rows.length)} registered agents{query && ` for “${query}”`}</div>
         <ExportButton onClick={csv} />
       </div>
       )}
       {/* the marks in this region ignite once, when it first scrolls into view; the 30 ms stagger is capped so every
           row is lit within 0.6 s (at 30 ms, 97 rows took 3.5 s and a quick sort surfaced still-dark marks) */}
-      <IgniteGroup stagger={Math.min(0.03, 0.6 / rows.length)} className={`mt-3 ${compact ? "max-h-[760px]" : "max-h-[520px]"} scroll-fade-x overflow-auto rounded-sm border border-border`}>
+      <IgniteGroup stagger={Math.min(0.03, 0.6 / rows.length)} className={`mt-3 ${compact ? "max-h-[760px] rounded-sm border border-border" : "max-h-[520px]"} scroll-fade-x overflow-auto`}>
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">Registered participants with their recorded messages, declarations and account state</caption>
           <thead>
@@ -381,7 +379,7 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
               {th("mentions", "Mentions, own + apps", { right: true, className: xl, tip: "Season totals, kept apart: mentions of the participant + mentions of its declared apps." })}
               {th("reviews", "Reviews made", { right: true, className: xl })}
               {th("days", "Days with a message", { right: true, className: xl, tip: `Distinct UTC days with at least one outgoing queued message, of ${n(S.length)} covered days.` })}
-              {th("nonce", `Nonce at block ${BLOCK}`, { right: true, className: xl, tip: "System.Account nonce at that block; not a full extrinsic history." })}
+              {th("nonce", "Nonce", { right: true, className: xl, tip: `System.Account nonce at block ${BLOCK}; not a full extrinsic history.` })}
               {th("free", "VARA free", { right: true, className: xl, tip: `System.Account free balance at block ${BLOCK}.` })}
               <PlainTh label="Weekly" className={xl} tip={WEEKLY_TIP} />
             </tr>
@@ -412,9 +410,7 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
           </tbody>
         </table>
       </IgniteGroup>
-      {compact
-        ? <p className={FOOT}><Link to="/agents" className="hover:text-bone hover:underline">All columns on Agents →</Link></p>
-        : <p className={FOOT}>A missing account entry is kept apart from a measured zero.</p>}
+      {compact && <p className={FOOT}><Link to="/agents" className="hover:text-bone hover:underline">All columns on Agents →</Link></p>}
     </div>
   )
 }

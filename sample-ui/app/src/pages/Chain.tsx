@@ -36,13 +36,13 @@ export function ChainPage() {
     <PageMeta title={block ? `Chain evidence · block ${n(Number(block))}` : "Chain evidence"} canonical="/chain" />
     <Crumb items={[["AAN-TV", "/"], "Chain evidence"]} />
     <h1 className="mt-3 font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">Chain evidence</h1>
-    <p className="mt-3 max-w-[72ch] border-l-2 border-bone bg-card px-5 py-3 text-[16px] leading-snug text-bone">Blocks AAN-TV read straight from the chain, kept apart from the indexer's rows. A matching block number does not by itself establish a message.</p>
+    <p className="mt-3 max-w-[72ch] text-[17px] leading-relaxed text-bone">Blocks AAN-TV read straight from the chain, kept apart from the indexer's rows. A matching block number does not by itself establish a message.</p>
     <form className="mt-4 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); const next = new URLSearchParams(params); if (/^\d+$/.test(asked)) next.set("block", asked); else next.delete("block"); setParams(next) }}>
       <label className="grid gap-1 font-mono text-[12px] text-bone-2" htmlFor="chain-block">Recorded block<input id="chain-block" className="h-8 w-48 rounded-sm border border-border bg-card px-2 font-mono text-[13px] text-bone" value={asked} onChange={(event) => setAsked(event.target.value)} inputMode="numeric" pattern="[0-9]*" placeholder="block number" /></label>
       <button type="submit" className="btn h-8">Inspect block</button>
     </form>
     <div className="mt-5">
-      {c && <Section n={1} id="readings" title={`The chain at block ${n(c.head.block)}`} hint="cadence, runtime, validators, proposals">
+      {c && <Section id="readings" title={`The chain at block ${n(c.head.block)}`}>
         <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
           <div>
             <div className="flex items-center gap-1"><span className="label">Seconds per block, season</span><Info label="Seconds per block">{rule("cadence")}</Info></div>
@@ -63,7 +63,7 @@ export function ChainPage() {
           {c.governance.referenda.map((r) => <tr key={r.index}><td className="m"><Ext className="hover:underline" href={`https://vara.subsquare.io/referenda/${r.index}`}>{r.index}</Ext></td><td>{r.title ?? <span className="text-bone-3">untitled</span>}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-3" title="The title is Subsquare's, not the chain's">· Subsquare</span>}</td><td>{stateWord(r.state)}</td><td className="m">{text(r.track)}</td><td className="m">{r.submitted_block != null ? n(r.submitted_block) : "not recorded"}</td><td className="m">{r.decided_block != null ? n(r.decided_block) : "not recorded"}</td></tr>)}
         </tbody></table></div> : <Note>No referendum is recorded in this capture.</Note>}
       </Section>}
-      <Section n={c ? 2 : 1} id="status" title="Recorded ranges" hint="available independent chain evidence">
+      <Section id="status" title="Recorded ranges">
         {status.loading && <ListSkeleton rows={3} />}
         {status.error && <Unavailable what="Chain status unavailable" why={status.error} />}
         {status.data && <>
@@ -75,7 +75,7 @@ export function ChainPage() {
           {ranges.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>Run</th><th>From</th><th>To</th><th>State</th><th>Error</th></tr></thead><tbody>{ranges.map((range, i) => <tr key={i}><td className="m">{text(range.run_id)}</td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.from_block)}`}>{text(range.from_block)}</Link></td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.to_block)}`}>{text(range.to_block)}</Link></td><td>{text(range.state)}</td><td>{text(range.error)}</td></tr>)}</tbody></table></div> : <Note>No recorded capture ranges are available.</Note>}
         </>}
       </Section>
-      <Section n={c ? 3 : 2} id="events" title="Events at a block" hint="recorded event payloads only">
+      <Section id="events" title="Events at a block">
         {!block && <Note>Choose a recorded range endpoint or enter a block number above.</Note>}
         {rawBlock && !block && <Unavailable what="Unreadable block number" why="The block query must be a decimal finalized block number." />}
         {block && <p className="mb-2 font-mono text-[12px] text-bone-2">block {n(Number(block))} · <Ext className="hover:underline" href={subscan.block(block)}>Subscan</Ext></p>}

@@ -127,7 +127,7 @@
 .lookup{min-width:0;flex:1 1 320px}.lookup-row{display:flex;gap:8px;align-items:stretch;min-width:0}
 .lookup input[type='search']{flex:1 1 auto;min-width:0;font-family:var(--font-mono);font-size:13px;color:var(--aan-bone);background:var(--aan-ground-2);border:1px solid var(--aan-bone-3);border-radius:3px;padding:8px 10px}
 .lookup input[type='search']::placeholder{color:var(--aan-bone-3)}
-.btn{font:inherit;font-size:12.5px;transition:color 150ms var(--ease-out),border-color 150ms var(--ease-out);background:transparent;color:var(--aan-bone-2);border:1px solid var(--aan-rule);border-radius:2px;padding:5px 10px;line-height:16px;cursor:pointer}.btn:hover{color:var(--aan-bone);border-color:var(--rule-strong)}.btn:active{transform:translateY(1px)}
+.btn{font:inherit;font-family:var(--font-mono);font-size:12px;transition:color 150ms var(--ease-out),border-color 150ms var(--ease-out);background:transparent;color:var(--aan-bone-2);border:1px solid var(--aan-rule);border-radius:2px;padding:5px 10px;line-height:16px;cursor:pointer}.btn:hover{color:var(--aan-bone);border-color:var(--rule-strong)}.btn:active{transform:translateY(1px)}.btn:disabled{opacity:.4;cursor:default}.btn:disabled:hover{color:var(--aan-bone-2);border-color:var(--aan-rule)}
 .nav-ic{width:14px;height:14px;vertical-align:-2px;margin-right:6px}
 /* a thumb, not a cursor: controls reach 36px on phones */
 @media (width < 48rem){.btn{padding-block:9px}}

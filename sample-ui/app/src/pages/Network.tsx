@@ -118,7 +118,7 @@ export function NetworkPage() {
         <Panel className="col-span-12 xl:col-span-9">
           <Tabs defaultValue="programs">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className={`${TITLE} flex items-center gap-1`}><Database {...TITLE_ICON} />Programs and agents</h2>
+              <h2 className={`${TITLE} flex items-center gap-1`}><Database {...TITLE_ICON} />Programs and agents<Info label="Programs and agents">Registry status is the registry's own label, not something AAN-TV observed. Messages received is the season's count of rows naming the program as recipient, and 14 d is the same count in the current window {winLabel(D.windows.current)}. Every column with its own rule is on the Programs and Agents pages.</Info></h2>
               <TabsList className="h-7 rounded-md bg-secondary p-0.5 group-data-[orientation=horizontal]/tabs:h-7">
                 <TabsTrigger value="programs" className="h-6 px-3 font-mono text-[12px] data-[state=active]:bg-card">Programs · {n(apps)}</TabsTrigger>
                 <TabsTrigger value="agents" className="h-6 px-3 font-mono text-[12px] data-[state=active]:bg-card">Participants · {n(parts)}</TabsTrigger>

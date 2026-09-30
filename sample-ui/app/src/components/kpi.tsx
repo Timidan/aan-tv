@@ -1,5 +1,5 @@
 import { MLink, press } from "@/components/motion"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { Info } from "@/components/viz"
 import { Unavailable } from "@/Shell"
 import { SOURCE_LABEL, STORAGE_STATE, n, type Source } from "@/lib/data"
 
@@ -29,16 +29,9 @@ export function Quiet({ children }: { children: React.ReactNode }) {
   return <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-bone"><span aria-hidden style={{ color: STORAGE_STATE.absent.tone }}>{STORAGE_STATE.absent.glyph}</span>{children}</span>
 }
 
-/** The "?" beside a label: the source first, then the rule, in the tooltip. */
+/** The "?" beside a label: the source first, then the rule. One component draws every "?" on the site. */
 export function Why({ label, tip, source }: { label: string; tip: string; source?: Source }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" aria-label={`How ${label.toLowerCase()} is computed`} className="-m-1.5 grid size-6 shrink-0 place-items-center rounded-[2px] leading-none text-bone-3 hover:text-bone">?</button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-sm leading-relaxed">{source && <div className="mb-1 font-mono text-[11px] text-bone-2">{SOURCE_LABEL[source]}</div>}{tip}</TooltipContent>
-    </Tooltip>
-  )
+  return <Info label={label}>{source && <div className="mb-1 font-mono text-[11px] text-bone-2">{SOURCE_LABEL[source]}</div>}{tip}</Info>
 }
 
 /** A wide tile: the figure and one short line on the left, its drawing on the right at a readable size with a legend.

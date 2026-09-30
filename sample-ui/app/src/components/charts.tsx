@@ -120,23 +120,9 @@ export function ActivityChart({ range: initial = "season", onRange, refs }: { ra
 export function Last28() {
   const rows = rangeRows("28d")
   const config = { interactions: { label: "Messages", color: "var(--series-1)" }, chat_messages: { label: "Chat posts", color: "var(--series-2)" } } satisfies ChartConfig
-  const i = windowSums("interactions"), c = windowSums("chat_messages")
-  const col = (title: string, iv: number, cv: number) => (
-    <div className="min-w-0">
-      <div className="label">{title}</div>
-      <dl className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-3 font-mono text-[13px]">
-        <dt className="text-bone-2">messages</dt><dd className="num text-right text-bone">{n(iv)}</dd>
-        <dt className="text-bone-2">chat posts</dt><dd className="num text-right text-bone">{n(cv)}</dd>
-      </dl>
-    </div>
-  )
   return (
     <div>
       <h2 className={`${TITLE} flex items-center gap-1`}><CalendarBlank {...TITLE_ICON} />The last four weeks<Info label="The last four weeks">{`Current ${winLabel(D.windows.current)}; previous ${winLabel(D.windows.previous)}. One shared count axis; bars are UTC days, and the dashed line marks the split between the windows.`}</Info></h2>
-      <div className="mt-2 grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-        {col("Last 14\u00a0days", i.current, c.current)}
-        {col("The 14\u00a0days before", i.previous, c.previous)}
-      </div>
       <ChartContainer config={config} className="mt-3 h-[180px] w-full">
         <BarChart data={rows} margin={{ left: 0, right: 22, top: 20, bottom: 0 }} barGap={2}>
           <CartesianGrid vertical={false} stroke="var(--grid)" />

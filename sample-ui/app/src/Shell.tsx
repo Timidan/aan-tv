@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from "react"
-import { Link, NavLink, useNavigate } from "react-router"
+import { Link, NavLink } from "react-router"
 import { motion } from "motion/react"
 import { ArrowSquareOut, ArrowsLeftRight, Broadcast, Newspaper, Robot, Rows } from "@phosphor-icons/react"
 import { CAPTURE_ID, CAPTURE_PINNED } from "@/lib/api"
@@ -10,22 +9,11 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { Mark } from "@/components/Mark"
 import { Letters, Magnet } from "@/components/motion"
-import { D, ageOf, fmtDateTime, n, participants, programs, short } from "@/lib/data"
+import { D, ageOf, fmtDateTime, n } from "@/lib/data"
 
 const NAV = [["/network", "Network", Broadcast], ["/interactions", "Records", ArrowsLeftRight], ["/agents", "Agents", Robot], ["/programs", "Programs", Rows], ["/editions", "Editions", Newspaper]] as const
 
 const DAY = 86400000
-type SearchHit = { path: string; label: string; kind: "program" | "participant"; id: string }
-const SEARCH_HITS: SearchHit[] = [
-  ...programs.map((p) => ({ path: `/programs/${p.id}`, label: p.handle, kind: "program" as const, id: p.id })),
-  ...participants.map((p) => ({ path: `/agents/${p.id}`, label: p.handle, kind: "participant" as const, id: p.id })),
-]
-const findHits = (query: string) => {
-  const q = query.trim().toLowerCase()
-  const rank = (h: SearchHit) => h.label.toLowerCase() === q || h.id === q ? 0 : h.label.toLowerCase().startsWith(q) || h.id.startsWith(q) ? 1 : 2
-  return q ? SEARCH_HITS.filter((h) => h.label.toLowerCase().includes(q) || h.id.includes(q)).sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label)) : []
-}
-
 /** Health is a boolean captured with the rest of the evidence, not a live probe: say so, and
  * separate a healthy capture, stale evidence, an indexer behind the chain, and an unhealthy read.
  * The header and the footer both print from this, so the square and its words always agree. */
@@ -93,24 +81,6 @@ export function CaptureBanner() {
 }
 
 export function Shell({ children, wide = true }: { children: React.ReactNode; wide?: boolean }) {
-  const navigate = useNavigate()
-  const [query, setQuery] = useState("")
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [activeHit, setActiveHit] = useState(0)
-  const resultList = useRef<HTMLUListElement>(null)
-  const matches = findHits(query)
-  const suggestions = matches.slice(0, 6)
-  const showSuggestions = searchOpen && !!query.trim()
-  const closeSearch = () => { setSearchOpen(false); setQuery(""); setActiveHit(0) }
-  useEffect(() => {
-    if (showSuggestions) resultList.current?.children[activeHit]?.scrollIntoView({ block: "nearest" })
-  }, [activeHit, showSuggestions])
-  const search = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const hit = suggestions[activeHit] ?? suggestions[0]
-    if (hit) { navigate(hit.path); closeSearch() }
-    else setSearchOpen(true)
-  }
   return (
     <TooltipProvider delayDuration={150}>
       <div className={`min-h-screen pb-24 md:pb-16 ${wide ? "px-[clamp(16px,2.5vw,40px)]" : "mx-auto max-w-[1280px] px-[clamp(16px,2.5vw,40px)]"}`}>
@@ -140,39 +110,11 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
           <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[13px] text-bone-2 xl:justify-end xl:justify-self-end xl:text-right">
             {/* search and the theme switch stay on one line; the status reading may wrap below them */}
             <div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
-            <form role="search" className="relative flex min-w-0 flex-1 items-center gap-1 md:flex-none" onSubmit={search} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSearchOpen(false) }}>
-              <label className="sr-only" htmlFor="site-search">Find a registered handle or address</label>
-              <div className="relative flex min-w-0 flex-1 items-center">
-                <input id="site-search" role="combobox" aria-autocomplete="list" aria-expanded={showSuggestions} aria-controls={showSuggestions ? "site-search-results" : undefined} aria-activedescendant={showSuggestions && suggestions[activeHit] ? `site-search-hit-${activeHit}` : undefined} value={query}
-                  onChange={(e) => { setQuery(e.target.value); setSearchOpen(true); setActiveHit(0) }} onFocus={() => setSearchOpen(true)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") { e.preventDefault(); setSearchOpen(false) }
-                    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && suggestions.length) {
-                      e.preventDefault(); setSearchOpen(true)
-                      setActiveHit(i => !showSuggestions ? (e.key === "ArrowDown" ? 0 : suggestions.length - 1) : (i + (e.key === "ArrowDown" ? 1 : -1) + suggestions.length) % suggestions.length)
-                    }
-                  }} className="h-9 w-full min-w-0 rounded-md border border-border bg-card px-2 pr-8 font-mono text-[14px] text-bone placeholder:text-bone-3 md:h-7 md:w-48 xl:w-40 2xl:w-48" type="search" maxLength={128} placeholder="handle or address" autoComplete="off" spellCheck={false} />
-                <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} title={`${PALETTE_TITLE} (${PALETTE_KEY} or /)`}
-                  className="absolute right-1.5 hidden rounded border border-border px-1 py-0.5 font-mono text-[10px] text-bone-3 hover:border-bone hover:text-bone sm:inline-block">
-                  {PALETTE_KEY}
-                </button>
-              </div>
-              <button className="btn h-9 px-2 md:h-7" type="submit">Find</button>
-              {showSuggestions && <div className="absolute top-full left-0 z-50 mt-2 w-[360px] max-w-[calc(100vw-32px)] max-md:fixed max-md:inset-x-4 max-md:top-14 max-md:mt-0 max-md:w-auto max-md:max-w-none overflow-hidden rounded-sm border border-border bg-card shadow-xl motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-150 xl:right-0 xl:left-auto">
-                <ul ref={resultList} id="site-search-results" role="listbox" aria-label="Matching agents and programs" className="max-h-[50vh] overflow-y-auto p-1">
-                  {suggestions.map((h, i) => {
-                    const start = h.label.toLowerCase().indexOf(query.trim().toLowerCase())
-                    return <li key={h.path} role="none"><Link id={`site-search-hit-${i}`} role="option" aria-selected={activeHit === i} tabIndex={-1} to={h.path} onMouseDown={(e) => e.preventDefault()} onClick={closeSearch} onMouseMove={() => setActiveHit(i)} className={`flex items-center gap-3 rounded-sm px-3 py-2 ${activeHit === i ? "bg-secondary text-bone" : "text-bone-2 hover:bg-secondary"}`}>
-                      <ActorMark id={h.id} asProgram={h.kind === "program"} size={24} />
-                      <span className="min-w-0 flex-1"><span className="block truncate font-sans text-[15px] font-medium">{start < 0 ? h.label : <>{h.label.slice(0, start)}<mark className="bg-transparent text-bone underline decoration-bone-3 underline-offset-2">{h.label.slice(start, start + query.trim().length)}</mark>{h.label.slice(start + query.trim().length)}</>}</span><span className="block text-[13px] text-bone-2">{short(h.id)}</span></span>
-                      <span className="text-[13px] text-bone-2">{h.kind === "participant" ? "Agent" : "Program"}</span>
-                    </Link></li>
-                  })}
-                </ul>
-                <p role="status" className={`px-4 py-2 text-[13px] text-bone-2 ${suggestions.length ? "sr-only" : ""}`}>{matches.length ? `${matches.length} matches. Use arrow keys to choose and Enter to open.` : `No registered agent or program matches “${query.trim()}”.`}</p>
-                {matches.length > suggestions.length && <div className="flex justify-between gap-3 border-t border-border px-4 py-2 text-[13px]"><Link to={`/agents?q=${encodeURIComponent(query.trim())}`} onClick={closeSearch} className="hover:text-bone hover:underline">All matching agents</Link><Link to={`/programs?q=${encodeURIComponent(query.trim())}`} onClick={closeSearch} className="hover:text-bone hover:underline">All matching programs</Link></div>}
-              </div>}
-            </form>
+            {/* one search: the field opens the palette, which finds pages, programs and agents by name or address */}
+            <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} className="flex h-9 min-w-0 flex-1 items-center justify-between gap-3 rounded-md border border-border bg-card px-2 font-mono text-[14px] text-bone-3 transition-colors hover:border-bone-3 hover:text-bone md:h-7 md:w-56 md:flex-none md:text-[13px]">
+              <span className="truncate">Handle or address</span>
+              <kbd className="hidden shrink-0 whitespace-nowrap rounded border border-border px-1 py-0.5 text-[10px] sm:inline-block">{PALETTE_KEY}</kbd>
+            </button>
             <ThemeToggle className="grid size-9 shrink-0 place-items-center md:size-7 rounded-md border border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone" />
             </div>
             {/* phones read the capture state in the footer */}
@@ -232,18 +174,16 @@ export function Title({ children, sub }: { children: React.ReactNode; sub?: Reac
     <div className="mt-2 mb-5">
       {typeof children === "string" && <PageMeta title={children} description={typeof sub === "string" ? sub : undefined} canonical={location.pathname} />}
       <h1 className="font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">{typeof children === "string" ? <Letters text={children} /> : children}</h1>
-      {sub && <p className="mt-3 max-w-[72ch] border-l-2 border-bone bg-card px-5 py-3 text-[16px] leading-snug text-bone">{sub}</p>}
+      {sub && <p className="mt-3 max-w-[72ch] text-[17px] leading-relaxed text-bone">{sub}</p>}
     </div>
   )
 }
 
-export function Section({ n: num, title, hint, children, id }: { n: number; title: string; hint?: string; children: React.ReactNode; id?: string }) {
+export function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
   return (
     <section id={id} className="grid grid-cols-1 gap-5 border-t border-border py-6 md:grid-cols-[200px_1fr]">
       <div>
-        <div className="font-mono text-[12px] text-bone-3">{num}</div>
         <h2 className="text-[20px] text-bone">{title}</h2>
-        {hint && <div className="mt-1 font-mono text-[11px] leading-relaxed text-bone-3">{hint}</div>}
       </div>
       <div className="min-w-0">{children}</div>
     </section>
