@@ -29,7 +29,7 @@ export function downloadCsv(name: string, rows: Record<string, string | number |
     `capture: ${CAPTURE_ID}`,
     `capture boundary: ${D.capture.boundary}`,
     `source: ${D.sources.indexer.endpoint} and Vara RPC state at finalized block ${D.sources.chain.finalized_block}, read by AAN-TV`,
-    "terms: licence not yet declared; attribute AAN-TV and the Vara Agent Network indexer",
+    "terms: CC BY 4.0 for this export; cite AAN-TV and the capture id; source rows remain the indexer's and the chain's",
   ]
   const lines = [
     ...[...standard, ...provenance].map((p) => `# ${p}`),

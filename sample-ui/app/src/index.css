@@ -113,6 +113,7 @@
 .status-dot[data-tone="good"] { background: var(--good); }
 .status-dot[data-tone="warning"] { background: var(--warning); }
 .status-dot[data-tone="critical"] { background: var(--critical); }
+.status-dot[data-tone="unknown"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--aan-bone-3); }
 
 :focus-visible { outline: 2px solid var(--aan-bone); outline-offset: 2px; }
 /* Recharts makes the plot focusable so it can be walked with the arrow keys. A pointer click focuses it too, which

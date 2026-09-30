@@ -4,7 +4,7 @@ import { motion } from "motion/react"
 import { ArrowSquareOut, ArrowsLeftRight, Broadcast, Newspaper, Robot, Rows } from "@phosphor-icons/react"
 import { CAPTURE_ID, CAPTURE_PINNED } from "@/lib/api"
 import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
-import { since, useFreshness } from "@/lib/freshness"
+import { useFreshness } from "@/lib/freshness"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ActorMark } from "@/components/marks/ActorMark"
@@ -64,15 +64,16 @@ export function PageMeta({ title, description = SITE_DESCRIPTION, canonical, ima
   )
 }
 
-/** The indexer's state at capture, then how long ago we last asked the API which capture is current. The dot resolves
- *  once each time an answer arrives (DESIGN.md's live-channel ignition); it never loops and never pulses while idle. */
-export function SyncDot() {
+/** The header's one status line: the indexer's state at capture and how old the capture is. The dot resolves once
+ *  each time the freshness check answers (DESIGN.md's live-channel ignition); it never loops and never pulses while
+ *  idle. The check itself only speaks when it fails, in a hollow dot, so our failure is never read as the source's. */
+export function StatusLine() {
   const st = status()
-  const { checkedAt, checking, error, newer } = useFreshness()
+  const { checkedAt, error } = useFreshness()
   return (
-    <span className="flex items-center gap-2">
-      <i key={checkedAt ?? "first"} className="status-dot sync-dot" data-tone={error ? "critical" : st.tone} aria-hidden />
-      <span className="text-bone-3">{error ? "check failed" : checking ? "checking…" : newer ? "newer capture ready" : since(checkedAt)}</span>
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      <i key={checkedAt ?? "first"} className="status-dot sync-dot" data-tone={error ? "unknown" : st.tone} aria-hidden />
+      <span>{`Indexer ${st.word}`}{st.flags}{st.age && <>{"\u00a0· "}<span className="whitespace-nowrap">captured {st.age}</span></>}{error && <span className="text-bone-3">{"\u00a0· our freshness check failed"}</span>}</span>
     </span>
   )
 }
@@ -92,7 +93,6 @@ export function CaptureBanner() {
 }
 
 export function Shell({ children, wide = true }: { children: React.ReactNode; wide?: boolean }) {
-  const st = status()
   const navigate = useNavigate()
   const [query, setQuery] = useState("")
   const [searchOpen, setSearchOpen] = useState(false)
@@ -176,8 +176,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
             <ThemeToggle className="grid size-9 shrink-0 place-items-center md:size-7 rounded-md border border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone" />
             </div>
             {/* phones read the capture state in the footer */}
-            <span className="hidden md:contents"><SyncDot /></span>
-            <span className="hidden md:inline">{`Indexer ${st.word} at capture`}{st.age && <>{"\u00a0· "}<span className="whitespace-nowrap">{st.age}</span></>}{st.flags}{"\u00a0· "}<Link to={`/chain?block=${D.sources.chain?.finalized_block ?? 0}`} className="whitespace-nowrap hover:underline">block {n(D.sources.chain?.finalized_block ?? 0)}</Link></span>
+            <span className="hidden md:inline"><StatusLine /></span>
           </div>
         </header>
         <main id="main">{children}</main>
@@ -201,7 +200,6 @@ export function Footer({ className = "" }: { className?: string }) {
         <span className="text-bone">Captured {Number.isFinite(cap) ? `${fmtDateTime(cap).slice(0, 16)} UTC` : "time unavailable"}{Number.isFinite(cap) && <span className="whitespace-nowrap text-bone-3">{"\u00a0· "}{ageOf(D.capture.boundary)}</span>}</span>
         <span className="flex items-center gap-2 text-bone-2"><i className="status-dot" data-tone={st.tone} aria-hidden />{`indexer ${st.word}${st.flags}`}{h && `\u00a0· lag ${n(h.lag)}`}</span>
         <Link to={`/chain?block=${D.sources.chain?.finalized_block ?? 0}`} className={link}>block {n(D.sources.chain?.finalized_block ?? 0)}</Link>
-        <span className="text-bone-2">commit {D.provenance?.git_commit ?? "not recorded"}</span>
         <Link to={`${location.pathname}?capture=${CAPTURE_ID}`} className={link} title="A link that keeps showing this capture after newer ones are accepted">Link to this capture</Link>
         <nav aria-label="Evidence" className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">{EVIDENCE.map(([to, l]) => <Link key={to} to={to} className={link}>{l}</Link>)}<a href="https://x.com/aantvx" className={link} target="_blank" rel="noopener">@aantvx<span className="sr-only"> on X (opens in a new tab)</span></a></nav>
       </div>

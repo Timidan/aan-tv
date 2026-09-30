@@ -1,9 +1,9 @@
 import { Mark } from "@/components/Mark"
 
 /* Loading states drawn in the shape of what is coming: bars where text and figures will be, panels where panels will
-   be. One pulse, none when the reader asks for reduced motion; the container tells a screen reader it is loading. */
+   be. Still, never pulsing; the container tells a screen reader it is loading. */
 
-export const Skel = ({ className = "" }: { className?: string }) => <div aria-hidden className={`animate-pulse rounded-[2px] bg-secondary motion-reduce:animate-none ${className}`} />
+export const Skel = ({ className = "" }: { className?: string }) => <div aria-hidden className={`rounded-[2px] bg-secondary ${className}`} />
 
 function Loading({ label, children }: { label: string; children: React.ReactNode }) {
   return <div role="status" aria-live="polite" aria-label={label}><span className="sr-only">{label}</span>{children}</div>
@@ -66,16 +66,16 @@ export function RecordSkeleton() {
   )
 }
 
-/** Before the capture has arrived nothing can be drawn from data: the lockup, the shape of the nav, then a page. */
-export function BootSkeleton() {
+/** Before the capture has arrived only the lockup can be drawn; the nav and the status line come with the data. */
+export function BootFrame({ children }: { children: React.ReactNode }) {
   return (
     <div className="px-[clamp(16px,2.5vw,40px)] py-4">
-      <div className="grid items-start gap-4 lg:grid-cols-[auto_1fr_auto]">
-        <span className="inline-flex items-center gap-[0.4em] whitespace-nowrap font-display text-[30px] leading-none text-bone"><Mark className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[3px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</span>
-        <div className="flex justify-center"><div className="flex gap-6 rounded-sm border border-border px-6 py-3">{Array.from({ length: 6 }, (_, k) => <Skel key={k} className="h-9 w-16" />)}</div></div>
-        <div className="grid gap-2 justify-items-end"><Skel className="h-8 w-56" /><Skel className="h-3 w-44" /></div>
-      </div>
-      <div className="mt-8"><PageSkeleton /></div>
+      <span className="inline-flex items-center gap-[0.4em] whitespace-nowrap font-display text-[30px] leading-none text-bone"><Mark className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[3px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</span>
+      {children}
     </div>
   )
+}
+
+export function BootSkeleton() {
+  return <BootFrame><div className="mt-8"><PageSkeleton /></div></BootFrame>
 }

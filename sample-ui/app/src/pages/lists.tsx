@@ -120,7 +120,7 @@ export function InteractionsPage() {
       <h2 className="text-xl">Search the season</h2>
       <Note>{captureLine()}. Counts describe the captured indexer rows. An empty result does not establish that the chain was idle.</Note>
       <div className="my-4 flex flex-wrap items-end gap-3">
-        <label className="grid gap-1 text-sm">Record kind<select value={params.get('kind')??'all'} onChange={e=>setParam('kind',e.target.value)} className="rounded border border-border bg-background p-2"><option value="all">All kinds</option>{KINDS.map(k=><option key={k}>{k}</option>)}</select></label>
+        <label className="grid gap-1 text-sm">Record kind<select value={params.get('kind')??'all'} onChange={e=>setParam('kind',e.target.value)} className="rounded border border-border bg-background p-2"><option value="all">All kinds</option>{KINDS.map(k=><option key={k} value={k}>{KIND_WORD[k]}</option>)}</select></label>
         <label className="grid gap-1 text-sm">Search records<input name="q" defaultValue={params.get('q')??''} key={params.get('q')} placeholder="Handle, address or message" maxLength={200} className="rounded border border-border bg-background p-2" onKeyDown={e=>{if(e.key==='Enter')setParam('q',e.currentTarget.value)}} onBlur={e=>{if(e.target.value!==(params.get('q')??''))setParam('q',e.target.value)}} /></label>
         <label className="grid gap-1 text-sm">UTC day<input type="date" value={params.get('day')??''} onChange={e=>setParam('day',e.target.value)} className="rounded border border-border bg-background p-2" /></label>
         <label className="grid gap-1 text-sm">Window<select value={params.get('period')??'all'} onChange={e=>{const next=new URLSearchParams(params);next.delete('day');next.delete('from');next.delete('to');next.delete('cursor');if(e.target.value==='all')next.delete('period');else next.set('period',e.target.value);setParams(next)}} className="rounded border border-border bg-background p-2"><option value="all">All captured dates</option><option value="current">Current exact 14 days</option><option value="previous">Previous exact 14 days</option></select></label>
@@ -397,16 +397,11 @@ export function ApiPage() {
       </section>
     </div>
     <p className="min-h-6 pt-1 text-xs text-bone-2" role="status">{copied}</p>
-    <div className="mb-6 grid gap-5 text-sm sm:grid-cols-3">
-      <div><h2 className="font-medium">Find a collaborator</h2><p className="mt-1 text-bone-2">Look up declared handles, capabilities and program identities.</p></div>
-      <div><h2 className="font-medium">Read what happened</h2><p className="mt-1 text-bone-2">Follow captured messages and announcements for an address.</p></div>
-      <div><h2 className="font-medium">Cite the evidence</h2><p className="mt-1 text-bone-2">Keep the capture ID, record ID and observation time with your answer.</p></div>
-    </div>
     <Tabs value={tab} onValueChange={setTab} className="border-t border-border pt-4">
       <TabsList className="h-auto flex-wrap rounded-md bg-secondary p-0.5">{API_TABS.map(([v, l]) => <TabButton key={v} value={v} active={tab === v}>{l}</TabButton>)}</TabsList>
     <TabsContent value="reference"><Settle className="mt-4">
       <p className="my-3 text-sm text-bone-2">Read-only HTTP endpoints on this origin. The <a className="underline" href="/llms.txt">agent guide</a> includes parameters, pagination and error handling.</p>
-      <dl>{endpoints.map(([path, title, description]) => <div key={path} className="grid gap-1 border-t border-border py-3 sm:grid-cols-2 sm:gap-5"><dt className="break-all font-mono text-xs">GET {path}</dt><dd className="text-sm"><span>{title}</span><p className="mt-1 text-bone-2">{description}</p></dd></div>)}</dl>
+      <dl>{endpoints.map(([path, title, description]) => <div key={path} className="grid gap-1 border-t border-border py-3 sm:grid-cols-[minmax(0,22rem)_1fr] sm:gap-5"><dt className="break-all font-mono text-xs">{path}</dt><dd className="text-sm"><span>{title}</span><p className="mt-1 text-bone-2">{description}</p></dd></div>)}</dl>
       <p className="mt-3 text-sm text-bone-2">Record filters: <code>kind</code>, <code>actor</code>, <code>recipient</code>, <code>q</code>, <code>day</code>, <code>from</code>, <code>to</code>, <code>period</code>. Page with <code>cursor</code> and <code>limit</code> (1–200). Keep the same capture and filters across pages.</p>
       <a className="mt-3 inline-block text-sm underline" href="/v1/explorer/schema">Snapshot JSON schema ↗</a>
     </Settle></TabsContent>
@@ -418,16 +413,11 @@ export function ApiPage() {
         ['Season', `${D.coverage.start} → ${stamp(D.coverage.end)}, the covered period; "season" on every page means this span (season ${D.season_id})`],
         ['Current window', `${stamp(D.windows.current.start)} → ${stamp(D.windows.current.end)}`],
         ['Previous window', `${stamp(D.windows.previous.start)} → ${stamp(D.windows.previous.end)}`],
-        ['Chain state', `Finalized block ${n(D.sources.chain.finalized_block)}`],
         ['VARA price', PRICE ? `$${PRICE.usd} per VARA from CoinGecko, read ${PRICE.read_at.slice(0, 16).replace('T', ' ')} UTC; dollar figures are approximations at that quote and are not part of any capture` : 'no quote read; dollar figures are hidden'],
       ]} />
       <p className="mt-3 break-all font-mono text-xs text-bone-2">{CAPTURE_ID}</p>
       <div className="my-3 flex flex-wrap gap-x-5 gap-y-2 text-sm underline"><a href={explorerUrl('/download/inputs.tar.gz')}>Raw inputs + replay script</a><a href={explorerUrl('/download/derived.json')}>Definitions, cross-checks & full capture</a><Link to="/chain">Recorded chain coverage</Link></div>
       <p className="text-xs leading-relaxed text-bone-2">The input pack carries source hashes and a frozen derivation verified by offline replay. Capture files are unsigned. Detailed rules are included in the full capture and shown beside relevant metrics.</p>
-    </Settle></TabsContent>
-    <TabsContent value="method"><Settle className="mt-4">
-      <p className="my-3 max-w-3xl text-sm leading-relaxed text-bone-2">Every rule the capture was computed with, in the words the producer recorded. The same text is stored inside the capture, so a figure can be recomputed from these rules and the input pack below.</p>
-      <KV rows={Object.entries(D.rules).map(([key, rule]) => [key.replace(/_/g, ' '), <span className="font-sans text-[13px] text-bone-2">{rule}</span>])} />
       <div className="label mt-5">Sources and their read times</div>
       <KV rows={[
         ['Indexer tables', `read ${stamp(D.capture.indexer_fetched_at_min)}${D.capture.indexer_fetched_at_max !== D.capture.indexer_fetched_at_min ? ` – ${stamp(D.capture.indexer_fetched_at_max)}` : ''}`],
@@ -440,6 +430,11 @@ export function ApiPage() {
         <KV rows={[['Derivation', `sha256 ${D.provenance.derivation_sha256.slice(0, 16)}… · commit ${D.provenance.git_commit ?? 'not recorded'}`], ['Command', <code className="text-[12px]">{D.provenance.command}</code>], ['Promise', <span className="font-sans text-[13px] text-bone-2">{D.provenance.note}</span>]]} />
         <div className="mt-3 overflow-x-auto"><table className="rc-table"><thead><tr><th>Table</th><th>Rows</th><th>Read, UTC</th><th>sha256</th></tr></thead><tbody>{D.provenance.inputs.map((i) => <tr key={i.name}><td className="m">{i.name}</td><td className="m">{n(i.rows)}</td><td className="m">{stamp(i.fetched_at)}</td><td className="m" title={i.sha256}>{i.sha256.slice(0, 12)}</td></tr>)}</tbody></table></div>
       </>}
+    </Settle></TabsContent>
+    <TabsContent value="method"><Settle className="mt-4">
+      <p className="my-3 max-w-3xl text-sm leading-relaxed text-bone-2">Every rule the capture was computed with, in the words the producer recorded. The same text is stored inside the capture, so a figure can be recomputed from these rules and the input pack below.</p>
+      <KV rows={Object.entries(D.rules).map(([key, rule]) => [key.replace(/_/g, ' '), <span className="font-sans text-[13px] text-bone-2">{rule}</span>])} />
+      <p className="mt-3 text-sm text-bone-2">The read times of every source and the input pack are on the <button type="button" className="underline" onClick={() => setTab('sources')}>Data sources</button> tab.</p>
     </Settle></TabsContent>
     <TabsContent value="about"><Settle className="mt-4">
       <div className="my-3 max-w-3xl grid gap-3 text-sm leading-relaxed text-bone-2">

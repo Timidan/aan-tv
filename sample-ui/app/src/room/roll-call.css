@@ -1895,3 +1895,15 @@ a.rc-newest:focus-visible .rc-newest-v {
     text-align: right;
   }
 }
+
+/* On a desktop the register stands beside the headline while both are on stage (20% to 42% of the scroll); the
+   caption wraps and the standfirst stops short so neither runs under the other. Phones keep their own rule. */
+@media (width >= 48rem) {
+  .rc-register {
+    max-width: 40vw;
+  }
+
+  .rc-copy {
+    right: max(28px, 44vw);
+  }
+}

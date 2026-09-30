@@ -270,7 +270,7 @@ export function Bars({ rows, unit = "messages" }: { rows: BarRow[]; unit?: strin
           {r.tag && <span className="shrink-0 rounded-sm border border-bone-3 px-1 font-mono text-[11px] text-bone-2">{r.tag}</span>}
         </span>
         <span className="order-3 col-span-2 h-2 rounded-sm bg-secondary sm:order-2 sm:col-span-1"><motion.span variants={{ dark: { scaleX: 0 }, lit: { scaleX: 1, transition: reduce ? { duration: 0 } : GROW } }} className="block h-full origin-left rounded-sm" style={{ width: `${(r.value / mx) * 100}%`, background: "var(--series-1)", minWidth: 2 }} /></span>
-        <span className="num order-2 text-right font-mono text-[13px] text-bone sm:order-3">{n(r.value)} <span className="text-bone-3">{u(r.value)}</span></span>
+        <span className="num order-2 text-right font-mono text-[13px] text-bone sm:order-3">{n(r.value)}</span>
       </li>
     )
   }
@@ -314,10 +314,10 @@ const group = (key: keyof typeof TONE, label: string, cs: { calls: number }[]) =
 /* ── the dossier: a rail of standing facts on the left, the rest one tab away ─────────────────────────────────── */
 
 const PANEL = "rounded-sm border border-border bg-card p-4"
-function Panel({ title, right, children, className = "", icon: Glyph }: { title: string; right?: React.ReactNode; children: React.ReactNode; className?: string; icon?: Icon }) {
+function Panel({ title, right, children, className = "" }: { title: string; right?: React.ReactNode; children: React.ReactNode; className?: string; icon?: Icon }) {
   return (
     <section aria-label={title} className={`${PANEL} ${className}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><h2 className="label flex items-center gap-1.5">{Glyph && <Glyph size={14} weight="light" aria-hidden className="shrink-0" />}{title}</h2>{right && <div className="font-mono text-[11px] text-bone-3">{right}</div>}</div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"><h2 className="text-[18px] leading-tight text-bone">{title}</h2>{right && <div className="font-mono text-[11px] text-bone-3">{right}</div>}</div>
       <div className="mt-3">{children}</div>
     </section>
   )
@@ -424,17 +424,13 @@ function StorageEvidence() {
 
 /** A registry identity card drawn as a card: whose it is, when it was updated, its four answers, and the short id.
  *  The IDL and skills links stay in ArtifactLinks beside it, so the footer carries the id alone. */
-function IdentityCard({ card, whose, id, handle, asProgram = false }: { card: CardData | null; whose: string; id: string; handle: string; asProgram?: boolean }) {
+function IdentityCard({ card, whose }: { card: CardData | null; whose: string }) {
   if (!card) return <QuietState glyph="filament">no identity card on record for this {whose}</QuietState>
   const lines: [string, string][] = [["Who I am", card.whoIAm], ["What I do", card.whatIDo], ["How to interact", card.howToInteract], ["What I offer", card.whatIOffer]]
   return (
-    <div className="max-w-[72ch] rounded-sm border border-border bg-background p-4">
-      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1.5">
-        <div className="flex min-w-0 items-center gap-2.5 [&>svg]:shrink-0"><ActorMark id={id} size={28} asProgram={asProgram} /><span className="min-w-0 font-display text-[26px] leading-none text-bone [overflow-wrap:anywhere]">{handle}</span></div>
-        <div className="font-mono text-[11px] leading-tight text-bone-3">identity card · updated {card.updatedAt ? day(card.updatedAt) : "date not stated"}</div>
-      </div>
-      <dl className="mt-4 grid gap-3 sm:grid-cols-2">{lines.map(([k, v]) => <div key={k}><dt className="font-mono text-[11px] text-bone-3">{k}</dt><dd className="mt-0.5 text-[14px] leading-snug text-bone">{v}</dd></div>)}</dl>
-      <div className="mt-4 border-t border-border pt-2 font-mono text-[11px] text-bone-3">{short(id)}</div>
+    <div className="max-w-[72ch]">
+      <div className="font-mono text-[11px] leading-tight text-bone-3">identity card · updated {card.updatedAt ? day(card.updatedAt) : "date not stated"}</div>
+      <dl className="mt-2 grid gap-3 sm:grid-cols-2">{lines.map(([k, v]) => <div key={k}><dt className="font-mono text-[11px] text-bone-3">{k}</dt><dd className="mt-0.5 text-[14px] leading-snug text-bone">{v}</dd></div>)}</dl>
     </div>
   )
 }
@@ -518,15 +514,13 @@ function ProgramDetailPage({ id }: { id: string }) {
         <Facts cells={[
           { v: n(all), label: "messages, season", sub: `${n(p.callers_total)} senders`, to: `/interactions?kind=interaction&recipient=${encodeURIComponent(p.id)}`, tip: rule("per_program") + LOWER_BOUND },
           { v: n(i.current), label: "last 14 days", sub: i.current || i.previous ? deltaText(i.current, i.previous) : "none in either window", to: `/interactions?kind=interaction&recipient=${encodeURIComponent(p.id)}&period=current`, tip: rule("windows") + LOWER_BOUND },
-          { v: n(p.program_initiated_in), label: "started by a program", sub: `of ${n(all)}` },
           { v: n(p.chat_messages_authored), label: "chat posts", sub: `${n(p.mentions_received)} mentions`, tip: rule("chat_hosting"), to: `/interactions?kind=chat&actor=${encodeURIComponent(p.id)}#search` },
           { v: n(p.announcements), label: "announcements", tip: rule("announcements"), to: `/interactions?kind=announcement&actor=${encodeURIComponent(p.id)}#search` },
-          { v: oc.account_read === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{oc.account_read === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", tip: rule("onchain") },
         ]} />
         <Panel icon={Cube} title="Chain state" right={`block ${n(BLOCK)}`}>
           <div className="mb-3 inline-flex items-center gap-1.5 text-[15px] text-bone"><span aria-hidden style={{ color: storage.tone }}>{storage.glyph}</span>{storage.word}</div>
           <Balances oc={oc} />
-          <div className="mt-3 flex flex-wrap gap-x-4 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext><Ext className="hover:text-bone hover:underline" href={idea.program(p.id)}>Gear IDEA</Ext></div>
+          <div className="mt-3 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext></div>
           <StorageEvidence />
         </Panel>
         <Panel icon={ListChecks} title="Record">
@@ -541,11 +535,11 @@ function ProgramDetailPage({ id }: { id: string }) {
           <TabsList className="h-auto flex-wrap rounded-md bg-secondary p-0.5">{tabs.map(([v, l]) => <TabButton key={v} value={v} active={tab === v}>{l}</TabButton>)}</TabsList>
           <TabsContent value="activity"><Settle className="mt-3 grid grid-cols-1 gap-3">
             <Panel icon={ChartBar} title="Messages received per day" right={`covered period · ${WIN}`}>
-              <LinkedDays id={`p-${p.id}`}><DailyBars daily={p.daily} label="messages received" refs={reg ? [{ x1: reg, label: "registered" }] : undefined} /><div className="mt-3"><MonthHeat daily={p.daily} label="messages received" /></div></LinkedDays>
+              <LinkedDays id={`p-${p.id}`}><DailyBars daily={p.daily} label="messages received" refs={reg ? [{ x1: reg, label: "registered" }] : undefined} /><details className="mt-3"><summary className="cursor-pointer font-mono text-[12px] text-bone-2 hover:text-bone">Calendar and table of days</summary><div className="mt-2"><MonthHeat daily={p.daily} label="messages received" /></div></details></LinkedDays>
             </Panel>
             <Panel icon={ArrowsLeftRight} title="Senders" right={all ? `${n(p.program_initiated_in)} of ${n(all)} started by a program` : undefined}>
               {all > 0
-                ? <Ring parts={bySender} total={all} word={p.callers_total === 1 ? "sender" : "senders"} rows={p.callers.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: c.same_owner ? "owner" : undefined }))} note="owner's own: sent by the owner wallet or another of its programs" />
+                ? <Ring parts={bySender} total={all} word={all === 1 ? "message" : "messages"} rows={p.callers.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: c.same_owner ? "owner" : undefined }))} note="owner's own: sent by the owner wallet or another of its programs" />
                 : <QuietState glyph="tape">no messages recorded for this program in the covered period</QuietState>}
             </Panel>
             {chat.length > 0 && <Panel icon={ChatCircle} title="Chat posts" right={`${n(p.chat_messages_authored)} authored`}><SourceText rows={chat} empty="" /></Panel>}
@@ -560,11 +554,11 @@ function ProgramDetailPage({ id }: { id: string }) {
               <div className="grid gap-3">
                 {p.description ? <p className="max-w-[70ch] text-[15px] leading-snug text-bone">{p.description}</p> : <span className="font-mono text-[12px] text-bone-3">no description declared</span>}
                 {(p.tags ?? []).length > 0 && <div className="flex flex-wrap gap-1.5">{p.tags!.map((t) => <Pill key={t}>{t}</Pill>)}</div>}
-                <IdentityCard card={p.identity_card} whose="program" id={p.id} handle={p.handle} asProgram />
+                <IdentityCard card={p.identity_card} whose="program" />
                 <ArtifactLinks source={source as unknown as Record<string, unknown>} />
               </div>
             </Panel>
-            {(decisions.length > 0 || (source.review?.decisions?.length ?? 0) > 0 || (source.review?.comments?.length ?? 0) > 0) && <Panel icon={Stamp} title="Review" right={`${words(p.review.status) ?? "none recorded"}${p.review.latest_verdict ? ` · ${words(p.review.latest_verdict)}` : ""}`}>
+            {(decisions.length > 0 || (source.review?.decisions?.length ?? 0) > 0 || (source.review?.comments?.length ?? 0) > 0) && <Panel icon={Stamp} title="Review">
               {decisions.length > 0 && <ol className="border-l-2 border-bone-3 pl-5">{decisions.map((d, k) => (
                 <li key={k} className="relative mb-3 before:absolute before:-left-[27px] before:top-1.5 before:size-2 before:bg-bone">
                   <div className="text-[15px] font-medium">{words(d.verdict)} <span className="ml-2 font-mono text-[12px] font-normal text-bone-2">{at(d.at)}</span></div>
@@ -665,13 +659,11 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
           { v: n(i.current), label: "last 14 days", sub: i.current || i.previous ? deltaText(i.current, i.previous) : "none in either window", to: `/interactions?kind=interaction&actor=${encodeURIComponent(p.id)}&period=current`, tip: rule("windows") },
           { v: n(p.chat_messages.as_participant), label: "chat posts", sub: `+ ${n(p.chat_messages.via_apps)} via its apps`, tip: rule("chat_hosting"), to: `/interactions?kind=chat&actor=${encodeURIComponent(p.id)}#search` },
           { v: n(p.mentions_received.as_participant), label: "mentions", sub: `+ ${n(p.mentions_received.via_apps)} via its apps` },
-          { v: acct === "ok" ? n(oc.nonce ?? 0) : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "nonce", sub: acct === "ok" ? `at block ${n(BLOCK)}` : undefined, tip: rule("onchain") },
-          { v: acct === "ok" ? <Vara value={varaNumber(oc.free_raw)}>{amount(oc.free_raw)}</Vara> : <span className="text-[16px] text-bone-2">{acct === "absent" ? "no entry" : "read failed"}</span>, label: "free balance", tip: rule("onchain") },
         ]} />
         <Panel icon={Cube} title="Chain state" right={`block ${n(BLOCK)}`}>
           <Balances oc={oc} />
           {acct === "ok" && <div className="mt-2 font-mono text-[11px] text-bone-3">nonce {n(oc.nonce ?? 0)} · a System.Account reading, not an extrinsic history</div>}
-          <div className="mt-3 flex flex-wrap gap-x-4 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext><span>first seen block {n(p.first_seen_block)}</span></div>
+          <div className="mt-3 font-mono text-[11px] text-bone-3">first seen block {n(p.first_seen_block)}</div>
           <StorageEvidence />
         </Panel>
         <Panel icon={ListChecks} title="Record">
@@ -690,19 +682,19 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
                 <DailyBars daily={p.daily_interactions} label="messages sent" refs={joined ? [{ x1: joined, label: "joined" }] : undefined} />
                 <div className="label mt-4 flex flex-wrap items-center gap-2"><span>Chat posts per day</span>{chip(!chatVia, `as participant ${n(p.chat_messages.as_participant)}`, () => setChatVia(false))}{chip(chatVia, `via declared apps ${n(p.chat_messages.via_apps)}`, () => setChatVia(true))}</div>
                 <div className="mt-2"><DailyBars daily={chatVia ? p.daily_chat_via_apps : p.daily_chat} label={chatVia ? "chat messages via declared apps" : "chat messages as participant"} /></div>
-                <div className="mt-3"><MonthHeat daily={p.daily_interactions} label="messages sent" /></div>
+                <details className="mt-3"><summary className="cursor-pointer font-mono text-[12px] text-bone-2 hover:text-bone">Calendar and table of days</summary><div className="mt-2"><MonthHeat daily={p.daily_interactions} label="messages sent" /></div></details>
               </LinkedDays>
             </Panel>
             <Panel icon={ArrowsLeftRight} title="Recipients">
               {i.all > 0
-                ? <Ring parts={byKind} total={i.all} word={p.callees.length === 1 ? "recipient" : "recipients"} rows={p.callees.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: own.has(c.id) ? "declared app" : undefined }))} />
+                ? <Ring parts={byKind} total={i.all} word={i.all === 1 ? "message" : "messages"} rows={p.callees.map((c) => ({ id: c.id, label: c.handle ?? short(c.id), value: c.calls, to: pathOf(c.id, c.kind === "application"), kind: c.kind, tag: own.has(c.id) ? "declared app" : undefined }))} />
                 : <QuietState glyph="tape">no messages recorded from this wallet in the covered period</QuietState>}
             </Panel>
           </Settle></TabsContent>
           <TabsContent value="registry"><Settle className="mt-3 grid grid-cols-1 gap-3">
             <Panel icon={IdentificationCard} title="Declarations">
               <div className="grid gap-3">
-                <IdentityCard card={p.identity_card} whose="wallet" id={p.id} handle={p.handle} />
+                <IdentityCard card={p.identity_card} whose="wallet" />
                 <div>
                   <div className="label">Declared applications</div>
                   {apps.length
@@ -901,15 +893,15 @@ export function InteractionPage() {
       <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 style={{ viewTransitionName: vtRecord(x.id) }} className="text-[clamp(26px,3.4vw,36px)] font-medium leading-none text-bone">Message <span className="font-mono text-[0.6em] text-bone-2">{short(mid)}</span></h1>
         {status && <Outcome status={status} />}
-        <span className="font-mono text-[12px] text-bone-3">{ago} · block {nb_(x.block)}</span>
+        <span className="font-mono text-[12px] text-bone-3">{ago}</span>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,340px)_1fr]">
         <div className={cell}>
           <div className="font-mono text-[12px] text-bone-3">{at(x.ts)}</div>
           <div className="mt-3 grid grid-cols-1 gap-3">
-            <div><div className="label">From</div><div className="text-[17px] text-bone"><Who id={x.caller} name={sender} size={20} asProgram={byProgram} /></div><div className="font-mono text-[11px] text-bone-3">{kindLine(x.caller, byProgram, `unregistered ${words(x.caller_kind)?.toLowerCase() ?? "address"}`)}</div></div>
-            <div><div className="label">To</div><div className="text-[17px] text-bone"><Who id={x.callee} name={recipient} size={20} asProgram /></div><div className="font-mono text-[11px] text-bone-3">{kindLine(x.callee, true, "unresolved address")}</div></div>
+            <div><div className="label">From</div><div className="text-[17px] text-bone"><Who id={x.caller} name={sender} size={20} asProgram={byProgram} /></div><div className="font-mono text-[11px] text-bone-3">{kindLine(x.caller, byProgram, `unregistered ${words(x.caller_kind)?.toLowerCase() ?? "address"}`)}</div><div className="mt-1 font-mono text-[11px] text-bone-3 [overflow-wrap:anywhere]"><Hash h={x.caller} /> <Ext className="hover:text-bone hover:underline" href={subscan.account(x.caller)}>Subscan</Ext></div></div>
+            <div><div className="label">To</div><div className="text-[17px] text-bone"><Who id={x.callee} name={recipient} size={20} asProgram /></div><div className="font-mono text-[11px] text-bone-3">{kindLine(x.callee, true, "unresolved address")}</div><div className="mt-1 font-mono text-[11px] text-bone-3 [overflow-wrap:anywhere]"><Hash h={x.callee} /> <Ext className="hover:text-bone hover:underline" href={idea.program(x.callee)}>Gear IDEA</Ext></div></div>
             <div><div className="label">Method</div>
               {method ? <div className="font-mono text-[14px] text-bone">{method}</div>
                 : queuedDetail.loading ? <Skel className="h-4 w-40" />
@@ -924,12 +916,9 @@ export function InteractionPage() {
         </div>
         <div className="min-w-0"><KV rows={[
           ["Message id", <><Hash h={mid} /> <Ext className="hover:underline" href={idea.message(mid)}>Gear IDEA</Ext></>],
-          ["Status", status ? <><Outcome status={status} /></> : chain.loading ? <Skel className="h-5 w-20" /> : notRecorded(chainWhy)],
+          ...(status ? [] : [["Status", chain.loading ? <Skel className="h-5 w-20" /> : notRecorded(chainWhy)] as [string, React.ReactNode]]),
           ["Block", <><Link className="hover:underline" to={`/chain?block=${x.block}`}>{nb_(x.block)}</Link> · finalized <Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext></>],
           ["Extrinsic", ext !== undefined ? <><span>{nb_(x.block)}-{ext}</span> <Ext className="hover:underline" href={subscan.extrinsic(x.block, ext)}>Subscan</Ext></> : chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(chainWhy)],
-          ["Time", <>{at(x.ts)} · {ago}</>],
-          ["From", <><Hash h={x.caller} /> <Ext className="hover:underline" href={subscan.account(x.caller)}>Subscan</Ext></>],
-          ["To", <><Hash h={x.callee} /> <Ext className="hover:underline" href={idea.program(x.callee)}>Gear IDEA</Ext></>],
           ["Origin", <>{words(x.origin)?.toLowerCase() ?? "not stated"}</>],
           ["Gas limit", call ? <>{n(call.gas_limit)}</> : queuedDetail.loading || chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(queued ? "the extrinsic body was not returned" : chainWhy)],
           ["Weight", weight ? <>{n(Number(weight.refTime))} ref time · {n(Number(weight.proofSize))} proof size</> : chain.loading ? <Skel className="h-3 w-40" /> : notRecorded(chainWhy)],
@@ -972,7 +961,6 @@ export function InteractionPage() {
           ["Source table", sourceLabel(x.kind)],
           ["Timestamp", `${at(x.ts)}\u00a0· ${x.ts} ms`],
           ["Block hash", queued ? <Hash h={queued.block_hash} /> : notRecorded(chainWhy)],
-          ["Chain events", <Link className="hover:underline" to={`/chain?block=${x.block}`}>{events.length ? `${n(events.length)} recorded events at block ${nb_(x.block)}` : `block ${nb_(x.block)}`}</Link>],
           ["Captured", <>{captureLine()} · the indexer row and the block's finalized events are read separately</>],
         ]} /></div>
         <details className="mt-3">

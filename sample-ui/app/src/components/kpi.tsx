@@ -78,32 +78,34 @@ export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkC
   /** accepted for call-site compatibility; there is no entrance animation to stagger. */
   i?: number
 }) {
-  const inner = (
+  const head = (
+    <div className="label flex items-start justify-between gap-2">
+      <span>{label}</span>
+      {tip && <Why label={label} tip={tip} source={source} />}
+    </div>
+  )
+  const body = quiet ? (
+    <div className="mt-2"><Quiet>{quiet}</Quiet></div>
+  ) : value === null ? (
+    <div className="mt-2"><Unavailable why={sub} /></div>
+  ) : (
     <>
-      <div className="label flex items-start justify-between gap-2">
-        <span>{label}</span>
-        {tip && <Why label={label} tip={tip} source={source} />}
+      <div className="num mt-1 font-display text-[44px] leading-none text-bone">{format(value)}</div>
+      {asOf && <div className="mt-1 font-mono text-[12px] text-bone-3">{asOf}</div>}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+        {/* the one rule for "·": it ends a line and never starts one, so it travels with the text before it */}
+        {delta && <span className="font-mono text-[12px] text-bone-2">{deltaText(delta.current, delta.previous)}{sub && <span className="text-bone-3" aria-hidden>{"\u00a0·"}</span>}</span>}
+        {sub && <span className="font-mono text-[12px] text-bone-2">{sub}</span>}
       </div>
-      {quiet ? (
-        <div className="mt-2"><Quiet>{quiet}</Quiet></div>
-      ) : value === null ? (
-        <div className="mt-2"><Unavailable why={sub} /></div>
-      ) : (
-        <>
-          <div className="num mt-1 font-display text-[44px] leading-none text-bone">{format(value)}</div>
-          {asOf && <div className="mt-1 font-mono text-[12px] text-bone-3">{asOf}</div>}
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-            {/* the one rule for "·": it ends a line and never starts one, so it travels with the text before it */}
-            {delta && <span className="font-mono text-[12px] text-bone-2">{deltaText(delta.current, delta.previous)}{sub && <span className="text-bone-3" aria-hidden>{"\u00a0·"}</span>}</span>}
-            {sub && <span className="font-mono text-[12px] text-bone-2">{sub}</span>}
-          </div>
-          {spark && <div className="mt-2"><Spark values={spark} color={sparkColor} /></div>}
-        </>
-      )}
+      {spark && <div className="mt-2"><Spark values={spark} color={sparkColor} /></div>}
     </>
   )
   const cls = "flex flex-col rounded-sm border border-border bg-card p-3.5"
-  return to
-    ? <MLink to={to} {...press} whileHover={{ y: -1 }} className={`${cls} transition-colors hover:border-bone-3`}>{inner}</MLink>
-    : <div className={cls}>{inner}</div>
+  // only the figure is the link, as in KpiWide, so the "?" beside the label explains instead of navigating
+  return (
+    <div className={to ? `${cls} transition-colors hover:border-bone-3` : cls}>
+      {head}
+      {to ? <MLink to={to} {...press} className="-mx-2 block rounded-[2px] px-2 pb-1 transition-colors hover:bg-secondary">{body}</MLink> : body}
+    </div>
+  )
 }
