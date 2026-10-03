@@ -297,14 +297,14 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
                 <td className={NUM}>{p.interactions_in.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}#search`}>{n(p.interactions_in.all)}</Link> : <Zero />}</td>
                 <td className={`${NUM}`}>{p.interactions_in.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}&period=current#search`}>{n(p.interactions_in.current)}</Link> : <Zero />}</td>
                 <td className={`${NUM}`}>{p.unique_callers_all ? <Link className="hover:underline" to={`/programs/${p.id}#activity`}>{n(p.unique_callers_all)}</Link> : <Zero />}</td>
-                <td className={`${NUM} ${compact ? "hidden" : ""} text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : <span className="text-bone-2">none<span className="hidden sm:inline"> recorded</span></span>}</td>
+                <td className={`${NUM} ${compact ? "hidden" : ""} whitespace-nowrap text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : "none"}</td>
                 <td className={`${NUM} ${xl}`}><AccountCell a={p.onchain} value={freeOf(p.onchain)} /></td>
                 <td className={`${TD} ${xl} w-[84px]`}><Spark values={weekly(p.daily)} height={18} labels={WEEK_LABELS} /></td>
                 <td className={`${NUM} ${xl} text-[12px] text-bone-2`}>{fmtDate(p.registered_at)}</td>
                 <td className={`${TD} ${xl} font-mono text-[12px] text-bone-2`}>
                   {p.review.latest_verdict
                     ? <Link to={`/programs/${slug(p.handle)}#review`} className="hover:text-bone hover:underline">{readable(p.review.latest_verdict)}</Link>
-                    : <span className="text-bone-2">no decision recorded</span>}
+                    : "none"}
                 </td>
               </motion.tr>
             ))}
@@ -366,17 +366,17 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
           row is lit within 0.6 s (at 30 ms, 97 rows took 3.5 s and a quick sort surfaced still-dark marks) */}
       <IgniteGroup stagger={Math.min(0.03, 0.6 / rows.length)} className={`mt-3 ${compact ? "max-h-[760px] rounded-sm border border-border" : "max-h-[520px]"} scroll-fade-x overflow-auto`}>
         <table className="w-full border-collapse text-sm">
-          <caption className="sr-only">Registered participants with their recorded messages, declarations and account state</caption>
+          <caption className="sr-only">Registered agents with their recorded messages, declarations and account state</caption>
           <thead>
             <tr>
-              {th("handle", "Participant", { className: `${STICKY} z-30` })}
+              {th("handle", "Agent", { className: `${STICKY} z-30` })}
               {th("joined", "Joined", { right: true, className: xl })}
               {th("cur", "Messages sent 14 d", { right: true, tip: `Current window ${winLabel(D.windows.current)}.` })}
               {th("season", "Messages sent season", { right: true })}
               {th("last", "Last message", { right: true })}
               {th("apps", "Apps declared", { right: true })}
-              {th("chat", "Chat, own + apps", { right: true, tip: "Season totals, kept apart: messages as participant + messages via declared apps." })}
-              {th("mentions", "Mentions, own + apps", { right: true, className: xl, tip: "Season totals, kept apart: mentions of the participant + mentions of its declared apps." })}
+              {th("chat", "Chat, own + apps", { right: true, tip: "Season totals, kept apart: the agent's own chat posts + chat posts via its declared apps." })}
+              {th("mentions", "Mentions, own + apps", { right: true, className: xl, tip: "Season totals, kept apart: mentions of the agent + mentions of its declared apps." })}
               {th("reviews", "Reviews made", { right: true, className: xl })}
               {th("days", "Days with a message", { right: true, className: xl, tip: `Distinct UTC days with at least one outgoing queued message, of ${n(S.length)} covered days.` })}
               {th("nonce", "Nonce", { right: true, className: xl, tip: `System.Account nonce at block ${BLOCK}; not a full extrinsic history.` })}
@@ -395,7 +395,7 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
                 <td className={`${NUM} ${xl} text-[12px] text-bone-2`}>{fmtDate(p.joined_at)}</td>
                 <td className={`${NUM}`}>{p.interactions_out.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}&period=current#search`}>{n(p.interactions_out.current)}</Link> : <Zero />}</td>
                 <td className={NUM}>{p.interactions_out.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}#search`}>{n(p.interactions_out.all)}</Link> : <Zero />}</td>
-                <td className={`${NUM} text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : <span className="text-bone-2">none<span className="hidden sm:inline"> recorded</span></span>}</td>
+                <td className={`${NUM} whitespace-nowrap text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : "none"}</td>
                 <td className={`${NUM}`}>{p.apps.length ? <Link className="hover:underline" to={`/agents/${p.id}#registry`}>{n(p.apps.length)}</Link> : <Zero />}</td>
                 <td className={`${NUM}`}><Split a={p.chat_messages.as_participant} b={p.chat_messages.via_apps} /></td>
                 <td className={`${NUM} ${xl}`}><Split a={p.mentions_received.as_participant} b={p.mentions_received.via_apps} /></td>

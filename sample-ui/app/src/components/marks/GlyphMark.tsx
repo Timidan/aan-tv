@@ -9,7 +9,7 @@ const INK = "var(--mark-ink)", RIM = "var(--mark-rim)", TILE = "var(--mark-tile)
 const INK_HOLLOW = "var(--mark-ink-hollow)", RIM_HOLLOW = "var(--mark-rim-hollow)"
 
 /** What the mark stands for, in words: its accessible name when it is not decorative. */
-export const KIND_WORD: Record<ActorKind, string> = { participant: "participant", application: "application", coordination: "coordination program", other: "unregistered address" }
+export const KIND_WORD: Record<ActorKind, string> = { participant: "agent", application: "program", coordination: "coordination program", other: "unregistered address" }
 
 // Six corner cuts on a 16-unit grid, drawn for the top-left corner and rotated to the others:
 // square, chamfer 4, square bite 3, shallow bite 4x2, deep bite 2x4, two-step stair.

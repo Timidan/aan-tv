@@ -71,12 +71,12 @@ export function ActivityChart({ range: initial = "season", onRange, refs }: { ra
                 <ToggleGroupItem key={r} value={r} className="h-6 rounded-md px-2 font-mono text-[12px] text-bone-2 data-[state=on]:bg-card data-[state=on]:text-bone"><span className="sm:hidden">{short}</span><span className="hidden sm:inline">{l}</span></ToggleGroupItem>
               ))}
             </ToggleGroup>
+            <button type="button" className="font-mono text-[11px] text-bone-3 underline underline-offset-4 hover:text-bone" onClick={() => downloadCsv(`aan-tv-daily-${range}.csv`, rows.map((r) => ({ date: r.date, interactions: r.interactions, chat_messages: r.chat_messages, announcements: r.announcements, review_decisions: r.review_decisions })), [`daily counts, ${calendarLabel}`, ...SERIES.map((x) => `${x.key}: ${x.rule}`)])}>Download CSV</button>
           </div>
         </div>
       </div>
 
-      <div className="mt-3 flex justify-end font-mono text-[11px] text-bone-3"><button className="underline underline-offset-4 hover:text-bone" onClick={() => downloadCsv(`aan-tv-daily-${range}.csv`, rows.map((r) => ({ date: r.date, interactions: r.interactions, chat_messages: r.chat_messages, announcements: r.announcements, review_decisions: r.review_decisions })), [`daily counts, ${calendarLabel}`, ...SERIES.map((x) => `${x.key}: ${x.rule}`)])}>Download daily series CSV</button></div>
-      <ChartContainer config={config} className="h-[220px] w-full cursor-pointer">
+      <ChartContainer config={config} className="mt-3 h-[220px] w-full cursor-pointer">
         {/* a column opens that UTC day in the record search, filtered to the series on show */}
         <BarChart data={rows} margin={{ left: 0, right: 28, top: 20, bottom: 0 }} onClick={(state) => { if (state.activeLabel) navigate(`/interactions?kind=${s.kind}&day=${state.activeLabel}#search`) }}>
           <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />

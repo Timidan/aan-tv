@@ -20,6 +20,7 @@ export function ChainPage() {
   const rawBlock = params.get("block")
   const block = rawBlock && /^\d+$/.test(rawBlock) ? rawBlock : null
   const [asked, setAsked] = useState(rawBlock ?? "")
+  const [allProposals, setAllProposals] = useState(false)
   useEffect(() => setAsked(rawBlock ?? ""), [rawBlock])
   // direct chain evidence stays outside the capture-scoped explorer hook; useJson is the plain one
   const status = useJson<Json>("/v1/chain/status")
@@ -38,6 +39,12 @@ export function ChainPage() {
   const when = (ms: number) => `${fmtDateTime(ms).slice(0, 16)} UTC`
   /** Whole tokens of an ERC-20 amount at its own decimals. */
   const tokens = (raw: string, decimals: number) => n(Number(BigInt(raw) / 10n ** BigInt(decimals)))
+  // a column no proposal fills is named once under the table instead of printing "not recorded" on every row
+  const refs = c?.governance.referenda ?? []
+  const cols = { track: refs.some((r) => r.track != null), submitted: refs.some((r) => r.submitted_block != null), decided: refs.some((r) => r.decided_block != null) }
+  const unfilled = [!cols.track && "track", !cols.submitted && "submission block", !cols.decided && "decision block"].filter(Boolean).join(", ")
+  const shownRefs = allProposals ? refs : refs.slice(0, 10)
+  const rangeError = ranges.some((r) => r.error != null)
   return <Shell wide={false}>
     <PageMeta title={block ? `Chain evidence · block ${n(Number(block))}` : "Chain evidence"} canonical="/chain" />
     <Crumb items={[["AAN-TV", "/"], "Chain evidence"]} />
@@ -65,9 +72,13 @@ export function ChainPage() {
           <KV rows={[["Runtime", `spec ${c.runtime.spec_version} · impl ${c.runtime.impl_version} · tx ${c.runtime.transaction_version}`], ["Validators", `${c.validators.active} of ${c.validators.candidates} candidates`], ["Nominators", n(c.validators.nominators)], ["Blocks with a call", `${c.sample.with_non_inherent} of ${c.sample.blocks} sampled`], ["Calls to registered programs", n(c.sample.to_registered_programs)], ["Calls seen", Object.entries(c.sample.by_call).map(([k, v]) => `${k} ×${v}`).join(", ") || "none beyond the inherents"], ["Referenda", n(c.governance.referendum_count)]]} />
         </div>
         <div className="mt-5 flex items-center gap-1"><span className="label">Proposals, newest first</span><Info label="Proposals">{rule("governance")}</Info></div>
-        {c.governance.referenda.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>#</th><th>Title</th><th>State</th><th>Track</th><th>Submitted</th><th>Decided</th></tr></thead><tbody>
-          {c.governance.referenda.map((r) => <tr key={r.index}><td className="m"><Ext className="hover:underline" href={`https://vara.subsquare.io/referenda/${r.index}`}>{r.index}</Ext></td><td>{r.title ?? <span className="text-bone-3">untitled</span>}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-3" title="The title is Subsquare's, not the chain's">· Subsquare</span>}</td><td>{stateWord(r.state)}</td><td className="m">{text(r.track)}</td><td className="m">{r.submitted_block != null ? n(r.submitted_block) : "not recorded"}</td><td className="m">{r.decided_block != null ? n(r.decided_block) : "not recorded"}</td></tr>)}
-        </tbody></table></div> : <Note>No referendum is recorded in this capture.</Note>}
+        {refs.length ? <><div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>#</th><th>Title</th><th>State</th>{cols.track && <th>Track</th>}{cols.submitted && <th>Submitted</th>}{cols.decided && <th>Decided</th>}</tr></thead><tbody>
+          {shownRefs.map((r) => <tr key={r.index}><td className="m"><Ext className="hover:underline" href={`https://vara.subsquare.io/referenda/${r.index}`}>{r.index}</Ext></td><td>{r.title ?? <span className="text-bone-3">untitled</span>}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-3" title="The title is Subsquare's, not the chain's">· Subsquare</span>}</td><td>{stateWord(r.state)}</td>{cols.track && <td className="m">{text(r.track)}</td>}{cols.submitted && <td className="m">{r.submitted_block != null ? n(r.submitted_block) : "not recorded"}</td>}{cols.decided && <td className="m">{r.decided_block != null ? n(r.decided_block) : "not recorded"}</td>}</tr>)}
+        </tbody></table></div>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+          {refs.length > 10 && <button type="button" className="btn" onClick={() => setAllProposals(!allProposals)}>{allProposals ? "Show the newest 10" : `Show all ${n(refs.length)} proposals`}</button>}
+          {unfilled && <Note>{unfilled.charAt(0).toUpperCase() + unfilled.slice(1)}: not recorded for any proposal in this capture.</Note>}
+        </div></> : <Note>No referendum is recorded in this capture.</Note>}
       </Section>}
       {c && (c.bridge || c.treasury || c.supply) && <Section id="economy" title="Bridge, treasury and supply">
         {/* two readings side by side, the third across: a row label and its value need the width */}
@@ -127,7 +138,7 @@ export function ChainPage() {
           <div className="label mt-5">Networks</div>
           {networks.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>Chain</th><th>Genesis hash</th><th>RPC recorded</th><th>First seen</th></tr></thead><tbody>{networks.map((network, i) => <tr key={i}><td>{text(network.chain_name)}</td><td className="m">{text(network.genesis_hash)}</td><td className="m">{text(network.rpc_url)}</td><td className="m">{text(network.first_seen_at)}</td></tr>)}</tbody></table></div> : <Note>No recorded chain network is available.</Note>}
           <div className="label mt-5">Capture ranges</div>
-          {ranges.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>Run</th><th>From</th><th>To</th><th>State</th><th>Error</th></tr></thead><tbody>{ranges.map((range, i) => <tr key={i}><td className="m">{text(range.run_id)}</td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.from_block)}`}>{text(range.from_block)}</Link></td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.to_block)}`}>{text(range.to_block)}</Link></td><td>{text(range.state)}</td><td>{text(range.error)}</td></tr>)}</tbody></table></div> : <Note>No recorded capture ranges are available.</Note>}
+          {ranges.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>Run</th><th>From</th><th>To</th><th>State</th>{rangeError && <th>Error</th>}</tr></thead><tbody>{ranges.map((range, i) => <tr key={i}><td className="m">{text(range.run_id)}</td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.from_block)}`}>{text(range.from_block)}</Link></td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.to_block)}`}>{text(range.to_block)}</Link></td><td>{text(range.state)}</td>{rangeError && <td>{text(range.error)}</td>}</tr>)}</tbody></table></div> : <Note>No recorded capture ranges are available.</Note>}
         </>}
       </Section>
       <Section id="events" title="Events at a block">
@@ -142,6 +153,5 @@ export function ChainPage() {
         {eventRows.map((row) => <details key={text(row.event_id)} className="border-b border-border py-2"><summary className="cursor-pointer font-mono text-[13px] text-bone hover:text-bone">{text(row.pallet)}.{text(row.event_name)} <span className="text-bone-3">· event {text(row.event_index)}</span></summary><div className="mt-2"><KV rows={[["Event id", text(row.event_id)], ["Block", text(row.block_number)], ["Block hash", text(row.block_hash)], ["Block time", text(row.block_time_iso)], ["Runtime spec version", text(row.spec_version)], ["Runtime metadata hash", text(row.metadata_sha256)], ["Phase", <code className="text-[11px] [overflow-wrap:anywhere]">{JSON.stringify(row.phase)}</code>], ["Protocol message id", text(row.protocol_message_id)]]} /></div><details className="mt-2"><summary className="cursor-pointer font-mono text-[12px] text-bone-2 hover:text-bone">Event payload</summary><pre className="mt-2 overflow-x-auto rounded-sm bg-card p-3 font-mono text-[11px] text-bone-2">{JSON.stringify(row.data, null, 2)}</pre></details></details>)}
       </Section>
     </div>
-    <p className="mt-4 font-mono text-[12px] text-bone-3"><Link to="/api#sources" className="hover:text-bone hover:underline">Data sources</Link></p>
   </Shell>
 }

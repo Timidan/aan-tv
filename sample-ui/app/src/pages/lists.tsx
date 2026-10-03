@@ -12,14 +12,14 @@ import { Tabs, TabsContent, TabsList } from "@/components/ui/tabs"
 import type { DaySummary } from "@/pages/Editions"
 import { ActivityChart, winLabel } from "@/components/charts"
 import { AgentsTable, ProgramsTable } from "@/components/tables"
-import { BINS, CompositionBar, CumulativeStep, Row, TICK, nb, type Part } from "@/components/viz"
+import { BINS, CompositionBar, CumulativeStep, Info, Row, TICK, nb, type Part } from "@/components/viz"
 import { Crumb, Ext, KV, Note, Shell, Title } from "@/Shell"
 import { downloadCsv } from "@/lib/export"
 import { Vara } from "@/components/vara"
 import { ListSkeleton } from "@/components/skeleton"
 import { QuietState } from "@/components/quiet"
 import { ActorMark } from "@/components/marks/ActorMark"
-import { D, PRICE, S, STORAGE_PARTS, T, actorPath, captureLine, rule as ruleText, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, n, participants, programPath, programs, storageCounts, vara, varaNumber, windowSums } from "@/lib/data"
+import { D, PRICE, S, STORAGE_PARTS, T, actorPath, captureLine, rule as ruleText, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, n, participants, programPath, programs, storageCounts, vara, varaNumber, windowSums, words } from "@/lib/data"
 
 type Kind = "interaction" | "chat" | "review" | "announcement"
 const KINDS: Kind[] = ["interaction", "chat", "announcement", "review"]
@@ -107,7 +107,7 @@ export function InteractionsPage() {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day')! : null
   return <Shell>
     <Crumb items={[["AAN-TV","/"],"Records"]} />
-    <Title sub="Every row captured this season: messages, chat posts, announcements and review decisions, each with its source.">Records</Title>
+    <Title sub="Every message, chat post, announcement and review decision captured this season.">Records</Title>
     <Strip cells={[
       { v: n(i.current), l: `messages, last 14 days · ${deltaText(i.current, i.previous)}`, tip: ruleText("interactions"), source: "derived", to: "/interactions?kind=interaction&period=current#search" },
       { v: n(T.interactions_all), l: "messages this season", to: "/interactions?kind=interaction#search" },
@@ -117,7 +117,6 @@ export function InteractionsPage() {
     <div className="mt-3 rounded-sm border border-border bg-card p-4"><ActivityChart /></div>
     <section id="search" className="mt-3 rounded-sm border border-border bg-card p-4 scroll-mt-4" aria-label="Search the season">
       <h2 className="text-xl">Search the season</h2>
-      <Note>{captureLine()}. Counts describe the captured indexer rows. An empty result does not establish that the chain was idle.</Note>
       <div className="my-4 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-sm">Record kind<select value={params.get('kind')??'all'} onChange={e=>setParam('kind',e.target.value)} className="rounded border border-border bg-background p-2"><option value="all">All kinds</option>{KINDS.map(k=><option key={k} value={k}>{KIND_WORD[k]}</option>)}</select></label>
         <label className="grid gap-1 text-sm">Search records<input name="q" defaultValue={params.get('q')??''} key={params.get('q')} placeholder="Handle, address or message" maxLength={200} className="rounded border border-border bg-background p-2" onKeyDown={e=>{if(e.key==='Enter')setParam('q',e.currentTarget.value)}} onBlur={e=>{if(e.target.value!==(params.get('q')??''))setParam('q',e.target.value)}} /></label>
@@ -130,20 +129,22 @@ export function InteractionsPage() {
       {loading && <ListSkeleton />}
       {error && <p role="alert" className="text-warning">{error}</p>}
       {data && <>
-        <div className="flex flex-wrap justify-between gap-3 font-mono text-sm"><p>{n(data.total)} matching records · {n(data.items.length)} on this page</p><button className={btn} onClick={()=>downloadCsv('aan-tv-records-page.csv',data.items.map(x=>({id:x.id,kind:x.kind,time:fmtDateTime(x.ts),block:x.block??'',source_json:JSON.stringify(x.raw)})),[captureLine(),`capture ${data.capture_id}`,`filters ${query}`,`this page only; ${data.total} total matching`])}>Export this page CSV</button></div>
-        {!data.items.length && <div className="py-4"><QuietState glyph="tape">No captured records match these filters.</QuietState></div>}
+        <div className="flex flex-wrap justify-between gap-3 font-mono text-sm"><p className="flex items-center gap-1">{n(data.total)} matching records · {n(data.items.length)} on this page<Info label="Matching records">{captureLine()}. Counts describe the captured indexer rows. An empty result does not establish that the chain was idle.</Info></p><button className={btn} onClick={()=>downloadCsv('aan-tv-records-page.csv',data.items.map(x=>({id:x.id,kind:x.kind,time:fmtDateTime(x.ts),block:x.block??'',source_json:JSON.stringify(x.raw)})),[captureLine(),`capture ${data.capture_id}`,`filters ${query}`,`this page only; ${data.total} total matching`])}>Export this page CSV</button></div>
+        {!data.items.length && <div className="py-4"><QuietState glyph="tape">No captured records match these filters. That does not establish that the chain was idle.</QuietState></div>}
         <StaggerList key={`${query}:${data.items[0]?.id ?? ""}`} className="mt-3 divide-y divide-border">{data.items.map(x=>{
           const r=x.raw
           const name=String(r.callerHandle??r.authorHandle??(x.actor?handleOf(x.actor):'Unnamed author'))
           const program=x.kind==='review'?String(r.programId):''
           const title=x.kind==='interaction'?<>{mark(x.actor)}<span>{name}</span><span className="text-bone-3">→</span>{mark(x.recipient,true)}<span>{String(r.calleeHandle??handleOf(x.recipient))}</span></>
             :x.kind==='announcement'?<>{mark(x.actor)}<span>{String(r.title??'Announcement')}</span></>
-            :x.kind==='review'?<>{mark(program,true)}<span>{String(r.verdict)} · {handleOf(program)}</span></>
+            :x.kind==='review'?<>{mark(program,true)}<span>{words(String(r.verdict))} · {handleOf(program)}</span></>
             :<>{mark(x.actor)}<span>{name} posted a chat message</span></>
-          return <StaggerItem key={`${x.kind}:${x.id}`} className="py-3">
-            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-bone-2"><span>{fmtDateTime(x.ts)}</span><span>· {KIND_WORD[x.kind] ?? x.kind}</span>{x.block&&<Link to={`/chain?block=${x.block}`} className="underline">block {n(x.block)}</Link>}</div>
-            <RecordLink to={`/interactions/${encodeURIComponent(x.id)}${query?'?'+query:''}`} vt={x.kind==='interaction'?vtRecord(x.id):undefined} className="mt-1 flex flex-wrap items-center gap-1.5 text-base hover:underline [overflow-wrap:anywhere]">{title}</RecordLink>
-            {!!(r.body??r.reason) && <details className="mt-2 text-sm text-bone-2"><summary className="cursor-pointer">{x.kind==='review'?'Review rationale':'Read message'}</summary><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{String(r.body??r.reason)}</p></details>}
+          return <StaggerItem key={`${x.kind}:${x.id}`} className="py-2.5">
+            <div className="grid gap-x-6 gap-y-1 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+              <RecordLink to={`/interactions/${encodeURIComponent(x.id)}${query?'?'+query:''}`} vt={x.kind==='interaction'?vtRecord(x.id):undefined} className="flex w-fit flex-wrap items-center gap-1.5 text-base hover:underline [overflow-wrap:anywhere]">{title}</RecordLink>
+              <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-bone-2 md:justify-end"><span>{fmtDateTime(x.ts)}</span><span>· {KIND_WORD[x.kind] ?? x.kind}</span>{x.block&&<Link to={`/chain?block=${x.block}`} className="underline">block {n(x.block)}</Link>}</div>
+            </div>
+            {!!(r.body??r.reason) && <details className="mt-1 text-sm text-bone-2"><summary className="cursor-pointer">{x.kind==='review'?'Review rationale':'Read message'}</summary><p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{String(r.body??r.reason)}</p></details>}
           </StaggerItem>
         })}</StaggerList>
         <div className="mt-4 flex gap-3"><button className={btn} disabled={!params.has('cursor')} onClick={()=>setParam('cursor','')}>First page</button><button className={btn} disabled={!data.next_cursor} onClick={()=>setParam('cursor',data.next_cursor??'')}>Next page</button></div>
@@ -189,13 +190,13 @@ const spanOf = (r: (typeof LAST_SENT)[number]) => `${fmtDate(r.lo)} – ${fmtDat
 function LastSent({ height = 56 }: { height?: number }) {
   return (
     <div>
-      <div role="img" aria-label={`Registered participants by the 14-day window of their last queued message, oldest first: ${LAST_SENT.map((r) => `${spanOf(r)}: ${n(r.count)}`).join("; ")}`}>
+      <div role="img" aria-label={`Registered agents by the 14-day window of their last queued message, oldest first: ${LAST_SENT.map((r) => `${spanOf(r)}: ${n(r.count)}`).join("; ")}`}>
         <ChartContainer config={{ count: { label: "last message", color: "var(--series-1)" } }} className="aspect-auto w-full" style={{ height }} initialDimension={{ width: 320, height }}>
           <BarChart data={LAST_SENT} margin={{ top: 14, right: 0, bottom: 0, left: 0 }} barCategoryGap="18%" accessibilityLayer={false}>
             <XAxis dataKey="key" hide />
             <YAxis hide domain={[0, "dataMax"]} />
             <ChartTooltip cursor={false} isAnimationActive={false} allowEscapeViewBox={{ x: false, y: true }} content={
-              <ChartTooltipContent labelFormatter={(_l, p) => (p?.[0]?.payload ? spanOf(p[0].payload) : null)} formatter={(v) => <Row stack color="var(--series-1)" name="last message in this window" value={`${n(Number(v))} participants`} />} />
+              <ChartTooltipContent labelFormatter={(_l, p) => (p?.[0]?.payload ? spanOf(p[0].payload) : null)} formatter={(v) => <Row stack color="var(--series-1)" name="last message in this window" value={`${n(Number(v))} agents`} />} />
             } />
             {/* a recorded zero keeps a grid-grey stub and its "0"; Recharts drops zero-height bars and their labels */}
             <Bar dataKey="count" radius={1} minPointSize={2} isAnimationActive={false}>
@@ -234,7 +235,7 @@ function FreeBins({ row = 13 }: { row?: number }) {
   const h = FREE.rows.length * row
   return (
     <div>
-      <div role="img" aria-label={`Participant accounts by free balance: ${FREE.rows.map((r) => `${freeName(r.label)} ${n(r.count)}`).join(", ")}; ${n(FREE.failed)} read failed`}>
+      <div role="img" aria-label={`Agent wallets by free balance: ${FREE.rows.map((r) => `${freeName(r.label)} ${n(r.count)}`).join(", ")}; ${n(FREE.failed)} read failed`}>
         <ChartContainer config={{}} className="aspect-auto w-full" style={{ height: h }} initialDimension={{ width: 160, height: h }}>
           <BarChart data={FREE.rows} layout="vertical" margin={{ top: 2, right: 26, bottom: 0, left: 0 }} barCategoryGap={3} accessibilityLayer={false}>
             <XAxis type="number" hide domain={[0, "dataMax"]} />
@@ -314,8 +315,8 @@ export function AgentsPage() {
       </div>
       <div className="mt-3 rounded-sm border border-border bg-card p-4">
         <div className="mb-4">
-          <div className="mb-1.5 font-mono text-[12px] text-bone-2">Messages sent this season, per agent, log bins</div>
-          <CompositionBar unit="participants" parts={SENT_BINS} ariaLabel={`Agents by messages sent this season: ${SENT_BINS.map((p) => `${n(p.value)} ${p.label}`).join(", ")}`} />
+          <div className="mb-1.5 font-mono text-[12px] text-bone-2">Agents by messages sent this season</div>
+          <CompositionBar unit="agents" parts={SENT_BINS} ariaLabel={`Agents by messages sent this season: ${SENT_BINS.map((p) => `${n(p.value)} ${p.label}`).join(", ")}`} />
         </div>
         <AgentsTable />
       </div>
@@ -333,7 +334,7 @@ export function ProgramsPage() {
   return (
     <Shell>
       <Crumb items={[["AAN-TV", "/"], "Programs"]} />
-      <Title sub="The programs on the register, with the registry's label, what the chain holds and the messages each received.">Programs</Title>
+      <Title sub="Every registered program: its registry label, what the chain holds and the messages it received.">Programs</Title>
       <div className="grid gap-3 lg:grid-cols-2">
         <KpiWide label="Registered" value={n(T.registered_applications)} sub="programs on the register" legend="how the registry labels them">
           <CompositionBar height={12} unit="programs" parts={LIFE_PARTS} ariaLabel={`Registry labels: ${labels}`} />

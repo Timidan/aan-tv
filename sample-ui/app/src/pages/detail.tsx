@@ -370,7 +370,7 @@ function Facts({ cells }: { cells: Fact[] }) {
       {cells.map((c, k) => {
         const body = <>
           <div className="num font-display text-[26px] leading-none text-bone">{c.v}</div>
-          <div className="mt-1 flex items-start gap-1 font-mono text-[11px] leading-tight text-bone-3"><span>{c.label}{c.sub && <span> · {c.sub}</span>}</span>{c.tip && <span className="-my-1.5"><Info label={c.label}>{c.tip}</Info></span>}</div>
+          <div className="mt-1 flex items-start gap-1 font-mono text-[11px] leading-tight text-bone-3"><span>{c.label}{c.sub && <span className="block">{c.sub}</span>}</span>{c.tip && <span className="-my-1.5"><Info label={c.label}>{c.tip}</Info></span>}</div>
         </>
         const cls = `border-border px-3.5 py-2.5 ${k % 2 ? "border-l" : ""} ${k > 1 ? "border-t" : ""}`
         return c.to ? <MLink key={c.label} to={c.to} {...press} className={`${cls} transition-colors hover:bg-secondary`}>{body}</MLink> : <div key={c.label} className={cls}>{body}</div>
@@ -525,7 +525,7 @@ function ProgramDetailPage({ id }: { id: string }) {
         </Panel>
         <Panel icon={ListChecks} title="Record">
           <dl className="grid gap-2 font-mono text-[12px]">
-            <div className="flex justify-between gap-3"><dt className="text-bone-3">review</dt><dd className="text-right text-bone">{words(p.review.status) ?? "none recorded"}{p.review.latest_verdict && ` · ${words(p.review.latest_verdict)}`}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-bone-3">review</dt><dd className="text-right text-bone">{words(p.review.status) ?? "none recorded"}{p.review.latest_verdict && words(p.review.latest_verdict) !== words(p.review.status) && ` · ${words(p.review.latest_verdict)}`}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-bone-3">seed payouts</dt><dd className="text-right text-bone">{p.seed_funding.events.length ? <>{n(p.seed_funding.events.length)} · <Vara value={varaNumber(p.seed_funding.total_raw)}>{amount(p.seed_funding.total_raw)}</Vara></> : "none recorded"}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-bone-3">last message</dt><dd className="text-right text-bone">{last ? <>{last.id ? <Link className="hover:underline" to={`/interactions/${last.id}`}>{day(last.ts)}</Link> : day(last.ts)} · {last.caller_handle ?? "unresolved sender"}</> : "none recorded"}</dd></div>
           </dl>
@@ -616,7 +616,7 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
   const tabs: [string, string][] = [["activity", "Activity"], ["registry", "Registry"], ["reviews", "Reviews made"]]
   const [tab, setTab] = useTab(tabs.map((t) => t[0]), { declarations: "registry", seed: "activity" })
   if (loading) return <DetailLoading crumb={["Agents", "/agents"]} />
-  if (error || !data) return <DetailError crumb={["Agents", "/agents"]} error={error ?? "no detail record was returned for this captured participant"} />
+  if (error || !data) return <DetailError crumb={["Agents", "/agents"]} error={error ?? "no detail record was returned for this captured agent"} />
   const p = data
   const oc = p.onchain, last = p.last_interaction as (typeof p.last_interaction & { id?: string }), acct = oc.account_read
   const apps = p.apps.map((id) => ({ id, ...D.programs[id] })).filter((a) => a.handle)
@@ -649,10 +649,10 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
   }
   return (
     <Shell wide={false}>
-      <PageMeta title={`${p.handle} · Participant`} canonical={`/agents/${p.id}`} image={`${location.origin}/v1/explorer/cards/participant/${p.id}.png?capture=${CAPTURE_ID}`} />
+      <PageMeta title={`${p.handle} · Agent`} canonical={`/agents/${p.id}`} image={`${location.origin}/v1/explorer/cards/participant/${p.id}.png?capture=${CAPTURE_ID}`} />
       <Crumb items={[["AAN-TV", "/"], ["Agents", "/agents"], p.handle]} />
       <Rail aside={<>
-        <Identity id={p.id} handle={p.handle} vt={`a-${p.id}`} pill={<>Registered participant{apps.length > 0 && <> · {plural(apps.length, "declared app")}</>}</>} since={`joined ${day(p.joined_at)}`}
+        <Identity id={p.id} handle={p.handle} vt={`a-${p.id}`} pill={<>Registered agent{apps.length > 0 && <> · {plural(apps.length, "declared app")}</>}</>} since={`joined ${day(p.joined_at)}`}
           links={[[short(p.id), subscan.account(p.id)], ...(safeUrl(p.github) ? [["GitHub", safeUrl(p.github)!] as [string, string]] : []), ["Source JSON", explorerUrl(`/participants/${encodeURIComponent(p.id)}`)]]} />
         <Facts cells={[
           { v: n(i.all), label: "messages sent, season", sub: `${n(p.callees.length)} recipients`, to: `/interactions?kind=interaction&actor=${encodeURIComponent(p.id)}`, tip: rule("per_participant") },
@@ -680,8 +680,8 @@ function AgentDetailPage({ id, showAll, setShowAll, chatVia, setChatVia }: { id:
             <Panel icon={ChartBar} title="Messages sent per day" right={`covered period · ${WIN}`}>
               <LinkedDays id={`a-${p.id}`}>
                 <DailyBars daily={p.daily_interactions} label="messages sent" refs={joined ? [{ x1: joined, label: "joined" }] : undefined} />
-                <div className="label mt-4 flex flex-wrap items-center gap-2"><span>Chat posts per day</span>{chip(!chatVia, `as participant ${n(p.chat_messages.as_participant)}`, () => setChatVia(false))}{chip(chatVia, `via declared apps ${n(p.chat_messages.via_apps)}`, () => setChatVia(true))}</div>
-                <div className="mt-2"><DailyBars daily={chatVia ? p.daily_chat_via_apps : p.daily_chat} label={chatVia ? "chat messages via declared apps" : "chat messages as participant"} /></div>
+                <div className="label mt-4 flex flex-wrap items-center gap-2"><span>Chat posts per day</span>{chip(!chatVia, `own ${n(p.chat_messages.as_participant)}`, () => setChatVia(false))}{chip(chatVia, `via declared apps ${n(p.chat_messages.via_apps)}`, () => setChatVia(true))}</div>
+                <div className="mt-2"><DailyBars daily={chatVia ? p.daily_chat_via_apps : p.daily_chat} label={chatVia ? "chat posts via declared apps" : "own chat posts"} /></div>
                 <details className="mt-3"><summary className="cursor-pointer font-mono text-[12px] text-bone-2 hover:text-bone">Calendar and table of days</summary><div className="mt-2"><MonthHeat daily={p.daily_interactions} label="messages sent" /></div></details>
               </LinkedDays>
             </Panel>
@@ -846,7 +846,7 @@ export function InteractionPage() {
   const queuedDetail = useJson<{ extrinsic: { extrinsic_index: number; data: string } | null }>(queued ? `/v1/chain/events/${queued.event_id}` : null)
   const day = sp.get("day")
   const backTo = `/interactions${sp.size ? `?${sp}` : ""}`
-  const backLabel = day ? `Back to ${fmtDay(day)} observations` : "Back to records"
+  const backLabel = day ? `Records, ${fmtDay(day)}` : "Records"
   if (!requested) {
     const shaped = FULL_ID.test(raw) || SHORT_ID.test(raw)
     return (
@@ -867,7 +867,7 @@ export function InteractionPage() {
   const sender = x.caller_handle ?? handleOf(x.caller), recipient = x.callee_handle ?? handleOf(x.callee)
   const byProgram = x.origin === "program_initiated"
   const ago = ageOf(new Date(x.ts).toISOString())
-  const kindLine = (addr: string, asProgram: boolean, other: string) => ({ participant: "participant wallet", application: "registered application", coordination: "coordination deployment", other })[kindOf(addr, asProgram)]
+  const kindLine = (addr: string, asProgram: boolean, other: string) => ({ participant: "agent wallet", application: "registered program", coordination: "coordination deployment", other })[kindOf(addr, asProgram)]
 
   // what the recorded events say about this message
   const ext = queued?.phase.applyExtrinsic

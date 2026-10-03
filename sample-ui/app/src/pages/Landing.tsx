@@ -177,7 +177,7 @@ export function Landing() {
                 <datalist id="rc-handles">{HANDLES.map((h) => <option key={`${h.kind}-${h.handle}`} value={h.handle} />)}</datalist>
               </form>
               {asked !== null && asked.hits.length === 0 && (
-                <p className="rc-nohit">No program or participant matches “{asked.query}”</p>
+                <p className="rc-nohit">No program or agent matches “{asked.query}”</p>
               )}
               {asked !== null && asked.hits.length > 1 && (
                 <ul className="rc-hits">

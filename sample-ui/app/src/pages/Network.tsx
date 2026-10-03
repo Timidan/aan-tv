@@ -98,7 +98,7 @@ export function NetworkPage() {
               <div className="mt-1 text-bone">
                 {dot([
                   nb(`${n(apps + parts - accAbsent - accFailed)} of ${n(apps + parts)} present`),
-                  `${nb(`${n(accAbsent)} no account entry`)} ${nb(`(${n(T.programs_account_missing as number)} program, ${n(T.participants_account_missing as number)} participant)`)}`,
+                  `${nb(`${n(accAbsent)} no account entry`)} ${nb(`(${n(T.programs_account_missing as number)} program, ${n(T.participants_account_missing as number)} agent)`)}`,
                   ...(accFailed > 0 ? [nb(`${n(accFailed)} Read failed`)] : []),
                 ])}
               </div>
@@ -121,7 +121,7 @@ export function NetworkPage() {
               <h2 className={`${TITLE} flex items-center gap-1`}><Database {...TITLE_ICON} />Programs and agents<Info label="Programs and agents">Registry status is the registry's own label, not something AAN-TV observed. Messages received is the season's count of rows naming the program as recipient, and 14 d is the same count in the current window {winLabel(D.windows.current)}. Every column with its own rule is on the Programs and Agents pages.</Info></h2>
               <TabsList className="h-7 rounded-md bg-secondary p-0.5 group-data-[orientation=horizontal]/tabs:h-7">
                 <TabsTrigger value="programs" className="h-6 px-3 font-mono text-[12px] data-[state=active]:bg-card">Programs · {n(apps)}</TabsTrigger>
-                <TabsTrigger value="agents" className="h-6 px-3 font-mono text-[12px] data-[state=active]:bg-card">Participants · {n(parts)}</TabsTrigger>
+                <TabsTrigger value="agents" className="h-6 px-3 font-mono text-[12px] data-[state=active]:bg-card">Agents · {n(parts)}</TabsTrigger>
               </TabsList>
             </div>
             <TabsContent value="programs" className="mt-1"><ProgramsTable compact /></TabsContent>
