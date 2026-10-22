@@ -109,10 +109,12 @@ function blockTime(value: { toString: () => string }): string | null {
 export async function captureChainRange(input: CaptureChainRangeInput): Promise<ChainCaptureReport> {
   const options = validateInput(input);
   const started_at = isoNow();
-  const provider = new WsProvider(options.rpc_url);
-  // @polkadot/api's WsProvider declaration is not exact-optional-property compatible.
-  const api = await ApiPromise.create({ provider: provider as never });
+  // The database first: opening it runs the integrity check, which on a large database outlasts an idle RPC connection.
   const database = await openEvidenceWriter(options.database_path, 'existing');
+  const provider = new WsProvider(options.rpc_url);
+  let api: ApiPromise;
+  // @polkadot/api's WsProvider declaration is not exact-optional-property compatible.
+  try { api = await ApiPromise.create({ provider: provider as never }); } catch (error) { database.close(); throw error; }
   try {
     const genesis_hash = api.genesisHash.toHex();
     const chain_name = (await api.rpc.system.chain()).toString();
