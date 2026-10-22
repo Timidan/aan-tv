@@ -105,7 +105,7 @@ describe('T07 explanation migration', () => {
     const databasePath = join(root, 'evidence.db');
 
     const report = await migrateEvidenceDatabase(databasePath);
-    expect(report.schema_version).toBe(12);
+    expect(report.schema_version).toBe(14);
 
     const database = new Database(databasePath, { readonly: true });
     try {
@@ -124,6 +124,8 @@ describe('T07 explanation migration', () => {
         { version: 10, name: 'explorer-captures' },
         { version: 11, name: 'chain-evidence' },
         { version: 12, name: 'capture-disputes' },
+        { version: 13, name: 'chain-calls' },
+        { version: 14, name: 'explorer-editions' },
       ]);
       expect(database.prepare([
         "select name from sqlite_master where type = 'table'",

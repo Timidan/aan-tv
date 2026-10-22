@@ -1,19 +1,40 @@
+import { daySummary } from './day-summary.js';
+import { readEdition } from './editions.js';
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { setImmediate } from 'node:timers/promises';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type Database from 'better-sqlite3';
+import { Type } from '@sinclair/typebox';
+import { Value } from '@sinclair/typebox/value';
 import { openEvidenceReader } from '../evidence/database.js';
 import { ApiProblem } from '../api/errors.js';
 import { sendCanonicalJson } from '../api/cache.js';
+import { BoundedLruCache } from '../api/lru.js';
 import { stringQuery } from '../api/routes/shared.js';
 import { registerCardRoutes } from './cards.js';
 import { registerShellRoutes } from './shell.js';
 import { ExplorerSchema, TABLES, type Snapshot } from './store.js';
 
 type Capture = { id: string; captured_at: string; imported_at: string; raw_directory: string; derived_json: string };
-export async function registerExplorerRoutes(server: FastifyInstance, databasePath: string, shell?: { web_root?: string; public_base_url: string }): Promise<Database.Database> {
+const captureId = Type.String({ pattern: '^capture_[a-f0-9]{64}$' });
+const CorrectionsSchema = Type.Object({
+  schema_version: Type.Literal(1),
+  items: Type.Array(Type.Object({
+    id: Type.String({ minLength: 1 }), published_at: Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$' }),
+    captures: Type.Array(captureId), summary: Type.String({ minLength: 1 }), replacement_capture: Type.Union([captureId, Type.Null()]),
+  }, { additionalProperties: false })),
+}, { additionalProperties: false });
+
+export async function registerExplorerRoutes(server: FastifyInstance, databasePath: string, shell?: { web_root?: string; public_base_url: string; corrections_path?: string }): Promise<Database.Database> {
   const db = await openEvidenceReader(databasePath);
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='explorer_records_visible'").get()) {
+    db.close();
+    throw new Error('Explorer records index missing: run index-records --root PATH before serving.');
+  }
   server.addHook('onClose', async () => { db.close(); });
+  const totals = new BoundedLruCache<string, number>(256);
+  const feedTotals = new BoundedLruCache<string, Snapshot['totals']>(64);
   const invalid = (message: string): never => { throw new ApiProblem(400, 'invalid-request', message); };
   const select = (q: Record<string, string>) => {
     if (q.capture && !/^capture_[a-f0-9]{64}$/.test(q.capture)) invalid('Invalid capture id');
@@ -24,9 +45,20 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
     return row;
   };
   const captureQuery = (request: FastifyRequest) => stringQuery(request, new Set(['capture']));
-  registerCardRoutes(server, select, join(dirname(databasePath), 'cards'));
-  if (shell?.web_root) registerShellRoutes(server, select, { web_root: shell.web_root, public_base_url: shell.public_base_url });
+  const edition = (id: string) => readEdition(db, id);
+  registerCardRoutes(server, select, join(dirname(databasePath), 'cards'), edition);
+  if (shell?.web_root) registerShellRoutes(server, select, { web_root: shell.web_root, public_base_url: shell.public_base_url }, edition);
   const cachePolicy = (q: Record<string, string>) => q.capture ? 'immutable' as const : 'mutable' as const;
+  server.get('/v1/explorer/edition', (req, reply) => {
+    const q = captureQuery(req), c = select(q), body = edition(c.id);
+    if (!body) throw new ApiProblem(404, 'not-found', 'Edition has not been generated for this capture.');
+    return sendCanonicalJson(req, reply, body, cachePolicy(q));
+  });
+  server.get('/v1/explorer/editions', (req, reply) => {
+    stringQuery(req, new Set());
+    const items = db.prepare("SELECT e.capture_id, e.number, json_extract(e.body_json,'$.day') AS day, json_extract(e.body_json,'$.title') AS title, c.captured_at FROM explorer_editions e JOIN explorer_captures c ON c.id=e.capture_id ORDER BY c.captured_at DESC, c.id DESC").all();
+    return sendCanonicalJson(req, reply, { schema_version: 1, items }, 'none');
+  });
   server.get('/v1/explorer/schema', (req, reply) => {
     stringQuery(req, new Set());
     return sendCanonicalJson(req, reply, ExplorerSchema, 'mutable');
@@ -52,6 +84,30 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
       if(review) {delete review.decisions;delete review.comments;}
     }
     return sendCanonicalJson(req, reply, data, cachePolicy(q));
+  });
+  server.get('/v1/explorer/coverage', (req, reply) => {
+    const q = captureQuery(req), c = select(q), data = JSON.parse(c.derived_json) as Snapshot;
+    const window = data.windows.current;
+    const counts = db.prepare(`WITH messages AS (
+      SELECT r.block,
+        EXISTS(SELECT 1 FROM chain_blocks b WHERE b.block_number=r.block) AS recorded,
+        EXISTS(SELECT 1 FROM chain_events e JOIN chain_blocks b ON b.block_hash=e.block_hash
+          JOIN chain_extrinsics x ON x.block_hash=e.block_hash AND x.extrinsic_index=json_extract(e.phase_json,'$.applyExtrinsic')
+          WHERE e.protocol_message_id=substr(r.id,13) AND e.pallet='gear' AND e.event_name='MessageQueued'
+            AND b.block_number=r.block AND x.call_json IS NOT NULL) AS decoded
+      FROM explorer_records r WHERE r.capture_id=? AND r.kind='interaction' AND r.ts>=? AND r.ts<?
+    ) SELECT count(DISTINCT block) AS message_blocks, count(DISTINCT CASE WHEN recorded THEN block END) AS recorded_blocks,
+      count(*) AS messages, coalesce(sum(decoded),0) AS messages_with_decoded_call,
+      coalesce(sum(NOT recorded),0) AS block_not_recorded, coalesce(sum(recorded AND NOT decoded),0) AS call_not_decoded
+      FROM messages`).get(c.id, Date.parse(window.start), Date.parse(window.end)) as Record<string, number>;
+    const eth = data.vara_eth as { available?: boolean; block?: { number: number; hash: string; timestamp: number }; router?: string; wvara?: { address: string } } | undefined;
+    const source = data.sources.vara_eth as { endpoint?: string } | undefined;
+    return sendCanonicalJson(req, reply, {
+      schema_version: 1, capture_id: c.id, season_id: data.season_id, window,
+      registry: { programs: Object.keys(data.programs).length, agents: Object.keys(data.participants).length },
+      chain: { message_blocks: counts.message_blocks, recorded_blocks: counts.recorded_blocks, missing_blocks: counts.message_blocks! - counts.recorded_blocks!, messages: counts.messages, messages_with_decoded_call: counts.messages_with_decoded_call, undecoded: { block_not_recorded: counts.block_not_recorded, call_not_decoded: counts.call_not_decoded } },
+      vara_eth: { available: eth?.available === true, source: source?.endpoint ?? null, block: eth?.block ?? null, router: eth?.router ?? null, wrapped_vara: eth?.wvara?.address ?? null, scope: 'aggregate Router and wrapped VARA readings at Ethereum finalized block', per_operation_history: false },
+    }, 'none');
   });
   for (const entity of ['programs', 'participants']) server.get(`/v1/explorer/${entity}/:id`, (req, reply) => {
     const q = captureQuery(req); const c = select(q);
@@ -106,8 +162,42 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
   server.get('/v1/explorer/captures', (req, reply) => {
     stringQuery(req, new Set());
     const current = (db.prepare('SELECT capture_id FROM explorer_current WHERE singleton=1').get() as { capture_id: string } | undefined)?.capture_id ?? null;
-    const items = db.prepare('SELECT id AS capture_id, captured_at, imported_at FROM explorer_captures ORDER BY captured_at DESC LIMIT 400').all();
+    const items = db.prepare('SELECT id AS capture_id, captured_at, imported_at FROM explorer_captures ORDER BY captured_at DESC').all();
     return sendCanonicalJson(req, reply, { schema_version: 3, current, items }, 'none');
+  });
+  server.get('/v1/explorer/corrections', async (req, reply) => {
+    stringQuery(req, new Set());
+    let document: unknown = { schema_version: 1, items: [] };
+    try {
+      if (shell?.corrections_path) document = JSON.parse(await readFile(shell.corrections_path, 'utf8'));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new ApiProblem(500, 'internal-error', 'Explorer corrections file could not be read.');
+    }
+    if (!Value.Check(CorrectionsSchema, document) || document.items.some(item => !Number.isFinite(Date.parse(item.published_at)))) throw new ApiProblem(500, 'internal-error', 'Explorer corrections file is invalid.');
+    document.items.sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
+    return sendCanonicalJson(req, reply, document, 'none');
+  });
+  if (shell) server.get('/v1/explorer/feed.json', async (req, reply) => {
+    stringQuery(req, new Set());
+    const captures = db.prepare('SELECT id, captured_at FROM explorer_captures ORDER BY captured_at DESC LIMIT 50').all() as { id: string; captured_at: string }[];
+    const items = [];
+    for (const c of captures) {
+      const stored = edition(c.id);
+      let counts = feedTotals.get(c.id);
+      if (!stored && !counts) {
+        await setImmediate();
+        const row = db.prepare("SELECT json_extract(derived_json, '$.totals') AS totals FROM explorer_captures WHERE id=?").get(c.id) as { totals: string };
+        counts = JSON.parse(row.totals) as Snapshot['totals'];
+        feedTotals.set(c.id, counts);
+      }
+      items.push({
+        id: c.id, date_published: c.captured_at, url: `${shell.public_base_url}/editions?capture=${c.id}`,
+        ...(stored ? { title: stored.title } : {}),
+        content_text: stored?.lede ?? `Messages recorded: ${counts!.interactions_all}. Programs registered: ${counts!.registered_applications}. Agents registered: ${counts!.registered_participants}.`,
+        _aan: { capture_id: c.id, catalog: `${shell.public_base_url}/v1/explorer/catalog?capture=${c.id}`, inputs: `${shell.public_base_url}/v1/explorer/download/inputs.tar.gz?capture=${c.id}` },
+      });
+    }
+    return sendCanonicalJson(req, reply, { version: 'https://jsonfeed.org/version/1.1', title: 'AAN-TV Editions', home_page_url: `${shell.public_base_url}/editions`, feed_url: `${shell.public_base_url}/v1/explorer/feed.json`, items }, 'mutable', 'application/feed+json; charset=utf-8');
   });
   server.get('/v1/explorer/records', (req, reply) => {
     const allowed = ['capture', 'kind', 'day', 'from', 'to', 'period', 'q', 'actor', 'recipient', 'cursor', 'limit'];
@@ -142,7 +232,12 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
       add(sql, Date.parse(value));
     }
     if (from && to && Date.parse(from) >= Date.parse(to)) invalid('Range must have from < to');
-    const total = (db.prepare(`SELECT count(*) AS n FROM explorer_records WHERE ${conditions.join(' AND ')}`).get(...args) as { n: number }).n;
+    const totalKey = JSON.stringify([conditions, args]);
+    let total = totals.get(totalKey);
+    if (total === undefined) {
+      total = (db.prepare(`SELECT count(*) AS n FROM explorer_records WHERE ${conditions.join(' AND ')}`).get(...args) as { n: number }).n;
+      totals.set(totalKey, total);
+    }
     if (q.cursor) {
       try {
         const cursor = JSON.parse(Buffer.from(q.cursor, 'base64url').toString()) as { capture: string; ts: number; kind: string; id: string };
@@ -151,7 +246,8 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
         args.push(cursor.ts, cursor.ts, cursor.kind, cursor.kind, cursor.id);
       } catch { invalid('Invalid cursor'); }
     }
-    const rows = db.prepare(`SELECT kind,id,ts,block,actor,recipient,body_json FROM explorer_records WHERE ${conditions.join(' AND ')} ORDER BY ts DESC,kind,id LIMIT ?`).all(...args, limit + 1) as Array<{kind:string;id:string;ts:number;body_json:string}>;
+    const index = q.actor ? ' INDEXED BY explorer_records_actor' : q.recipient ? ' INDEXED BY explorer_records_recipient' : q.q ? ' INDEXED BY explorer_records_visible' : '';
+    const rows = total === 0 ? [] : db.prepare(`SELECT kind,id,ts,block,actor,recipient,body_json FROM explorer_records${index} WHERE ${conditions.join(' AND ')} ORDER BY ts DESC,kind,id LIMIT ?`).all(...args, limit + 1) as Array<{kind:string;id:string;ts:number;body_json:string}>;
     const more = rows.length > limit;
     const page = rows.slice(0,limit);
     const last = page.at(-1);
@@ -163,15 +259,7 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
     const q = stringQuery(req, new Set(['capture', 'day'])); const c = select(q);
     const day = q.day ?? '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)) || new Date(day).toISOString().slice(0, 10) !== day) invalid('Invalid UTC day');
-    const from = Date.parse(day), to = from + 86400000;
-    const totals = db.prepare("SELECT count(*) AS messages, count(DISTINCT actor) AS distinct_senders, count(DISTINCT recipient) AS distinct_recipients FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<?").get(c.id, from, to) as { messages: number; distinct_senders: number; distinct_recipients: number };
-    const kinds = db.prepare("SELECT kind, count(*) AS n FROM explorer_records WHERE capture_id=? AND ts>=? AND ts<? AND coalesce(json_extract(body_json, '$.hidden'), 0) = 0 AND coalesce(json_extract(body_json, '$.tombstoned'), 0) = 0 GROUP BY kind").all(c.id, from, to) as { kind: string; n: number }[];
-    const recipients = db.prepare("SELECT recipient AS id, count(*) AS messages, count(DISTINCT actor) AS senders FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<? GROUP BY recipient ORDER BY recipient").all(c.id, from, to);
-    const senders = db.prepare("SELECT actor AS id, count(*) AS messages, count(DISTINCT recipient) AS recipients FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<? GROUP BY actor ORDER BY actor").all(c.id, from, to);
-    // The day's shape by UTC hour, index 0 = 00:00-00:59; an hour with no message is a recorded zero, so all 24 are sent.
-    const by_hour = Array<number>(24).fill(0);
-    for (const row of db.prepare("SELECT CAST(strftime('%H', ts/1000, 'unixepoch') AS INTEGER) AS hour, count(*) AS n FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<? GROUP BY hour").all(c.id, from, to) as { hour: number; n: number }[]) by_hour[row.hour] = row.n;
-    return sendCanonicalJson(req, reply, { capture_id: c.id, day, ...totals, by_kind: Object.fromEntries(kinds.map((k) => [k.kind, k.n])), by_hour, recipients, senders }, cachePolicy(q));
+    return sendCanonicalJson(req, reply, daySummary(db, c.id, day), cachePolicy(q));
   });
   server.get('/v1/explorer/records/:id', (req, reply) => {
     const q = captureQuery(req); const c = select(q);

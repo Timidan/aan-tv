@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -28,6 +28,7 @@ const program = '0x' + 'b'.repeat(64);
 async function evidence(root: string): Promise<string> {
   const path = join(root, 'evidence.sqlite');
   const database = await openEvidenceWriter(path);
+  database.exec(await readFile(new URL('../../scripts/explorer-records-index.sql', import.meta.url), 'utf8'));
   try {
     database.prepare('insert into explorer_captures values (?, ?, ?, ?, ?)').run(capture, '2026-09-16T02:44:35+00:00', '2026-09-16T02:45:00.000Z', root, JSON.stringify({
       capture: { boundary: '2026-09-16T02:44:35+00:00' }, participants: {},
@@ -35,6 +36,7 @@ async function evidence(root: string): Promise<string> {
       programs: { [program]: { handle: 'HY4 Predict App', registered_at: 1779580800000, interactions_in: { all: 34, current: 0 }, callers_total: 3 } },
     }));
     database.prepare('insert into explorer_current values (1, ?)').run(capture);
+    database.prepare('INSERT INTO explorer_editions VALUES(?,?,?,?,?)').run(capture, 1, 'edition-1', '2026-10-22T00:00:00Z', JSON.stringify({ title: 'Tuesday 15 Sept 2026', captured_at: '2026-09-16T02:44:35+00:00', lede: 'Frozen edition wording from storage.' }));
   } finally { database.close(); }
   return path;
 }
@@ -60,6 +62,7 @@ test('serves the app shell with the page link-preview tags, and only when a web 
     const edition = await server.inject('/editions');
     expect(edition.body).toContain(`<meta property="og:image" content="https://aan.tv/v1/explorer/cards/edition.png?capture=${capture}" />`);
     expect(edition.body).toContain('<title>Edition · Tuesday 15 Sept 2026 · AAN-TV</title>');
+    expect(edition.body).toContain('content="Frozen edition wording from storage."');
 
     // An unknown key is the app's own not-found page, served with the default tags.
     const unknown = await server.inject('/agents/nobody');

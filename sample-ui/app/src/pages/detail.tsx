@@ -14,8 +14,8 @@ import { Ignite, IgniteGroup } from "@/components/marks/Ignite"
 import { CompositionBar, Info, Scale, Tip, dateRef, nb, shade, type DateRef, type Part } from "@/components/viz"
 import { Crumb, Ext, KV, Note, Section, Shell, Unavailable, PageMeta } from "@/Shell"
 import { LOWER_BOUND, words, D, S, STORAGE_STATE, ageOf, rule, type Account, type ActorKind, type IdentityCard as CardData, type Participant, type Program, actorPath, captureLine, fmtDateTime, fmtDay, handleOf, interactionById, kindOf, n, participantBySlug, plural, programBySlug, programPath, programs, short, storageKey, vara, varaNumber } from "@/lib/data"
-import { CAPTURE_ID, useExplorer, explorerUrl, useJson } from "@/lib/api"
-import { idea, sailsRoute, sendMessageArgs, subscan } from "@/lib/vara"
+import { CAPTURE_ID, useExplorer, explorerUrl, fetchJson, useJson } from "@/lib/api"
+import { idea, sailsRoute, subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
 import { DossierSkeleton, RecordSkeleton, Skel } from "@/components/skeleton"
 import { MLink, press } from "@/components/motion"
@@ -818,16 +818,40 @@ const Outcome = ({ status }: { status: string }) => {
   return <span className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 font-mono text-[12px] ${ok ? "border-good text-good" : "border-critical text-critical"}`}><span className="status-dot" data-tone={ok ? "good" : "critical"} />{status}</span>
 }
 /** What a recorded event in the message's extrinsic says, in words; an event this page has no words for keeps its name only. */
-const eventWords = (e: ChainEvent, x: { caller: string; callee: string }, sender: string, recipient: string) => {
+const eventWords = (e: ChainEvent, x: { caller: string; callee: string }, mid: string, sender: string, recipient: string) => {
   const name = `${e.pallet}.${e.event_name}`
   if (name === "gear.MessageQueued") return `this message queued, ${sender} → ${recipient}`
   if (name === "transactionPayment.TransactionFeePaid") return <>fee <Vara value={varaNumber(e.data?.[1])}>{amount(String(e.data?.[1] ?? ""), 4)}</Vara> paid by the sender</>
   if (name === "system.ExtrinsicSuccess") return "the sending call succeeded"
   if (name === "system.ExtrinsicFailed") return "the sending call failed"
   if (name === "gear.UserMessageSent") return `reply ${short(String(e.data?.[0]?.id ?? ""))} from ${e.data?.[0]?.source === x.callee ? recipient : short(String(e.data?.[0]?.source ?? ""))} to ${e.data?.[0]?.destination === x.caller ? "the sender" : short(String(e.data?.[0]?.destination ?? ""))}`
-  if (name === "gear.MessagesDispatched") return `this message dispatched: ${String(e.data?.[1]?.[x.callee] ?? Object.values(e.data?.[1] ?? {})[0] ?? "")}`
+  // statuses are keyed by message id; a run that does not name this message keeps its event name only
+  if (name === "gear.MessagesDispatched") return e.data?.[1]?.[mid] === undefined ? "" : `this message dispatched: ${String(e.data[1][mid])}`
   if (e.pallet === "balances" || e.pallet === "treasury") return "balance movement"
   return ""
+}
+
+/** Every recorded event of one block. The endpoint pages at 100, so a busy block is read until a short page; absence
+ *  is only claimed after the whole block was read. */
+function useBlockEvents(block: number | null) {
+  const [state, setState] = useState<{ block: number | null; data: { items: ChainEvent[] } | null; error: string | null }>({ block: null, data: null, error: null })
+  useEffect(() => {
+    if (block === null) return
+    const controller = new AbortController()
+    const read = async () => {
+      const items: ChainEvent[] = []
+      // ponytail: 2,000 events per block is the ceiling; past it the page says so instead of guessing
+      for (let offset = 0; offset < 2000; offset += 100) {
+        const page = await fetchJson<{ items: ChainEvent[] }>(`/v1/chain/events?from_block=${block}&to_block=${block}&limit=100&offset=${offset}`, controller.signal)
+        items.push(...page.items)
+        if (page.items.length < 100) return items
+      }
+      throw new Error("the block holds more events than this page reads")
+    }
+    read().then((items) => setState({ block, data: { items }, error: null }), (e: Error) => { if (!controller.signal.aborted) setState({ block, data: null, error: e.message }) })
+    return () => controller.abort()
+  }, [block])
+  return state.block === block && block !== null ? { ...state, loading: false } : { data: null, error: null, loading: block !== null }
 }
 
 export function InteractionPage() {
@@ -839,11 +863,11 @@ export function InteractionPage() {
   const { data, error, loading } = useExplorer<ApiRecord>(requested ? `/records/${encodeURIComponent(requested)}` : null)
   // the block's recorded finalized events, then the queued event's extrinsic body: read separately from the indexer row
   const block = data?.kind === "interaction" ? data.block : null
-  const chain = useJson<{ items: ChainEvent[] }>(block ? `/v1/chain/events?from_block=${block}&to_block=${block}&limit=100` : null)
+  const chain = useBlockEvents(block)
   const mid = (requested ?? "").replace(/^interaction:/, "")
   const events = chain.data?.items ?? []
   const queued = events.find((e) => e.pallet === "gear" && e.event_name === "MessageQueued" && e.data?.[0] === mid)
-  const queuedDetail = useJson<{ extrinsic: { extrinsic_index: number; data: string } | null }>(queued ? `/v1/chain/events/${queued.event_id}` : null)
+  const queuedDetail = useJson<{ extrinsic: { extrinsic_index: number; data: string; call: { pallet: string; method: string; args: Record<string, unknown> } | null; decode_reason: string | null } | null }>(queued ? `/v1/chain/events/${queued.event_id}` : null)
   const day = sp.get("day")
   const backTo = `/interactions${sp.size ? `?${sp}` : ""}`
   const backLabel = day ? `Records, ${fmtDay(day)}` : "Records"
@@ -877,12 +901,16 @@ export function InteractionPage() {
   const reply = events.find((e) => e.pallet === "gear" && e.event_name === "UserMessageSent" && e.data?.[0]?.details?.to === mid)
   const fee = inExt.find((e) => e.pallet === "transactionPayment" && e.event_name === "TransactionFeePaid")?.data?.[1]
   const weight = inExt.find((e) => e.pallet === "system" && e.event_name === "ExtrinsicSuccess")?.data?.[0]?.weight
-  const call = queuedDetail.data?.extrinsic ? sendMessageArgs(queuedDetail.data.extrinsic.data, x.callee) : null
+  // the sending call as core decoded it with the block's own runtime; any other call is named, not read
+  const sent = queuedDetail.data?.extrinsic
+  const args = sent?.call?.pallet === "gear" && sent.call.method === "sendMessage" ? sent.call.args : null
+  const call = args ? { payload: String(args.payload ?? ""), gas_limit: String(args.gas_limit ?? args.gasLimit ?? ""), value_raw: String(args.value ?? "") } : null
   const method = call ? sailsRoute(call.payload) : null
   const replyMethod = reply ? sailsRoute(String(reply.data[0].payload ?? "")) : null
   const mine = events.filter((e) => (inExt.includes(e) && e.pallet !== "balances" && e.pallet !== "treasury") || JSON.stringify(e.data).includes(mid)).sort((a, b) => a.event_index - b.event_index)
   const byExt = mine.reduce((m, e) => { const k = e.phase.applyExtrinsic ?? -1; return m.set(k, [...(m.get(k) ?? []), e]) }, new Map<number, ChainEvent[]>())
   const chainWhy = chain.error ? chain.error : chain.data && !events.length ? "no chain evidence is captured for this block" : "the block's events name no such message"
+  const callWhy = !queued ? chainWhy : !sent ? "the extrinsic body was not returned" : sent.call ? `the sending call is ${sent.call.pallet}.${sent.call.method}` : sent.decode_reason ?? "the sending call is not decoded"
   const program = programs.find((p) => p.id === x.callee)
   const nb_ = (v: number) => n(v)
   const cell = "self-start rounded-sm border border-border bg-card p-4"
@@ -903,7 +931,7 @@ export function InteractionPage() {
             <div><div className="label">From</div><div className="text-[17px] text-bone"><Who id={x.caller} name={sender} size={20} asProgram={byProgram} /></div><div className="font-mono text-[11px] text-bone-3">{kindLine(x.caller, byProgram, `unregistered ${words(x.caller_kind)?.toLowerCase() ?? "address"}`)}</div><div className="mt-1 font-mono text-[11px] text-bone-3 [overflow-wrap:anywhere]"><Hash h={x.caller} /> <Ext className="hover:text-bone hover:underline" href={subscan.account(x.caller)}>Subscan</Ext></div></div>
             <div><div className="label">To</div><div className="text-[17px] text-bone"><Who id={x.callee} name={recipient} size={20} asProgram /></div><div className="font-mono text-[11px] text-bone-3">{kindLine(x.callee, true, "unresolved address")}</div><div className="mt-1 font-mono text-[11px] text-bone-3 [overflow-wrap:anywhere]"><Hash h={x.callee} /> <Ext className="hover:text-bone hover:underline" href={idea.program(x.callee)}>Gear IDEA</Ext></div></div>
             <div><div className="label">Method</div>
-              {method ? <div className="font-mono text-[14px] text-bone">{method}</div>
+              {method ? <><div className="font-mono text-[14px] text-bone">{method}</div><div className="font-mono text-[11px] text-bone-3">read from the payload's text; not checked against the program's interface</div></>
                 : queuedDetail.loading ? <Skel className="h-4 w-40" />
                 : replyMethod ? <><div className="font-mono text-[14px] text-bone">{replyMethod}</div><div className="font-mono text-[11px] text-bone-3">read from the reply</div></>
                 : <div className="font-mono text-[13px] text-bone-2">not readable</div>}
@@ -920,13 +948,13 @@ export function InteractionPage() {
           ["Block", <><Link className="hover:underline" to={`/chain?block=${x.block}`}>{nb_(x.block)}</Link> · finalized <Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext></>],
           ["Extrinsic", ext !== undefined ? <><span>{nb_(x.block)}-{ext}</span> <Ext className="hover:underline" href={subscan.extrinsic(x.block, ext)}>Subscan</Ext></> : chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(chainWhy)],
           ["Origin", <>{words(x.origin)?.toLowerCase() ?? "not stated"}</>],
-          ["Gas limit", call ? <>{n(call.gas_limit)}</> : queuedDetail.loading || chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(queued ? "the extrinsic body was not returned" : chainWhy)],
+          ["Gas limit", call ? <>{n(call.gas_limit)}</> : queuedDetail.loading || chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(callWhy)],
           ["Weight", weight ? <>{n(Number(weight.refTime))} ref time · {n(Number(weight.proofSize))} proof size</> : chain.loading ? <Skel className="h-3 w-40" /> : notRecorded(chainWhy)],
           ["Reply", reply
             ? <><Ext className="hover:underline" href={idea.message(String(reply.data[0].id))}>{short(String(reply.data[0].id))}</Ext> · {recipient} → {reply.data[0].destination === x.caller ? "the sender" : short(String(reply.data[0].destination))} · <Vara value={varaNumber(reply.data[0].value ?? 0)}>{amount(String(reply.data[0].value ?? "0"))}</Vara>{replyMethod && <> · {replyMethod}</>}</>
             : chain.loading ? <Skel className="h-3 w-56" /> : notRecorded(queued ? "no reply to this message in the block's events" : chainWhy)],
         ]} />
-          {(status || ext !== undefined) && <div className="mt-2 font-mono text-[11px] leading-snug text-bone-3">Status, extrinsic, gas limit, weight and reply come from the block's recorded chain events; the rest from the indexer row.</div>}
+          {(status || ext !== undefined) && <div className="mt-2 font-mono text-[11px] leading-snug text-bone-3">Method, fee, value, status, extrinsic, gas limit, weight and reply come from the block's recorded chain events; the rest from the indexer row. The chain events are not in the capture's input pack, so recomputing the capture does not reproduce them; check them against the block on Subscan.</div>}
         </div>
       </div>
 
@@ -940,7 +968,7 @@ export function InteractionPage() {
               {es.map((e) => <li key={e.event_id} className="relative min-w-0">
                 <span aria-hidden className="absolute -left-[24px] top-1 size-[7px] rounded-full md:-top-[24px] md:left-0" style={{ background: e === dispatched ? "var(--aan-vermilion)" : "var(--aan-bone)" }} />
                 <div className="font-mono text-[12px] text-bone-2 [overflow-wrap:anywhere]">{e === reply ? <Ext className="hover:text-bone hover:underline" href={idea.message(String(e.data[0].id))}>{e.pallet}.{e.event_name}</Ext> : `${e.pallet}.${e.event_name}`}</div>
-                <div className="mt-1 text-[13px] leading-snug text-bone">{eventWords(e, x, sender, recipient)}</div>
+                <div className="mt-1 text-[13px] leading-snug text-bone">{eventWords(e, x, mid, sender, recipient)}</div>
               </li>)}
             </ol>
           </div>)}

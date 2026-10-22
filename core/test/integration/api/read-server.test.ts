@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Ajv } from 'ajv';
 import { generateKeyPairSync } from 'node:crypto';
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
@@ -47,6 +47,20 @@ describe('publication-bound read server', () => {
   afterAll(async () => {
     await server.close();
     await fixture.cleanup();
+  });
+
+  it('logs one private request summary for success, error and unmatched routes', async () => {
+    const stdout = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      await server.inject('/v1/network');
+      await server.inject('/v1/programs/private-reader-input?q=secret-search');
+      await server.inject('/private-reader-input?q=secret-search');
+      const lines = stdout.mock.calls.map(([line]) => JSON.parse(String(line)));
+      expect(lines).toHaveLength(3);
+      expect(lines.map(line => line.route)).toEqual(['/v1/network', '/v1/programs/:programId', 'unmatched']);
+      for (const line of lines) expect(line).toEqual({ method: 'GET', route: expect.any(String), status: expect.any(Number), duration_ms: expect.any(Number) });
+      expect(JSON.stringify(lines)).not.toMatch(/private-reader-input|secret-search/);
+    } finally { stdout.mockRestore(); }
   });
 
   it('keeps the live status clock separate from the signed current publication', async () => {

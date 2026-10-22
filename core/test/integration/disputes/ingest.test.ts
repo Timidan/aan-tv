@@ -23,7 +23,7 @@ describe('single-writer dispute projection', () => {
     const spoolRoot = join(root, 'intake');
     const databasePath = join(root, 'evidence.sqlite');
     await expect(migrateEvidenceDatabase(databasePath)).resolves.toMatchObject({
-      schema_version: 12,
+      schema_version: 14,
     });
     let counter = 1;
     const spool = new DisputeSpool({

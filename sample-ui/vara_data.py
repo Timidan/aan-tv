@@ -188,6 +188,12 @@ def valid_raw(doc, name):
         raise RuntimeError(f"{name}: raw count does not match rows")
 
 
+def require_indexer_health(body):
+    lag, maximum = body.get("lag"), body.get("maxLag")
+    if body.get("ok") is not True or type(lag) is not int or type(maximum) is not int or not 0 <= lag <= maximum:
+        raise RuntimeError(f"indexer health rejected refresh: ok={body.get('ok')}, lag={lag}, maxLag={maximum}")
+
+
 def load_or_capture():
     global RAW_DIR
     if ARGS.offline:
@@ -229,6 +235,7 @@ def load_or_capture():
             doc["visibility_policy"] = "hidden or tombstoned review text is retained as null with its visibility flags"
         health_started = now_iso()
         health_body = json.loads(urllib.request.urlopen(HEALTH, timeout=30).read())
+        require_indexer_health(health_body)
         health_doc = {"endpoint": HEALTH, "request_started_at": health_started, "request_finished_at": now_iso(), "body": health_body}
         watermark = {**{k: health_body.get(k) for k in ("chainHead", "lastProcessedBlock", "cursorUpdatedAt")}, "observed_after_pages": True}
         for doc in raw_docs.values(): doc["source_watermark"] = watermark
@@ -441,6 +448,13 @@ def subsquare_state():
 
 
 if ARGS.self_check:
+    require_indexer_health({"ok": True, "lag": 10, "maxLag": 10})
+    for _health in ({"ok": False, "lag": 0, "maxLag": 10}, {"ok": True, "lag": 11, "maxLag": 10}):
+        try:
+            require_indexer_health(_health)
+            raise AssertionError("unhealthy indexer accepted")
+        except RuntimeError as _error:
+            assert "indexer health rejected refresh" in str(_error)
     assert read_state({"jsonrpc": "2.0", "id": 1, "result": None})[0] == "absent"
     assert read_state({"jsonrpc": "2.0", "id": 1})[0] == "failed"
     assert read_state({"jsonrpc": "2.0", "id": 2, "result": None}, 1)[0] == "failed"

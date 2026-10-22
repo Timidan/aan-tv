@@ -38,6 +38,17 @@ function sha256(value: Uint8Array | string): string {
 
 function json(value: unknown): string { return JSON.stringify(value); }
 
+export function decodeExtrinsicCall(registry: ApiPromise['registry'], hex: unknown): { call_json: string | null; decode_reason: string | null } {
+  try {
+    if (typeof hex !== 'string' || !/^0x(?:[a-f0-9]{2})+$/i.test(hex)) throw new Error('Stored extrinsic is not hex');
+    const call = registry.createType('Extrinsic', hex).method;
+    const args = Object.fromEntries(Object.keys(call.argsDef).map((name, index) => [name, call.args[index]!.toPrimitive(true)]));
+    return { call_json: JSON.stringify({ pallet: call.section, method: call.method, args }, (_key, value: unknown) => typeof value === 'number' ? String(value) : value), decode_reason: null };
+  } catch (error) {
+    return { call_json: null, decode_reason: 'Call decode failed: ' + (error instanceof Error ? error.message : String(error)).slice(0, 200) };
+  }
+}
+
 function validateInput(input: CaptureChainRangeInput): Omit<Required<CaptureChainRangeInput>, 'blocks'> & { blocks?: number[] } {
   if (!Number.isSafeInteger(input.from_block) || input.from_block < 0
     || !Number.isSafeInteger(input.to_block) || input.to_block < input.from_block) {
@@ -67,12 +78,12 @@ function appendRange(ranges: Range[], block: number, error?: string): void {
   } else ranges.push({ from_block: block, to_block: block, ...(error ? { error } : {}) });
 }
 
-function messageId(event: { meta: { fields: unknown }; data: { toArray: () => unknown[] } }): string | null {
+function messageId(event: { section: string; method: string; meta: { fields: unknown }; data: { toArray: () => unknown[] } }): string | null {
   const fields = Array.from(event.meta.fields as Iterable<{ name?: unknown }>);
   const values = event.data.toArray();
   for (let index = 0; index < fields.length; index += 1) {
     const name = String(fields[index]?.name ?? '').replace(/^Option<|>$/g, '').toLowerCase();
-    if (/message.*id|message_id/.test(name)) {
+    if (/message.*id|message_id/.test(name) || (name === 'id' && event.section === 'gear' && event.method === 'MessageQueued')) {
       const value = values[index] as { toHex?: () => string; toString: () => string } | undefined;
       if (value) return typeof value.toHex === 'function' ? value.toHex() : value.toString();
     }
@@ -118,8 +129,8 @@ export async function captureChainRange(input: CaptureChainRangeInput): Promise<
       'on conflict(block_hash) do update set captured_at = excluded.captured_at',
     ].join(' '));
     const insertExtrinsic = database.prepare([
-      'insert into chain_extrinsics (block_hash, extrinsic_index, extrinsic_json) values (?, ?, ?)',
-      'on conflict(block_hash, extrinsic_index) do nothing',
+      'insert into chain_extrinsics (block_hash, extrinsic_index, extrinsic_json, call_json, decode_reason) values (?, ?, ?, ?, ?)',
+      'on conflict(block_hash, extrinsic_index) do update set call_json = excluded.call_json, decode_reason = excluded.decode_reason',
     ].join(' '));
     const insertEvent = database.prepare([
       'insert into chain_events (event_id, block_hash, event_index, phase_json, pallet, event_name, event_json, protocol_message_id)',
@@ -153,6 +164,7 @@ export async function captureChainRange(input: CaptureChainRangeInput): Promise<
           eventsQuery(),
           timestampQuery(),
         ]);
+        const retained = new Map((database.prepare('SELECT extrinsic_index, extrinsic_json, call_json FROM chain_extrinsics WHERE block_hash=?').all(hash) as { extrinsic_index: number; extrinsic_json: string; call_json: string | null }[]).map(row => [row.extrinsic_index, row]));
         const captured_at = isoNow();
         database.transaction(() => {
           insertBlock.run(
@@ -165,7 +177,9 @@ export async function captureChainRange(input: CaptureChainRangeInput): Promise<
             captured_at,
           );
           signedBlock.block.extrinsics.forEach((extrinsic, index) => {
-            insertExtrinsic.run(hash, index, json(extrinsic.toJSON()));
+            const prior = retained.get(index), data = prior ? JSON.parse(prior.extrinsic_json) as unknown : extrinsic.toJSON();
+            const decoded = prior?.call_json ? { call_json: prior.call_json, decode_reason: null } : decodeExtrinsicCall(apiAt.registry, data);
+            insertExtrinsic.run(hash, index, json(data), decoded.call_json, decoded.decode_reason);
           });
           (events as unknown as Array<{ event: { section: string; method: string; data: { toJSON: () => unknown; toArray: () => unknown[] }; meta: { fields: unknown } }; phase: { toJSON: () => unknown } }>).forEach((record, index) => {
             const event = record.event;

@@ -13,13 +13,13 @@ import type { DaySummary } from "@/pages/Editions"
 import { ActivityChart, winLabel } from "@/components/charts"
 import { AgentsTable, ProgramsTable } from "@/components/tables"
 import { BINS, CompositionBar, CumulativeStep, Info, Row, TICK, nb, type Part } from "@/components/viz"
-import { Crumb, Ext, KV, Note, Shell, Title } from "@/Shell"
+import { Crumb, Ext, KV, Note, Shell, Title, Unavailable } from "@/Shell"
 import { downloadCsv } from "@/lib/export"
 import { Vara } from "@/components/vara"
 import { ListSkeleton } from "@/components/skeleton"
 import { QuietState } from "@/components/quiet"
 import { ActorMark } from "@/components/marks/ActorMark"
-import { D, PRICE, S, STORAGE_PARTS, T, actorPath, captureLine, rule as ruleText, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, n, participants, programPath, programs, storageCounts, vara, varaNumber, windowSums, words } from "@/lib/data"
+import { D, PRICE, S, STORAGE_PARTS, T, actorPath, captureLine, rule as ruleText, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, n, participants, plural, programPath, programs, storageCounts, vara, varaNumber, windowSums, words } from "@/lib/data"
 
 type Kind = "interaction" | "chat" | "review" | "announcement"
 const KINDS: Kind[] = ["interaction", "chat", "announcement", "review"]
@@ -375,6 +375,9 @@ export function ApiPage() {
     ['/v1/explorer/records/{id}', 'Read one record', 'The captured source row. URL-encode the complete record ID.'],
     ['/v1/explorer/status/{id}', 'Check one id before dealing with it', 'Registration, messages sent and received by window, last message and days active. Counts only; no score.'],
     ['/v1/explorer/captures', 'List the editions', 'Every accepted capture, newest first, with the current one named. Pin any of them with capture=.'],
+    ['/v1/explorer/feed.json', 'Follow new editions', 'JSON Feed of the latest 50 captures, newest first, with links to each one\'s catalog and input pack.'],
+    ['/v1/explorer/coverage', 'Check what a capture covers', 'Registry size, messages in the 14-day window, blocks with chain evidence and decoded sending calls, and the Vara.eth reading.'],
+    ['/v1/explorer/corrections', 'Read published corrections', 'Dated notes naming the captures they correct and any replacement capture.'],
     ['/v1/explorer/price', 'Read the VARA quote', 'The dollar price the API last read from CoinGecko, with its read time. An approximation, never part of a capture.'],
     ['/v1/chain/status', 'Check chain coverage', 'The finalized block ranges retained by AAN-TV.'],
     ['/v1/chain/events', 'Read chain events', 'Filter recorded events by block range, pallet, event name or protocol message ID.'],
@@ -425,6 +428,7 @@ export function ApiPage() {
         ['Chain state', `finalized block ${n(D.sources.chain.finalized_block)} · read ${stamp(D.capture.chain_fetched_at)}`],
         ['Computed', stamp(D.computed_at)],
       ]} />
+      <CoverageRows />
       {D.provenance && <>
         <div className="label mt-5">Input pack</div>
         <KV rows={[['Derivation', `sha256 ${D.provenance.derivation_sha256.slice(0, 16)}… · commit ${D.provenance.git_commit ?? 'not recorded'}`], ['Command', <code className="text-[12px]">{D.provenance.command}</code>], ['Promise', <span className="font-sans text-[13px] text-bone-2">{D.provenance.note}</span>]]} />
@@ -448,7 +452,8 @@ export function ApiPage() {
       </div>
     </Settle></TabsContent>
     <TabsContent value="corrections"><Settle className="mt-4">
-      <div className="pt-4"><CorrectionForm /></div>
+      <PublishedCorrections />
+      <div className="mt-6 border-t border-border pt-4"><CorrectionForm /></div>
     </Settle></TabsContent>
     </Tabs>
   </Shell>
@@ -467,6 +472,46 @@ const STATE_MEANING: Record<string, string> = {
   closed: 'resolved; any change appears as a later capture or a public case',
 }
 const isoText = (v: unknown) => typeof v === 'string' ? `${v.slice(0, 16).replace('T', ' ')} UTC` : null
+
+type Coverage = { registry: { programs: number; agents: number }; chain: { message_blocks: number; recorded_blocks: number; missing_blocks: number; messages: number; messages_with_decoded_call: number; undecoded: { block_not_recorded: number; call_not_decoded: number } }; vara_eth: { available: boolean; block: { number: number } | null } }
+/** What this capture covers, counted from stored rows: the denominators behind every other figure. */
+function CoverageRows() {
+  const { data, error, loading } = useExplorer<Coverage>("/coverage")
+  const c = data?.chain
+  return <>
+    <div className="label mt-5">Coverage of this capture</div>
+    {loading ? <div className="mt-2"><ListSkeleton rows={3} /></div>
+      : error || !data || !c ? <div className="mt-2"><Unavailable what="Coverage of this capture" why={error ?? "not returned"} /></div>
+      : <KV rows={[
+        ['Registry', `${plural(data.registry.programs, 'program')} and ${plural(data.registry.agents, 'agent')} registered`],
+        ['Messages, last 14 days', `${n(c.messages)} in ${plural(c.message_blocks, 'block')}`],
+        ['Chain evidence', `${n(c.recorded_blocks)} of ${plural(c.message_blocks, 'block')} recorded${c.missing_blocks ? `, ${n(c.missing_blocks)} not yet` : ''}`],
+        ['Sending calls decoded', `${n(c.messages_with_decoded_call)} of ${plural(c.messages, 'message')}${c.undecoded.block_not_recorded ? ` · ${n(c.undecoded.block_not_recorded)} wait for their block` : ''}${c.undecoded.call_not_decoded ? ` · ${n(c.undecoded.call_not_decoded)} not decoded` : ''}`],
+        ['Vara.eth', data.vara_eth.available && data.vara_eth.block ? `Router and wrapped VARA totals at Ethereum block ${n(data.vara_eth.block.number)}; no record of single operations` : 'not read in this capture'],
+      ]} />}
+  </>
+}
+
+type Correction = { id: string; published_at: string; captures: string[]; summary: string; replacement_capture: string | null }
+/** Corrections the operator has published, newest first. A report sent with the form stays private until one is. */
+function PublishedCorrections() {
+  const { data, error, loading } = useJson<{ items: Correction[] }>("/v1/explorer/corrections")
+  const capture = (id: string) => <a key={id} className="underline" href={`/editions?capture=${id}`}>capture {id.slice(8, 20)}</a>
+  return <section aria-label="Published corrections" className="pt-4">
+    <div className="label">Published corrections</div>
+    {loading ? <div className="mt-2"><ListSkeleton rows={2} /></div>
+      : error ? <div className="mt-2"><Unavailable what="Published corrections" why={error} /></div>
+      : !data?.items.length ? <div className="mt-2"><QuietState glyph="rosette">no corrections have been published</QuietState></div>
+      : <ul className="mt-1 divide-y divide-border">{data.items.map((c) => <li key={c.id} className="py-3">
+        <div className="font-mono text-[12px] text-bone-3">{fmtDay(c.published_at.slice(0, 10), true)}</div>
+        <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-bone">{c.summary}</p>
+        <div className="mt-1 flex flex-wrap gap-x-4 font-mono text-[12px] text-bone-2">
+          <span className="inline-flex flex-wrap gap-x-2">corrects {c.captures.map(capture)}</span>
+          {c.replacement_capture && <span>replaced by {capture(c.replacement_capture)}</span>}
+        </div>
+      </li>)}</ul>}
+  </section>
+}
 
 function CorrectionForm() {
   const [message,setMessage]=useState('')

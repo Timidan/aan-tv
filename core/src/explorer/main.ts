@@ -11,11 +11,12 @@ import { openEvidenceWriter } from '../evidence/database.js';
 import { atomicWriteJson } from '../capture/files.js';
 import { loadTrustedPublicKeys } from '../publications/index.js';
 import { captureChainRange } from '../chain/capture.js';
+import { backfillEditions } from './editions.js';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   root: { type:'string', default: '../var/explorer' }, raw: {type:'string'}, derived: {type:'string'},
   origin: {type:'string', default:'http://127.0.0.1:5174'}, 'web-root': {type:'string'}, port: {type:'string',default:'3111'}, 'intake-port': {type:'string',default:'3112'}, host: {type:'string',default:'127.0.0.1'}, 'trust-proxy': {type:'string'},
-  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, rpc:{type:'string'},
+  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, block:{type:'string'}, rpc:{type:'string'},
 } });
 const root = resolve(values.root);
 const database = join(root,'evidence.sqlite');
@@ -37,23 +38,33 @@ if (command === 'import') {
     await atomicWriteJson(status,{state:'failed',finished_at:new Date().toISOString(),error:String(error).slice(0,1000)});
     throw error;
   }
+} else if (command === 'index-records') {
+  const db = await openEvidenceWriter(database);
+  try { const sql = await readFile(new URL('../../scripts/explorer-records-index.sql', import.meta.url), 'utf8'); db.transaction(() => db.exec(sql)).immediate(); } finally { db.close(); }
+  console.log('Explorer visible-record index ready');
+} else if (command === 'editions') {
+  const db = await openEvidenceWriter(database, 'existing');
+  try { console.log(JSON.stringify({ generated: backfillEditions(db) })); } finally { db.close(); }
 } else if (command === 'chain') {
-  // Finalized chain evidence for the blocks of the current window's messages, newest first, a bounded batch per run;
-  // the next run continues where this one stopped, and a block that fails is recorded as a gap, never retried silently.
   const max = Number(values['max-blocks']);
   if (!Number.isInteger(max) || max < 1 || max > 1000) throw new Error('--max-blocks must be 1..1000');
-  const db = await openEvidenceWriter(database, 'existing');
-  let blocks: number[];
+  if (values.block !== undefined && (!/^\d+$/.test(values.block) || !Number.isSafeInteger(Number(values.block)))) throw new Error('--block must be a non-negative integer');
+  const db = await openEvidenceWriter(database, values.block !== undefined ? 'open-or-create' : 'existing');
+  let pending: number[] = [], blocks: number[];
   try {
-    const current = db.prepare('SELECT c.id, c.derived_json FROM explorer_captures c JOIN explorer_current p ON p.capture_id=c.id').get() as { id: string; derived_json: string } | undefined;
-    if (!current) throw new Error('No accepted capture');
-    const since = Date.parse((JSON.parse(current.derived_json) as { windows: { current: { start: string } } }).windows.current.start);
-    blocks = (db.prepare("SELECT DISTINCT r.block AS b FROM explorer_records r WHERE r.capture_id=? AND r.kind='interaction' AND r.block IS NOT NULL AND r.ts>=? AND NOT EXISTS (SELECT 1 FROM chain_blocks k WHERE k.block_number=r.block) ORDER BY r.block DESC LIMIT ?").all(current.id, since, max) as { b: number }[]).map((row) => row.b).sort((a, b) => a - b);
+    if (values.block !== undefined) blocks = [Number(values.block)];
+    else {
+      pending = (db.prepare("SELECT DISTINCT b.block_number AS b FROM chain_events e JOIN chain_blocks b ON b.block_hash=e.block_hash JOIN chain_extrinsics x ON x.block_hash=e.block_hash AND x.extrinsic_index=json_extract(e.phase_json,'$.applyExtrinsic') WHERE e.pallet='gear' AND e.event_name='MessageQueued' AND x.call_json IS NULL AND x.decode_reason IS NULL ORDER BY b.block_number LIMIT ?").all(max) as { b: number }[]).map(row => row.b);
+      const current = db.prepare('SELECT c.id, c.derived_json FROM explorer_captures c JOIN explorer_current p ON p.capture_id=c.id').get() as { id: string; derived_json: string } | undefined;
+      if (!current) throw new Error('No accepted capture');
+      const window = (JSON.parse(current.derived_json) as { windows: { current: { start: string; end: string } } }).windows.current;
+      blocks = (db.prepare("SELECT DISTINCT r.block AS b FROM explorer_records r WHERE r.capture_id=? AND r.kind='interaction' AND r.block IS NOT NULL AND r.ts>=? AND r.ts<? AND NOT EXISTS (SELECT 1 FROM chain_blocks k WHERE k.block_number=r.block) ORDER BY r.block DESC LIMIT ?").all(current.id, Date.parse(window.start), Date.parse(window.end), max - pending.length) as { b: number }[]).map((row) => row.b).sort((a, b) => a - b);
+    }
   } finally { db.close(); }
-  if (!blocks.length) console.log('chain: every block of the current window is recorded');
-  else {
-    const report = await captureChainRange({ database_path: database, from_block: blocks[0]!, to_block: blocks.at(-1)!, blocks, ...(values.rpc ? { rpc_url: values.rpc } : {}) });
-    console.log(JSON.stringify({ run_id: report.run_id, requested_blocks: blocks.length, indexed_ranges: report.indexed_ranges.length, gaps: report.gaps }));
+  if (!pending.length && !blocks.length) console.log('chain: no pending call decodes or missing blocks in the current window');
+  for (const batch of [pending, blocks]) if (batch.length) {
+    const report = await captureChainRange({ database_path: database, from_block: batch[0]!, to_block: batch.at(-1)!, blocks: batch, ...(values.rpc ? { rpc_url: values.rpc } : {}) });
+    console.log(JSON.stringify({ run_id: report.run_id, requested_blocks: batch.length, indexed_ranges: report.indexed_ranges.length, gaps: report.gaps }));
   }
 } else if (command === 'backup') {
   if (!values.out) throw new Error('backup requires --out PATH; retain raw/ alongside the SQLite backup');
@@ -66,7 +77,7 @@ if (command === 'import') {
   try {await writeFile(secretPath,randomBytes(32),{flag:'wx',mode:0o600});} catch(e) {if ((e as NodeJS.ErrnoException).code!=='EEXIST') throw e;}
   const port=Number(values.port), intakePort=Number(values['intake-port']);
   if (![port,intakePort].every(n=>Number.isInteger(n)&&n>0&&n<65536)) throw new Error('Invalid port');
-  const server=await createReadServer({database_path:database,publication_root:values['publication-root']??join(root,'publications'),operational_status_path:join(root,'refresh-status.json'),trusted_public_key:values['trusted-keys']?await loadTrustedPublicKeys(values['trusted-keys']):[],public_base_url:values.origin,...(values['web-root']?{web_root:/^https?:\/\//.test(values['web-root'])?values['web-root']:resolve(values['web-root'])}:{}),cors_origin:values.origin});
+  const server=await createReadServer({database_path:database,publication_root:values['publication-root']??join(root,'publications'),operational_status_path:join(root,'refresh-status.json'),corrections_path:join(root,'corrections.json'),trusted_public_key:values['trusted-keys']?await loadTrustedPublicKeys(values['trusted-keys']):[],public_base_url:values.origin,...(values['web-root']?{web_root:/^https?:\/\//.test(values['web-root'])?values['web-root']:resolve(values['web-root'])}:{}),cors_origin:values.origin});
   const intake=await createIntakeServer({spool_root:join(root,'intake'),rate_limit_secret:await readFile(secretPath),...(values['trust-proxy']?{trust_proxy:values['trust-proxy'].split(',')}:{}),cors_origin:values.origin});
   try {
     await server.listen({host:values.host,port});
@@ -74,4 +85,4 @@ if (command === 'import') {
   } catch(e) {await server.close();await intake.close();throw e;}
   console.log(`Explorer API ${port}; correction intake ${intakePort}; ${database}`);
   for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{void Promise.all([server.close(),intake.close()]).then(()=>process.exit(0));});
-} else throw new Error('Usage: tsx src/explorer/main.ts import|refresh|chain|serve|backup [--root PATH] [--web-root DIR|URL] [--host ADDR] [--trust-proxy CIDR,...] [--raw PATH --derived PATH] [--out PATH] [--max-blocks N]');
+} else throw new Error('Usage: tsx src/explorer/main.ts import|refresh|index-records|editions|chain|serve|backup [--root PATH] [--web-root DIR|URL] [--host ADDR] [--trust-proxy CIDR,...] [--raw PATH --derived PATH] [--out PATH] [--max-blocks N] [--block N]');

@@ -82,8 +82,8 @@ export function registerChainRoutes(server: FastifyInstance, database: Database.
       const phase = JSON.parse(row.phase_json as string) as { applyExtrinsic?: unknown };
       const extrinsicIndex = typeof phase.applyExtrinsic === 'number' ? phase.applyExtrinsic : null;
       const extrinsic = extrinsicIndex === null ? null : database.prepare([
-        'select extrinsic_index, extrinsic_json from chain_extrinsics where block_hash = ? and extrinsic_index = ?',
-      ].join(' ')).get(row.block_hash, extrinsicIndex) as { extrinsic_index: number; extrinsic_json: string } | undefined;
+        'select extrinsic_index, extrinsic_json, call_json, decode_reason from chain_extrinsics where block_hash = ? and extrinsic_index = ?',
+      ].join(' ')).get(row.block_hash, extrinsicIndex) as { extrinsic_index: number; extrinsic_json: string; call_json: string | null; decode_reason: string | null } | undefined;
       const event = { ...row };
       delete event.phase_json;
       delete event.event_json;
@@ -92,7 +92,7 @@ export function registerChainRoutes(server: FastifyInstance, database: Database.
         ...event,
         phase,
         data: JSON.parse(row.event_json as string),
-        extrinsic: extrinsic ? { extrinsic_index: extrinsic.extrinsic_index, data: JSON.parse(extrinsic.extrinsic_json) } : null,
+        extrinsic: extrinsic ? { extrinsic_index: extrinsic.extrinsic_index, data: JSON.parse(extrinsic.extrinsic_json), call: extrinsic.call_json ? JSON.parse(extrinsic.call_json) : null, decode_reason: extrinsic.call_json ? null : extrinsic.decode_reason ?? 'not decoded yet' } : null,
       }, 'mutable');
   });
 }

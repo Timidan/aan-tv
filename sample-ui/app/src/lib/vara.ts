@@ -1,4 +1,4 @@
-/* Public explorers for what AAN-TV records, and the two readings of raw chain bytes the message page needs. */
+/* Public explorers for what AAN-TV records, and the one reading of raw payload bytes the message page needs. */
 
 /** Subscan for blocks, extrinsics and accounts; Gear IDEA for messages and programs (Subscan has no Gear pages). */
 export const subscan = {
@@ -24,7 +24,6 @@ const compact = (b: Uint8Array, at: number): [number, number] => {
   for (let i = 0; i < len; i++) v += b[at + 1 + i]! * 2 ** (8 * i)
   return [v, 1 + len]
 }
-const littleEndian = (b: Uint8Array, at: number, len: number) => { let v = 0n; for (let i = len - 1; i >= 0; i--) v = (v << 8n) | BigInt(b[at + i]!); return v }
 
 /** "Service.Method" from the front of a Sails payload: two SCALE strings of identifier characters, else null. */
 export const sailsRoute = (payloadHex: string) => {
@@ -42,24 +41,4 @@ export const sailsRoute = (payloadHex: string) => {
     parts.push(s)
   }
   return parts.join(".")
-}
-
-/** The arguments of a gear.sendMessage call, read from the raw signed extrinsic: payload, gas limit and value follow
- *  the destination. */
-// ponytail: locates the args by searching for the destination bytes instead of parsing the signature envelope;
-// decode in core capture with extrinsic.toHuman() and drop this.
-export const sendMessageArgs = (extrinsicHex: string, destination: string) => {
-  const hex = extrinsicHex.replace(/^0x/, "").toLowerCase()
-  const dest = destination.replace(/^0x/, "").toLowerCase()
-  const i = hex.indexOf(dest)
-  if (i < 0) return null
-  const b = bytesOf(hex.slice(i + dest.length))
-  const [len, used] = compact(b, 0)
-  let at = used
-  if (at + len + 24 > b.length) return null
-  const payload = "0x" + Array.from(b.slice(at, at + len), (x) => x.toString(16).padStart(2, "0")).join("")
-  at += len
-  const gas_limit = littleEndian(b, at, 8).toString()
-  const value_raw = littleEndian(b, at + 8, 16).toString()
-  return { payload, gas_limit, value_raw }
 }

@@ -1,3 +1,4 @@
+import type { Edition } from './editions.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +19,6 @@ type Entity = {
 };
 type CardSnapshot = {
   capture: { boundary: string };
-  totals?: { interactions_current?: number; interactions_previous?: number };
-  series_daily?: { date: string; interactions?: number; distinct_callers?: number; partial?: boolean }[];
   programs?: Record<string, Entity>; participants?: Record<string, Entity>;
 };
 
@@ -64,20 +63,13 @@ const strip = (daily: Record<string, number> | undefined, baseline: number) => {
 const page = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">`
   + `<rect width="${WIDTH}" height="${HEIGHT}" fill="${INK}"/>${header()}${body}</svg>`;
 
-function editionCard(capture: Capture, data: CardSnapshot): string {
-  const reported = [...(data.series_daily ?? [])].reverse().find((row) => row.partial === false);
-  const live = Object.values(data.programs ?? {}).filter((program) => program.onchain?.program === 'Active').length;
-  const registered = Object.keys(data.programs ?? {}).length;
-  const headline = reported ? new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${reported.date}T00:00:00Z`)).replace(',', '') : 'No complete day yet';
+function editionCard(capture: Capture, edition: Edition): string {
+  // The card uses the frozen opening sentence; the complete lede is in the edition and share description.
+  const lines = edition.lede.split(/(?<=\.) /)[0]!.match(/.{1,88}(?:\s|$)/g) ?? [];
   return page(
-    text(MONO, MARGIN, 200, 20, DIM, `Edition · published from the capture of ${minuteOf(data.capture.boundary)}`)
-    + text(GOTHIC, MARGIN, 340, fitSize(headline, 150), BONE, headline)
-    + figures([
-      [group(reported?.interactions ?? 0), 'messages that day'],
-      [group(reported?.distinct_callers ?? 0), 'senders that day'],
-      [group(data.totals?.interactions_current ?? 0), `last 14 days · previous ${group(data.totals?.interactions_previous ?? 0)}`],
-      [group(live), `programs live · of ${group(registered)}`],
-    ], 480)
+    text(MONO, MARGIN, 200, 20, DIM, `Edition · published from the capture of ${minuteOf(edition.captured_at)}`)
+    + text(GOTHIC, MARGIN, 340, fitSize(edition.title, 150), BONE, edition.title)
+    + lines.map((line, i) => text(MONO, MARGIN, 410 + i * 30, 20, BONE, line.trimEnd())).join('')
     + footer(capture.id),
   );
 }
@@ -112,7 +104,7 @@ function dossierCard(capture: Capture, entity: Entity, kind: 'program' | 'partic
 const render = (svg: string): Buffer =>
   new Resvg(svg, { font: { fontFiles: FONT_FILES, loadSystemFonts: false, defaultFontFamily: 'Geist' } }).render().asPng();
 
-export function registerCardRoutes(server: FastifyInstance, select: (query: Record<string, string>) => Capture, cardsDirectory: string): void {
+export function registerCardRoutes(server: FastifyInstance, select: (query: Record<string, string>) => Capture, cardsDirectory: string, edition: (captureId: string) => Edition | null): void {
   const serve = async (request: FastifyRequest, reply: FastifyReply, name: string, draw: (capture: Capture, data: CardSnapshot) => string) => {
     const query = stringQuery(request, new Set(['capture']));
     const capture = select(query);
@@ -126,7 +118,11 @@ export function registerCardRoutes(server: FastifyInstance, select: (query: Reco
     reply.header('cache-control', query.capture ? 'public, max-age=31536000, immutable' : 'public, max-age=300');
     return reply.type('image/png').send(bytes);
   };
-  server.get('/v1/explorer/cards/edition.png', (request, reply) => serve(request, reply, 'edition', editionCard));
+  server.get('/v1/explorer/cards/edition.png', (request, reply) => serve(request, reply, 'edition-stored', (capture) => {
+    const stored = edition(capture.id);
+    if (!stored) throw new ApiProblem(404, 'not-found', 'Edition has not been generated for this capture.');
+    return editionCard(capture, stored);
+  }));
   for (const kind of ['program', 'participant'] as const) server.get(`/v1/explorer/cards/${kind}/:id.png`, (request, reply) => {
     const id = (request.params as { id: string }).id;
     if (!/^0x[a-f0-9]{64}$/.test(id)) throw new ApiProblem(400, 'invalid-request', 'Invalid entity id');

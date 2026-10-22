@@ -19,6 +19,8 @@ Observe, explain, and prove. Do not judge. AAN-TV does not rate, rank, score, ce
 ```bash
 cd core && pnpm install
 pnpm exec tsx src/explorer/main.ts refresh   # capture into ../var/explorer (needs python3 + xxhash)
+pnpm exec tsx src/explorer/main.ts index-records  # once before serving, including existing databases
+pnpm exec tsx src/explorer/main.ts editions       # one-time backfill of frozen editions for existing captures
 pnpm exec tsx src/explorer/main.ts serve     # API on 127.0.0.1:3111, intake on :3112
 
 cd sample-ui/app && npm ci && npm run dev    # app on 127.0.0.1:5174, proxies /v1 and /intake
@@ -40,12 +42,63 @@ AAN_PUBLIC_ORIGIN=https://<app origin>
 AAN_STATE_DIR=/path/to/state        # owned by uid 1000
 AAN_TRUSTED_PROXY=<proxy network CIDR>
 
-docker compose -f ops/docker/compose.yaml up -d --build api
+docker compose -f ops/docker/compose.yaml build api
+docker compose -f ops/docker/compose.yaml run --rm --no-deps api pnpm exec tsx src/explorer/main.ts index-records --root /state
+docker compose -f ops/docker/compose.yaml run --rm --no-deps api pnpm exec tsx src/explorer/main.ts editions --root /state
+docker compose -f ops/docker/compose.yaml up -d api
 docker compose -f ops/docker/compose.yaml run --rm refresh   # schedule daily
 ```
 
 The proxy routes `/v1/*` and the share-preview pages to `aan-api:3111` and `/intake/*` to `aan-api:3112`.
 The API reads the app's `index.html` from `AAN_PUBLIC_ORIGIN` to write per-page link previews.
+
+Each new accepted import stores its edition in the same transaction. Run `editions --root PATH` once before serving
+to backfill existing captures in capture order; reruns only generate missing editions. Stored wording, number,
+predecessor and generation time are never replaced. `edition-1` ports the current Editions page; change the method
+version by hand for future wording changes. `GET /v1/explorer/edition?capture=<id>` returns the stored body (default:
+current capture), or a 404 problem until generated. `GET /v1/explorer/editions` lists every stored edition newest first.
+The feed, share description and edition card read stored wording; the card uses the lede's opening sentence and a
+new `edition-stored.png` disk-cache key so older cards are not reused. The Editions page renders only these stored bodies,
+so deploy the API (with the backfill) before the web app.
+
+Run `index-records` during maintenance before starting the updated API. It builds a partial index over all
+existing records using capture, kind, timestamp and record ID. SQLite maintains it on future
+imports. Hidden/tombstoned rows remain stored. Rerun the command to replace the earlier wide index atomically;
+freed pages are available for SQLite reuse, without automatically shrinking the database file. Startup refuses a missing index instead of
+running a full-table build or falling back to slow record scans. Request logs contain only method, route pattern,
+status and duration in milliseconds, with no IP, raw URL or query string.
+
+Published correction notes live in `<explorer --root>/corrections.json`, maintained by the operator:
+`{"schema_version":1,"items":[{"id":"correction-1","published_at":"2026-10-22T12:00:00Z","captures":["capture_<64 lowercase hex>"],"summary":"Describe the corrected reading.","replacement_capture":null}]}`.
+Use real capture IDs; `replacement_capture` may name a replacement capture. `GET /v1/explorer/corrections` reads this
+file on each request and returns notes newest first. Missing file means no notes; invalid content returns HTTP 500.
+`GET /v1/explorer/feed.json` publishes the latest 50 accepted captures as JSON Feed 1.1, using `--origin` for links.
+Live refresh rejects unhealthy or over-lag indexers and keeps the previous accepted capture; frozen offline replay is unaffected.
+
+`chain --max-blocks N` first backfills undecoded extrinsics referenced by recorded `gear.MessageQueued` events, then
+uses the remaining block budget for the current capture's missing message blocks. Calls use the block's runtime
+registry and retain the original extrinsic hex. Decode failures are stored and skipped by automatic backfill;
+`chain --block N` explicitly records or retries one finalized block, including in a fresh scratch root.
+The nullable call/reason columns are added without a table backfill during migration.
+
+To verify one real sending call from `core/` (requires the archive RPC):
+
+```bash
+node --import tsx src/explorer/main.ts chain --root /tmp/aan-decode-check --block 36079692 --max-blocks 1
+node --input-type=module <<'JS'
+import Database from 'better-sqlite3';
+const db = new Database('/tmp/aan-decode-check/evidence.sqlite', { readonly: true, fileMustExist: true });
+const rows = db.prepare("SELECT e.event_id, x.extrinsic_json, x.call_json, x.decode_reason FROM chain_events e JOIN chain_extrinsics x ON x.block_hash=e.block_hash AND x.extrinsic_index=json_extract(e.phase_json,'$.applyExtrinsic') WHERE e.pallet='gear' AND e.event_name='MessageQueued'").all();
+console.log(rows);
+if (!rows.some(r => r.call_json && JSON.parse(r.call_json).pallet === 'gear' && JSON.parse(r.call_json).method === 'sendMessage')) process.exitCode = 1;
+db.close();
+JS
+```
+
+`GET /v1/explorer/coverage?capture=<id>` counts the selected capture's current window messages and distinct message
+blocks, recorded blocks, and messages linked to a decoded sending extrinsic. Its chain counts are read on every
+request, including pinned captures. Vara.eth coverage identifies the retained Ethereum block, RPC source, Router
+and wrapped VARA addresses: aggregate readings, with no per-operation history.
 
 ## Photo credits
 

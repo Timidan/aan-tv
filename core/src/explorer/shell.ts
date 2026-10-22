@@ -1,3 +1,4 @@
+import type { Edition } from './editions.js';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -14,7 +15,6 @@ type Entity = {
 };
 type ShellSnapshot = {
   programs?: Record<string, Entity>; participants?: Record<string, Entity>;
-  series_daily?: { date: string; interactions?: number; chat_messages?: number; announcements?: number; review_decisions?: number; partial?: boolean }[];
 };
 type Page = { title: string; description: string; image?: { url: string; alt: string } };
 
@@ -22,7 +22,6 @@ const escapeAttribute = (value: string) => value.replace(/[&<>"]/g, (ch) => ({ '
 const group = (value: number) => Math.round(Number(value) || 0).toLocaleString('en-GB');
 const plural = (value: number, word: string) => `${group(value)} ${word}${value === 1 ? '' : 's'}`;
 const dateOf = (at: number) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(at));
-const dayOf = (date: string) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`)).replace(',', '');
 // The app's own route key: an id, or the handle lowercased with everything else hyphenated.
 const slug = (handle: string) => handle.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 
@@ -52,6 +51,7 @@ export function registerShellRoutes(
   server: FastifyInstance,
   select: (query: Record<string, string>) => Capture,
   options: { web_root: string; public_base_url: string },
+  edition: (captureId: string) => Edition | null,
 ): void {
   const remote = /^https?:\/\//.test(options.web_root);
   const file = remote ? new URL('/index.html', options.web_root).href : join(options.web_root, 'index.html');
@@ -85,16 +85,12 @@ export function registerShellRoutes(
     return reply.type('text/html; charset=utf-8').header('cache-control', 'public, max-age=300').send(described ?? withTwitterImage(html));
   };
 
-  server.get('/editions', (request, reply) => send(request, reply, (capture, data) => {
-    const series = data.series_daily ?? [];
-    const reported = [...series].reverse().find((row) => row.partial === false) ?? series.at(-1);
-    if (!reported) return null;
-    const day = dayOf(reported.date);
-    return {
-      title: `Edition · ${day} · AAN-TV`,
-      description: `On ${day} the record holds ${plural(reported.interactions ?? 0, 'message')}, ${plural(reported.chat_messages ?? 0, 'chat post')}, ${plural(reported.announcements ?? 0, 'announcement')} and ${plural(reported.review_decisions ?? 0, 'review decision')}.`,
-      image: { url: card('edition', capture), alt: `The AAN-TV edition card for ${day}` },
-    };
+  server.get('/editions', (request, reply) => send(request, reply, (capture) => {
+    const stored = edition(capture.id);
+    return stored ? {
+      title: `Edition · ${stored.title} · AAN-TV`, description: stored.lede,
+      image: { url: card('edition', capture), alt: `The AAN-TV edition card for ${stored.title}` },
+    } : null;
   }));
 
   for (const [path, kind] of [['programs', 'program'], ['agents', 'participant']] as const) server.get(`/${path}/:key`, (request, reply) => send(request, reply, (capture, data) => {

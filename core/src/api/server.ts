@@ -14,6 +14,7 @@ export interface ReadServerOptions {
   database_path?: string;
   publication_root: string;
   operational_status_path: string;
+  corrections_path?: string;
   trusted_public_key: TrustedPublicKeys;
   public_base_url: string;
   /** The built app's dist/: with it, the four page routes serve its index.html with per-page link-preview tags. */
@@ -46,6 +47,9 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   const server = Fastify({
     logger: false,
     bodyLimit: options.body_limit_bytes ?? 16 * 1024,
+  });
+  server.addHook('onResponse', async (request, reply) => {
+    process.stdout.write(JSON.stringify({ method: request.method, route: request.routeOptions.url ?? 'unmatched', status: reply.statusCode, duration_ms: Number(reply.elapsedTime.toFixed(3)) }) + '\n');
   });
   const reader = new PublicationReader({
     publication_root: options.publication_root,
@@ -88,7 +92,7 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   registerFileRoutes(server, reader, { public_base_url: publicBaseUrl });
   registerEditorialRoutes(server, reader, { public_base_url: publicBaseUrl });
   if (options.database_path) {
-    const explorerDatabase = await registerExplorerRoutes(server, options.database_path, { public_base_url: publicBaseUrl, ...(options.web_root ? { web_root: options.web_root } : {}) });
+    const explorerDatabase = await registerExplorerRoutes(server, options.database_path, { public_base_url: publicBaseUrl, ...(options.web_root ? { web_root: options.web_root } : {}), ...(options.corrections_path ? { corrections_path: options.corrections_path } : {}) });
     registerChainRoutes(server, explorerDatabase);
   }
 

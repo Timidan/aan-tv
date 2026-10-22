@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -17,6 +17,7 @@ test('draws the edition and dossier share cards as 1200x630 PNGs', async () => {
   const path = join(root, 'evidence.sqlite'); const capture = 'capture_' + 'c'.repeat(64);
   const program = '0x' + 'a'.repeat(64);
   const database = await openEvidenceWriter(path);
+  database.exec(await readFile(new URL('../../scripts/explorer-records-index.sql', import.meta.url), 'utf8'));
   try {
     database.prepare('insert into explorer_captures values (?, ?, ?, ?, ?)').run(capture, '2026-09-16T02:44:35+00:00', '2026-09-16T02:45:00.000Z', root, JSON.stringify({
       network: { name: 'Vara' }, season_id: 1, participants: {},
@@ -35,6 +36,7 @@ test('draws the edition and dossier share cards as 1200x630 PNGs', async () => {
       } },
     }));
     database.prepare('insert into explorer_current values (1, ?)').run(capture);
+    database.prepare('INSERT INTO explorer_editions VALUES(?,?,?,?,?)').run(capture, 1, 'edition-1', '2026-10-22T00:00:00Z', JSON.stringify({ title: 'Tuesday 15 Sept 2026', captured_at: '2026-09-16T02:44:35+00:00', lede: 'Frozen edition wording from storage.' }));
   } finally { database.close(); }
   const server = Fastify();
   server.setErrorHandler((error, _request, reply) => reply.code(error instanceof ApiProblem ? error.status : 500).send({ code: error instanceof ApiProblem ? error.code : 'internal-error' }));

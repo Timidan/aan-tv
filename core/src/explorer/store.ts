@@ -6,6 +6,7 @@ import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { openEvidenceWriter } from '../evidence/database.js';
 import { sha256Bytes } from '../capture/files.js';
+import { storeEdition } from './editions.js';
 
 const iso = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T' });
 const count = Type.Integer({ minimum: 0 });
@@ -83,6 +84,7 @@ export async function importExplorer(databasePath: string, derivedPath: string, 
         const recipient = String(row.callee ?? row.programId ?? '');
         insert.run(id, source.kind, rowId, ts, row.substrateBlockNumber ?? null, actor, recipient, JSON.stringify(row).toLowerCase(), JSON.stringify(row));
       }
+      storeEdition(db, id);
       db.prepare('INSERT INTO explorer_current VALUES (1, ?) ON CONFLICT(singleton) DO UPDATE SET capture_id=excluded.capture_id').run(id);
     }).immediate();
   } finally { db.close(); }

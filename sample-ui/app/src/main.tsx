@@ -17,7 +17,7 @@ function Bootstrap() {
       const pinned = new URLSearchParams(location.search).get('capture')
       if (pinned) setCapture(pinned, true) // a shared link names its capture; the id is validated before it reaches a URL
       else setCapture((await fetchJson<{capture_id:string}>('/v1/explorer/current', budget())).capture_id)
-      const price = fetchJson<{ usd: number; read_at: string; source: string; stale: boolean }>('/v1/explorer/price').catch(() => null)
+      const price = fetchJson<{ usd: number; read_at: string; source: string; stale: boolean }>('/v1/explorer/price', AbortSignal.timeout(4_000)).catch(() => null)
       const data = await fetchJson<unknown>(`/v1/explorer/catalog?capture=${CAPTURE_ID}`, budget())
       setPrice(await price)
       if (!active) return
