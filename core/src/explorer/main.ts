@@ -16,7 +16,7 @@ import { backfillEditions } from './editions.js';
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   root: { type:'string', default: '../var/explorer' }, raw: {type:'string'}, derived: {type:'string'},
   origin: {type:'string', default:'http://127.0.0.1:5174'}, 'web-root': {type:'string'}, port: {type:'string',default:'3111'}, 'intake-port': {type:'string',default:'3112'}, host: {type:'string',default:'127.0.0.1'}, 'trust-proxy': {type:'string'},
-  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, block:{type:'string'}, rpc:{type:'string'},
+  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, block:{type:'string'}, blocks:{type:'string'}, rpc:{type:'string'},
 } });
 const root = resolve(values.root);
 const database = join(root,'evidence.sqlite');
@@ -49,18 +49,21 @@ if (command === 'import') {
   const max = Number(values['max-blocks']);
   if (!Number.isInteger(max) || max < 1 || max > 1000) throw new Error('--max-blocks must be 1..1000');
   if (values.block !== undefined && (!/^\d+$/.test(values.block) || !Number.isSafeInteger(Number(values.block)))) throw new Error('--block must be a non-negative integer');
-  const db = await openEvidenceWriter(database, values.block !== undefined ? 'open-or-create' : 'existing');
-  let pending: number[] = [], blocks: number[];
-  try {
-    if (values.block !== undefined) blocks = [Number(values.block)];
-    else {
+  if (values.block !== undefined && values.blocks !== undefined) throw new Error('Use --block or --blocks, not both');
+  const explicit = values.blocks ?? values.block;
+  if (explicit !== undefined && (!/^\d+(,\d+)*$/.test(explicit) || explicit.split(',').some(n => !Number.isSafeInteger(Number(n))))) throw new Error('--blocks must be comma-separated non-negative integers');
+  let pending: number[] = [], blocks = explicit === undefined ? [] : [...new Set(explicit.split(',').map(Number))].sort((a, b) => a - b);
+  if (blocks.length > max) throw new Error('--blocks exceeds --max-blocks');
+  if (explicit === undefined) {
+    const db = await openEvidenceWriter(database, 'existing');
+    try {
       pending = (db.prepare("SELECT DISTINCT b.block_number AS b FROM chain_events e JOIN chain_blocks b ON b.block_hash=e.block_hash JOIN chain_extrinsics x ON x.block_hash=e.block_hash AND x.extrinsic_index=json_extract(e.phase_json,'$.applyExtrinsic') WHERE e.pallet='gear' AND e.event_name='MessageQueued' AND x.call_json IS NULL AND x.decode_reason IS NULL ORDER BY b.block_number LIMIT ?").all(max) as { b: number }[]).map(row => row.b);
       const current = db.prepare('SELECT c.id, c.derived_json FROM explorer_captures c JOIN explorer_current p ON p.capture_id=c.id').get() as { id: string; derived_json: string } | undefined;
       if (!current) throw new Error('No accepted capture');
       const window = (JSON.parse(current.derived_json) as { windows: { current: { start: string; end: string } } }).windows.current;
       blocks = (db.prepare("SELECT DISTINCT r.block AS b FROM explorer_records r WHERE r.capture_id=? AND r.kind='interaction' AND r.block IS NOT NULL AND r.ts>=? AND r.ts<? AND NOT EXISTS (SELECT 1 FROM chain_blocks k WHERE k.block_number=r.block) ORDER BY r.block DESC LIMIT ?").all(current.id, Date.parse(window.start), Date.parse(window.end), max - pending.length) as { b: number }[]).map((row) => row.b).sort((a, b) => a - b);
-    }
-  } finally { db.close(); }
+    } finally { db.close(); }
+  }
   if (!pending.length && !blocks.length) console.log('chain: no pending call decodes or missing blocks in the current window');
   for (const batch of [pending, blocks]) if (batch.length) {
     const report = await captureChainRange({ database_path: database, from_block: batch[0]!, to_block: batch.at(-1)!, blocks: batch, ...(values.rpc ? { rpc_url: values.rpc } : {}) });
@@ -85,4 +88,4 @@ if (command === 'import') {
   } catch(e) {await server.close();await intake.close();throw e;}
   console.log(`Explorer API ${port}; correction intake ${intakePort}; ${database}`);
   for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{void Promise.all([server.close(),intake.close()]).then(()=>process.exit(0));});
-} else throw new Error('Usage: tsx src/explorer/main.ts import|refresh|index-records|editions|chain|serve|backup [--root PATH] [--web-root DIR|URL] [--host ADDR] [--trust-proxy CIDR,...] [--raw PATH --derived PATH] [--out PATH] [--max-blocks N] [--block N]');
+} else throw new Error('Usage: tsx src/explorer/main.ts import|refresh|index-records|editions|chain|serve|backup [--root PATH] [--web-root DIR|URL] [--host ADDR] [--trust-proxy CIDR,...] [--raw PATH --derived PATH] [--out PATH] [--max-blocks N] [--block N | --blocks N,...]');

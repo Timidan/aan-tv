@@ -54,8 +54,9 @@ The API reads the app's `index.html` from `AAN_PUBLIC_ORIGIN` to write per-page 
 
 Each new accepted import stores its edition in the same transaction. Run `editions --root PATH` once before serving
 to backfill existing captures in capture order; reruns only generate missing editions. Stored wording, number,
-predecessor and generation time are never replaced. `edition-1` ports the current Editions page; change the method
-version by hand for future wording changes. `GET /v1/explorer/edition?capture=<id>` returns the stored body (default:
+predecessor and generation time are never replaced. Stored `edition-1` bodies remain unchanged. New imports use
+`edition-2`, adding `check`, `silence`, `wake`, `readings` and `archive`; only a new message after at least seven
+complete message-free days changes the opening sentence. The feed and card use that same stored sentence. `GET /v1/explorer/edition?capture=<id>` returns the stored body (default:
 current capture), or a 404 problem until generated. `GET /v1/explorer/editions` lists every stored edition newest first.
 The feed, share description and edition card read stored wording; the card uses the lede's opening sentence and a
 new `edition-stored.png` disk-cache key so older cards are not reused. The Editions page renders only these stored bodies,
@@ -79,7 +80,31 @@ Live refresh rejects unhealthy or over-lag indexers and keeps the previous accep
 uses the remaining block budget for the current capture's missing message blocks. Calls use the block's runtime
 registry and retain the original extrinsic hex. Decode failures are stored and skipped by automatic backfill;
 `chain --block N` explicitly records or retries one finalized block, including in a fresh scratch root.
+`chain --blocks N,...` does the same for a sorted, deduplicated list bounded by `--max-blocks` (default 200,
+maximum 1,000), using one writer opening. Neither explicit mode runs the current-window selection.
 The nullable call/reason columns are added without a table backfill during migration.
+
+One-time production backfill for the three promoted messages of 2 Oct 2026 (run from the repository root,
+after building the updated API image):
+
+```bash
+docker compose -f ops/docker/compose.yaml run --rm --no-deps api pnpm exec tsx src/explorer/main.ts chain --root /state --blocks 36630432,36630447,36630504 --max-blocks 3
+```
+
+Expect about 8–10 minutes: one writer integrity check takes about eight minutes on the 9 GB production database;
+the three-block scratch run took 9.2 seconds including RPC and startup. RPC latency can extend this estimate.
+Reruns update the same block/event/extrinsic keys without duplicates; capture-run audit rows are appended.
+No API restart is needed for these evidence rows: its existing SQLite reader sees subsequent committed reads.
+Deploying the changed API code itself still requires the normal container replacement.
+
+`edition-2` uses the local `aan-explorer-refresh.timer` schedule (`OnCalendar=*-*-* 02:15:00 UTC`) for the next
+expected check, and the captured boundary for the last check. Ended and current silences both count complete
+message-free dates (22 at the 25 Oct capture: 3–24 Oct), so they rank alike; the partial capture date never extends
+the count, and equal lengths share a rank. A new first message in the current window and since the predecessor can set `wake`.
+The archive chooses the most recent earlier month with messages on the capture's day-of-month, otherwise the
+season's busiest complete day (earliest date breaks ties). Referendum `deadline_estimate` is the head's block
+time plus remaining blocks times `Babe.ExpectedBlockTime`; a referendum may decide sooner. Old capture packs
+have no deadline field and are not rewritten.
 
 To verify one real sending call from `core/` (requires the archive RPC):
 

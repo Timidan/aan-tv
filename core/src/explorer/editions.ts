@@ -1,11 +1,11 @@
 import type Database from 'better-sqlite3';
 import { daySummary } from './day-summary.js';
 
-export const EDITION_METHOD = 'edition-1';
+export const EDITION_METHOD = 'edition-2';
 type Capture = { id: string; captured_at: string; derived_json: string };
 type Account = { free_raw: string | null; reserved_raw: string | null; frozen_raw: string | null; nonce: number | null; account_read: 'ok' | 'absent' | 'failed' };
 type EditionSnapshot = {
-  capture: { boundary: string }; coverage: { start: string; end: string };
+  capture: { boundary: string }; windows: { current: { start: string; end: string } }; coverage: { start: string; end: string };
   totals: { interactions_all: number; chat_messages_all: number; last_interaction_ts?: number; registered_applications: number };
   window_totals: { current: { interactions: number }; previous: { interactions: number } };
   sources: { chain: { finalized_block: number } };
@@ -14,12 +14,23 @@ type EditionSnapshot = {
   participants: Record<string, { handle: string; joined_at: number; onchain: Account }>;
   review_decisions: { at: number; program: string; handle: string | null; verdict: string; old: string; new: string }[];
   recent_announcements: { ts: number; title: string; handle: string | null; kind: string }[];
+  chain?: {
+    validators?: { nominators: number }; supply?: { active_era: number | null };
+    treasury?: { account_read: string; free_raw: string | null }; bridge?: { message_nonce: string; queue_length: number };
+    governance?: { referendum_count: number; referenda: { index: number; state: string; tally: Record<string, string | number> | null; deadline_estimate?: string | null }[] };
+  };
+  vara_eth?: { available: boolean; programs?: number; days_since_last_batch?: number };
   cross_checks: { app_integrations_in: { mismatches: { id: string; handle: string | null; ours: number; upstream: number }[] } };
 };
 export type EditionLine = { title: string; detail: string; id?: string; program?: boolean; href?: string };
 export type Edition = {
   schema_version: 1; method: string; capture_id: string; number: number; captured_at: string; generated_at: string;
   day: string; title: string; lede: string; predecessor: { capture_id: string; captured_at: string } | null;
+  check?: { checked_at: string; next_check_at: string };
+  silence?: null | { days: number; since: string; rank: number; of: number; earlier: { from: string; to: string; days: number }[] };
+  wake?: null | { days: number; ts: string; sender: { id: string; handle: string }; program: { id: string; handle: string } | null; href: string };
+  readings?: { label: string; value: string; change: string | null; deadline: string | null; href: string | null }[];
+  archive?: null | { date: string; rule: "same-date" | "busiest"; title: string; detail: string; href: string };
   hours: number[] | null;
   on_day: { quiet: boolean; recipients: { id: string; handle: string; messages: number }[]; announcements: EditionLine[]; reviews: EditionLine[]; registrations: EditionLine[] };
   since: null | { quiet: boolean; range: string; stats: { label: string; value: number; href: string }[]; programs: EditionLine[]; wallets: EditionLine[]; reviews: EditionLine[]; announcements: EditionLine[]; accounts: EditionLine[]; counts: EditionLine[]; footer: string };
@@ -84,6 +95,45 @@ function disagreementMoves(now: Mismatch[], before: Mismatch[]) {
   }
 }
 
+function chainReadings(now: EditionSnapshot, before: EditionSnapshot | null): NonNullable<Edition['readings']> {
+  const readings: NonNullable<Edition['readings']> = [];
+  if (!before) return readings;
+  const delta = (label: string, value: number | undefined | null, was: number | undefined | null, unit: string) => {
+    if (value == null || was == null || value === was) return;
+    const d = value - was;
+    readings.push({ label, value: n(value), change: `${d < 0 ? "−" : "+"}${plural(Math.abs(d), unit)}`, deadline: null, href: '/chain' });
+  };
+  const c = now.chain, p = before.chain;
+  delta('Staking era', c?.supply?.active_era, p?.supply?.active_era, 'era');
+  delta('Nominators', c?.validators?.nominators, p?.validators?.nominators, 'nominator');
+  if (c?.treasury?.account_read === 'ok' && p?.treasury?.account_read === 'ok' && c.treasury.free_raw != null && p.treasury.free_raw != null) {
+    const d = BigInt(c.treasury.free_raw) - BigInt(p.treasury.free_raw);
+    if (d !== 0n) readings.push({ label: 'Treasury balance', value: `${vara(c.treasury.free_raw)} VARA`, change: `${d < 0n ? "−" : "+"}${vara((d < 0n ? -d : d).toString())} VARA`, deadline: null, href: '/chain' });
+  }
+  if (c?.bridge && p?.bridge) {
+    const d = BigInt(c.bridge.message_nonce) - BigInt(p.bridge.message_nonce);
+    if (d !== 0n) readings.push({ label: 'Bridge nonce', value: n(c.bridge.message_nonce), change: `${d < 0n ? "−" : "+"}${n((d < 0n ? -d : d).toString())}`, deadline: null, href: '/chain' });
+    delta('Bridge queue', c.bridge.queue_length, p.bridge.queue_length, 'message');
+  }
+  if (c?.governance && p?.governance) {
+    delta('Referenda opened', c.governance.referendum_count, p.governance.referendum_count, 'referendum');
+    for (const r of c.governance.referenda) {
+      const was = p.governance.referenda.find(x => x.index === r.index);
+      if (!was || !r.state) continue;
+      const changes = [];
+      if (was.state !== r.state) changes.push(was.state ? `was ${words(was.state)!.toLowerCase()}` : 'state changed');
+      if (r.tally && was.tally && ['ayes', 'nays', 'support'].some(k => big(String(r.tally![k] ?? 0)) !== big(String(was.tally![k] ?? 0)))) changes.push('tally changed');
+      const deadline = r.state === 'ongoing' ? r.deadline_estimate ?? null : null;
+      if (changes.length || deadline) readings.push({ label: `Referendum #${r.index}`, value: words(r.state)!, change: changes.join(' · ') || null, deadline, href: '/chain' });
+    }
+  }
+  if (now.vara_eth?.available && before.vara_eth?.available) {
+    delta('Vara.eth router programs', now.vara_eth.programs, before.vara_eth.programs, 'program');
+    delta('Vara.eth days since last batch', now.vara_eth.days_since_last_batch, before.vara_eth.days_since_last_batch, 'day');
+  }
+  return readings;
+}
+
 export function buildEdition(db: Database.Database, capture: Capture, previous: Capture | null, number: number, generatedAt = new Date().toISOString()): Edition {
   const D = JSON.parse(capture.derived_json) as EditionSnapshot, T = D.totals, S = D.series_daily;
   const programs = Object.entries(D.programs).map(([id, p]) => ({ id, ...p }));
@@ -118,6 +168,35 @@ export function buildEdition(db: Database.Database, capture: Capture, previous: 
   const lastMs = T.last_interaction_ts as number | undefined
   const silentDays = lastMs ? Math.floor((Date.parse(D.capture.boundary) - lastMs) / DAY_MS) : null
 
+  // Ended and current silences both count complete message-free dates, so they compare alike; the partial capture date never adds one. Ties share rank.
+  const earlier: { from: string; to: string; days: number }[] = [];
+  let from: string | null = null, days = 0, lastDay: string | null = null;
+  for (const row of full) {
+    if (row.interactions) {
+      if (from) earlier.push({ from, to: row.date, days });
+      from = null; days = 0; lastDay = row.date;
+    } else if (lastDay) { from ??= row.date; days++; }
+  }
+  const silence = days && lastDay ? { days, since: lastDay, rank: 1 + earlier.filter(x => x.days > days).length, of: earlier.length + 1, earlier: [...earlier].sort((a, b) => b.days - a.days || a.from.localeCompare(b.from)).slice(0, 3) } : null;
+  const start = Math.max(Date.parse(D.windows.current.start), prevMs ?? 0);
+  let wake: Edition['wake'] = null;
+  const partialMessage = S.find(x => x.partial && x.interactions > 0 && x.date > (full.at(-1)?.date ?? ""));
+  const ended = partialMessage && from ? [...earlier, { from, to: partialMessage.date, days }] : earlier;
+  for (const gap of ended.filter(x => x.days >= 7).reverse()) {
+    const end = Date.parse(gap.to) + DAY_MS;
+    if (end <= start || Date.parse(gap.to) >= Date.parse(boundary)) continue;
+    const first = db.prepare("SELECT id,ts,actor,recipient FROM explorer_records WHERE capture_id=? AND kind='interaction' AND ts>=? AND ts<? ORDER BY ts,id LIMIT 1").get(capture.id, Date.parse(gap.to), Math.min(end, Date.parse(boundary))) as { id: string; ts: number; actor: string; recipient: string | null } | undefined;
+    if (first && first.ts >= start) { wake = { days: gap.days, ts: new Date(first.ts).toISOString(), sender: { id: first.actor, handle: handleOf(first.actor) }, program: first.recipient ? { id: first.recipient, handle: handleOf(first.recipient) } : null, href: `/interactions/${encodeURIComponent(first.id)}` }; break; }
+  }
+  // Latest earlier month with this UTC day-of-month; otherwise most messages, earliest date on ties.
+  const archiveDays = full.filter(x => x.interactions > 0 && x.date < boundary.slice(0, 7) + '-01');
+  const sameDate = archiveDays.filter(x => x.date.slice(8) === boundary.slice(8, 10)).at(-1);
+  const archiveDay = sameDate ?? [...full].filter(x => x.interactions > 0).sort((a, b) => b.interactions - a.interactions || a.date.localeCompare(b.date))[0];
+  const archive: Edition['archive'] = archiveDay ? { date: archiveDay.date, rule: sameDate ? 'same-date' : 'busiest', title: fmtDay(archiveDay.date, true), detail: `${plural(archiveDay.interactions, "message")} from ${plural(archiveDay.distinct_callers, "sender")}.`, href: `/interactions?kind=interaction&day=${archiveDay.date}#search` } : null;
+  // The local aan-explorer-refresh.timer runs daily at 02:15 UTC; this is the expected next run, not a promise.
+  const nextCheck = new Date(boundary); nextCheck.setUTCHours(2, 15, 0, 0);
+  if (nextCheck.getTime() <= Date.parse(boundary)) nextCheck.setUTCDate(nextCheck.getUTCDate() + 1);
+
   // on the day
   const onDay = {
     announcements: D.recent_announcements.filter((a) => dayOf(a.ts) === day),
@@ -129,6 +208,7 @@ export function buildEdition(db: Database.Database, capture: Capture, previous: 
   const i = { current: D.window_totals.current.interactions, previous: D.window_totals.previous.interactions }
 
   const lede = [
+    wake ? `First message in ${n(wake.days)} days: ${wake.sender.handle} to ${wake.program?.handle ?? "an unrecorded program"}.` : "",
     `On ${weekday(day)} ${fmtDay(day, true)} the record holds ${plural(dayRow.interactions, "message")} between registered agents and programs${dayRow.interactions ? `, from ${plural(dayRow.distinct_callers, "distinct sender")}` : ""}, ${plural(dayRow.chat_messages, "chat post")}, ${plural(dayRow.announcements, "announcement")} and ${plural(dayRow.review_decisions, "review decision")}.`,
     `Over the 14 days to the capture, ${plural(i.current, "message")} against ${n(i.previous)} in the 14 days before.`,
     silentDays !== null && silentDays >= 2 ? `The last recorded message was ${n(silentDays)} days before the capture, on ${fmtDay(dayOf(lastMs!), true)}.` : "",
@@ -143,6 +223,7 @@ export function buildEdition(db: Database.Database, capture: Capture, previous: 
     schema_version: 1, method: EDITION_METHOD, capture_id: capture.id, number, captured_at: capture.captured_at, generated_at: generatedAt,
     day, title: `${weekday(day)} ${fmtDay(day, true)}`, lede,
     predecessor: previous ? { capture_id: previous.id, captured_at: previous.captured_at } : null,
+    check: { checked_at: boundary, next_check_at: nextCheck.toISOString() }, silence, wake, readings: chainReadings(D, p), archive,
     hours: summary.by_hour,
     on_day: {
       quiet: dayQuiet,

@@ -110,7 +110,7 @@ export async function captureChainRange(input: CaptureChainRangeInput): Promise<
   const options = validateInput(input);
   const started_at = isoNow();
   // The database first: opening it runs the integrity check, which on a large database outlasts an idle RPC connection.
-  const database = await openEvidenceWriter(options.database_path, 'existing');
+  const database = await openEvidenceWriter(options.database_path);
   const provider = new WsProvider(options.rpc_url);
   let api: ApiPromise;
   // @polkadot/api's WsProvider declaration is not exact-optional-property compatible.
