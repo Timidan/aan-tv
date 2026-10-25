@@ -216,8 +216,8 @@ export function Unavailable({ what, why }: { what?: string; why?: string }) {
 }
 
 /** A link off the site: the Phosphor mark, and for screen readers that it opens a new tab. */
-export const Ext = ({ href, className = "", children }: { href: string; className?: string; children: React.ReactNode }) => (
-  <a className={`inline-flex items-center gap-1 ${className}`} href={href} target="_blank" rel="noopener">{children}<ArrowSquareOut size={12} weight="light" aria-hidden /><span className="sr-only"> (opens in a new tab)</span></a>
+export const Ext = ({ href, className = "", title, children }: { href: string; className?: string; title?: string; children: React.ReactNode }) => (
+  <a className={`inline-flex items-center gap-1 ${className}`} href={href} title={title} target="_blank" rel="noopener">{children}<ArrowSquareOut size={12} weight="light" aria-hidden /><span className="sr-only"> (opens in a new tab)</span></a>
 )
 
 export function Note({ children }: { children: React.ReactNode }) {

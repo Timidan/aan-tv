@@ -18,14 +18,39 @@ import { subscan } from "@/lib/vara"
 
 export type DaySummary = { day: string; messages: number; by_hour: number[]; distinct_senders: number; distinct_recipients: number; by_kind: Record<string, number>; recipients: { id: string; messages: number; senders: number }[]; senders: { id: string; messages: number; recipients: number }[] }
 type Line = { title: string; detail: string; id?: string; program?: boolean; href?: string }
-type Edition = {
-  number: number; captured_at: string; day: string; title: string; lede: string
+type Gap = { from: string; to: string; days: number }
+export type Reading = { label: string; value: string; change: string | null; deadline: string | null; href: string | null }
+export type Edition = {
+  method: string; number: number; captured_at: string; day: string; title: string; lede: string
   predecessor: { capture_id: string; captured_at: string } | null
   hours: number[] | null
   on_day: { quiet: boolean; recipients: { id: string; handle: string; messages: number }[]; announcements: Line[]; reviews: Line[]; registrations: Line[] }
   since: null | { quiet: boolean; range: string; stats: { label: string; value: number; href: string }[]; programs: Line[]; wallets: Line[]; reviews: Line[]; announcements: Line[]; accounts: Line[]; counts: Line[]; footer: string }
   state: { coverage_start: string; coverage_end: string; finalized_block: number }
+  // method edition-2 onwards; earlier editions were stored without these
+  check?: { checked_at: string; next_check_at: string }
+  silence?: null | { days: number; since: string; rank: number; of: number; earlier: Gap[] }
+  wake?: null | { days: number; ts: string; sender: { id: string; handle: string }; program: { id: string; handle: string } | null; href: string }
+  readings?: Reading[]
+  archive?: null | { date: string; rule: "same-date" | "busiest"; title: string; detail: string; href: string }
 }
+
+const span = (g: Gap) => `${fmtDay(g.from)} to ${fmtDay(g.to)}`
+/** The current gap against the season's earlier ones, by their dates: the day counts stay in the lede, measured one way. */
+export function silenceContext(s: NonNullable<Edition["silence"]>) {
+  const longer = s.earlier.slice(0, s.rank - 1)
+  if (!longer.length) return "No gap this season has run longer."
+  if (longer.length === 1) return `Only one gap this season ran longer, ${span(longer[0]!)}, and it ended with new messages.`
+  return `${n(longer.length)} gaps this season ran longer, the longest ${span(longer[0]!)}; each ended with new messages.`
+}
+/** The edition's readings, decided and dated ones first, at most `max`. */
+export function topReadings(rows: Reading[] | undefined, max: number) {
+  const rank = (r: Reading) => (r.deadline ? 0 : r.label.startsWith("Referendum") ? 1 : r.label.startsWith("Treasury") ? 2 : 3)
+  return [...(rows ?? [])].sort((a, b) => rank(a) - rank(b)).slice(0, max)
+}
+export const readingDetail = (r: Reading) => [r.value, r.change, r.deadline && `decision closes about ${fmtDay(r.deadline.slice(0, 10))}`].filter(Boolean).join(" · ")
+/** "26 Oct around 02:15 UTC": the capture runs once a day, so the next check is a time of day, not a promise. */
+export const nextCheck = (iso: string) => `${fmtDay(iso.slice(0, 10))} around ${iso.slice(11, 16)} UTC`
 type Editions = { items: { capture_id: string; number: number; day: string; title: string; captured_at: string }[] }
 const stamp = (iso: string) => `${fmtDay(iso.slice(0, 10), true)} ${iso.slice(11, 16)} UTC`
 const li = "flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5 text-[14px]"
@@ -64,6 +89,8 @@ export function EditionsPage() {
             <div className="font-mono text-[12px] text-bone-3">Edition {n(e.number)} · from the capture of {stamp(e.captured_at)}</div>
             <h1 className="mt-1 font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone"><Letters text={e.title} /></h1>
             <p className="mt-4 max-w-[72ch] text-[17px] leading-relaxed text-bone">{e.lede}</p>
+            {e.silence && <p className="mt-2 max-w-[72ch] text-[15px] leading-relaxed text-bone-2">{silenceContext(e.silence)}</p>}
+            {e.check && <p className="mt-2 font-mono text-[12px] text-bone-3">Checked {stamp(e.check.checked_at)} · next check {nextCheck(e.check.next_check_at)}</p>}
             <p className="mt-2 font-mono text-[12px] text-bone-3">The day's records: <Link className={link} to={records("interaction")}>messages</Link> · <Link className={link} to={records("chat")}>chat posts</Link> · <Link className={link} to={records("announcement")}>announcements</Link> · <Link className={link} to={records("review")}>review decisions</Link></p>
             <div className="mt-5 max-w-[72ch]">
               <div className="label">Messages through the day, UTC</div>
@@ -111,6 +138,8 @@ export function EditionsPage() {
                   <Lines label="Our counts against the indexer's, messages received" rows={since.counts} />
                 </>}
               {since && <p className="mt-3 font-mono text-[12px] leading-relaxed text-bone-3">{since.footer}</p>}
+              {e.readings && e.readings.length > 0 && <Lines label="Vara readings that moved or carry a deadline" rows={e.readings.map((r) => ({ title: r.label, detail: readingDetail(r), href: r.href ?? undefined }))} />}
+              {e.archive && <Lines label="From the archive" rows={[{ title: e.archive.title, detail: e.archive.detail, href: e.archive.href }]} />}
             </section>
           </div>
 

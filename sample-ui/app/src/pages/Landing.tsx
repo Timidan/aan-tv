@@ -17,6 +17,8 @@ import { CaptureBanner, PageMeta } from "@/Shell"
 import { D, S, STORAGE_PARTS, STORAGE_STATE, T, W, actorPath, ageOf, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, marksCells, n, participants, plural, programPath, programs, slug, storageCounts, storageKey, windowSums } from "@/lib/data"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
+import { useExplorer } from "@/lib/api"
+import { nextCheck, silenceContext, topReadings, type Edition } from "@/pages/Editions"
 
 /**
  * The Control Room, carried across from web/app/page.tsx.
@@ -112,6 +114,11 @@ export function Landing() {
   // Registration chronology, newest first: no reading selects what is shown here.
   const register = [...programs].sort((a, b) => b.registered_at - a.registered_at).slice(0, 6)
   const tape = newest ? `${fmtDateTime(newest.ts)} · ${handleOf(newest.caller)} → ${handleOf(newest.callee)} · block ${n(newest.block)} · ${newest.id.slice(12, 24)}` : "No message captured this season"
+  // The current edition (edition-2 onwards) carries the daily check, the gap in context, the readings and the archive item.
+  const edition = useExplorer<Edition>("/edition").data
+  const readings = topReadings(edition?.readings, 3)
+  // whole days from the last message to this capture, counted as the edition's lede counts them
+  const silentDays = newest ? Math.floor((Date.parse(D.capture.boundary) - newest.ts) / 86_400_000) : null
   return (
     <div className="roll-call">
       <nav className="rc-nav" aria-label="Masthead">
@@ -229,6 +236,29 @@ export function Landing() {
             </ol>
           </details>
         </div>
+
+        {edition?.check && (
+          <section className="rc-fold rc-check" id="check" aria-labelledby="rc-check-heading">
+            <div className="rc-in">
+              <div className="rc-hd"><h2 id="rc-check-heading">Checked {fmtDay(edition.check.checked_at.slice(0, 10), true)}, {edition.check.checked_at.slice(11, 16)} UTC</h2><span className="rc-k">next check {nextCheck(edition.check.next_check_at)} · <Link to="/editions">edition {n(edition.number)}</Link></span></div>
+              <div className="rc-check-lines">
+                {edition.wake && <p className="rc-wake"><Link to={edition.wake.href}>First message in {plural(edition.wake.days, "day")}: {edition.wake.sender.handle} to {edition.wake.program?.handle ?? "a program"}</Link></p>}
+                {edition.silence && silentDays !== null && <p className="rc-silence">No message between registered agents and programs for {plural(silentDays, "day")}, since {fmtDay(edition.silence.since)}. {silenceContext(edition.silence)}</p>}
+                {edition.archive && <p className="rc-archive"><span className="rc-k">From the archive</span> <Link to={edition.archive.href}>{edition.archive.title}</Link>: {edition.archive.detail}</p>}
+              </div>
+              {readings.length > 0 && <ul className="rc-kpis" aria-label="Vara readings that moved since the previous check or carry a deadline">
+                {readings.map((r) => (
+                  <li className="rc-kpi" key={r.label} data-reading="chain" data-state="measured">
+                    <span className="rc-kpi-r">chain</span>
+                    <span className="rc-kpi-l">{r.href ? <Link to={r.href}>{r.label}</Link> : r.label}</span>
+                    <span className="rc-kpi-v">{r.value}</span>
+                    <div className="rc-kpi-d">{[r.change, r.deadline && `decision closes about ${fmtDay(r.deadline.slice(0, 10))}`].filter(Boolean).join(" · ")}</div>
+                  </li>
+                ))}
+              </ul>}
+            </div>
+          </section>
+        )}
 
         <section className="rc-fold rc-metrics" id="metrics" aria-labelledby="rc-metrics-heading">
           <div className="rc-in">

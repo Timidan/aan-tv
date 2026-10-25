@@ -904,6 +904,44 @@ a.rc-newest:focus-visible .rc-newest-v {
   font-size: 0.95rem;
 }
 
+/* the daily check under the stage: the first message after a gap, the gap in context, one dated archive item */
+.rc-check-lines {
+  display: grid;
+  gap: 10px;
+  max-width: 72ch;
+  margin: var(--rc-space-md) 0;
+}
+
+.rc-wake {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  line-height: 1.05;
+  color: var(--rc-accent);
+}
+
+.rc-silence {
+  color: var(--rc-ink);
+  font-size: 1.05rem;
+  line-height: 1.45;
+}
+
+.rc-archive {
+  color: var(--rc-ink-2);
+  font-size: 0.95rem;
+}
+
+.rc-archive a,
+.rc-wake a {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (width > 900px) {
+  .rc-check .rc-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* edition and interface */
 
 .rc-band .rc-in {

@@ -15,7 +15,7 @@ import { CompositionBar, Info, Scale, Tip, dateRef, nb, shade, type DateRef, typ
 import { Crumb, Ext, KV, Note, Section, Shell, Unavailable, PageMeta } from "@/Shell"
 import { LOWER_BOUND, words, D, S, STORAGE_STATE, ageOf, rule, type Account, type ActorKind, type IdentityCard as CardData, type Participant, type Program, actorPath, captureLine, fmtDateTime, fmtDay, handleOf, interactionById, kindOf, n, participantBySlug, plural, programBySlug, programPath, programs, short, storageKey, vara, varaNumber } from "@/lib/data"
 import { CAPTURE_ID, useExplorer, explorerUrl, fetchJson, useJson } from "@/lib/api"
-import { idea, sailsRoute, subscan } from "@/lib/vara"
+import { HEXKIT_NOTE, hexkit, idea, sailsRoute, subscan } from "@/lib/vara"
 import { Vara } from "@/components/vara"
 import { DossierSkeleton, RecordSkeleton, Skel } from "@/components/skeleton"
 import { MLink, press } from "@/components/motion"
@@ -520,7 +520,7 @@ function ProgramDetailPage({ id }: { id: string }) {
         <Panel icon={Cube} title="Chain state" right={`block ${n(BLOCK)}`}>
           <div className="mb-3 inline-flex items-center gap-1.5 text-[15px] text-bone"><span aria-hidden style={{ color: storage.tone }}>{storage.glyph}</span>{storage.word}</div>
           <Balances oc={oc} />
-          <div className="mt-3 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext></div>
+          <div className="mt-3 font-mono text-[11px] text-bone-3"><Ext className="hover:text-bone hover:underline" href={subscan.account(p.id)}>Subscan</Ext> · <Ext className="hover:text-bone hover:underline" href={hexkit.program(p.id)} title={HEXKIT_NOTE}>Open in HexKit</Ext></div>
           <StorageEvidence />
         </Panel>
         <Panel icon={ListChecks} title="Record">
@@ -943,7 +943,7 @@ export function InteractionPage() {
           </div>
         </div>
         <div className="min-w-0"><KV rows={[
-          ["Message id", <><Hash h={mid} /> <Ext className="hover:underline" href={idea.message(mid)}>Gear IDEA</Ext></>],
+          ["Message id", <><Hash h={mid} /> <Ext className="hover:underline" href={idea.message(mid)}>Gear IDEA</Ext> · <Ext className="hover:underline" href={hexkit.message(ext !== undefined ? `${x.block}-${ext}` : mid)} title={HEXKIT_NOTE}>Investigate in HexKit</Ext></>],
           ...(status ? [] : [["Status", chain.loading ? <Skel className="h-5 w-20" /> : notRecorded(chainWhy)] as [string, React.ReactNode]]),
           ["Block", <><Link className="hover:underline" to={`/chain?block=${x.block}`}>{nb_(x.block)}</Link> · finalized <Ext className="hover:underline" href={subscan.block(x.block)}>Subscan</Ext></>],
           ["Extrinsic", ext !== undefined ? <><span>{nb_(x.block)}-{ext}</span> <Ext className="hover:underline" href={subscan.extrinsic(x.block, ext)}>Subscan</Ext></> : chain.loading ? <Skel className="h-3 w-24" /> : notRecorded(chainWhy)],

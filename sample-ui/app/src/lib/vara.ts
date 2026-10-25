@@ -11,6 +11,13 @@ export const idea = {
   message: (id: string) => `https://idea.gear-tech.io/messages/${id}${NODE}`,
   program: (id: string) => `https://idea.gear-tech.io/programs/${id}${NODE}`,
 }
+/** HexKit, a separate tool by the same author, opens the same message or program in its Vara investigation tools. */
+export const HEXKIT_NOTE = "HexKit is a separate tool by the same author"
+export const hexkit = {
+  /** A block-extrinsic reference ("36630504-1") or a message id; HexKit looks message ids up in Gear IDEA, whose index lags. */
+  message: (ref: string) => `https://www.hexkit.app/vara/transactions?tool=message&id=${encodeURIComponent(ref)}`,
+  program: (id: string) => `https://www.hexkit.app/vara/transactions?tool=program&program=${id}`,
+}
 
 const bytesOf = (hex: string) => Uint8Array.from(hex.replace(/^0x/, "").match(/../g) ?? [], (b) => parseInt(b, 16))
 /** A SCALE compact integer at `at`: the value and the bytes it took. */
