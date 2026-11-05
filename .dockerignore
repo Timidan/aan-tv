@@ -1,6 +1,12 @@
 *
 !core/
+!sample-ui/
+sample-ui/*
 !sample-ui/vara_data.py
+!ops/
+ops/*
+!ops/scripts/
+ops/scripts/*
 !ops/scripts/explorer-refresh.sh
 core/node_modules
 core/dist
