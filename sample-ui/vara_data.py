@@ -510,8 +510,8 @@ def chain_state():
     ids = [a["id"] for a in rows["allApplications"]] + [p["id"] for p in rows["allParticipants"]] + [COORD]
     programs = program_states_at(head, ids)
     NETWORK.update({"genesis_hash": programs["genesis_hash"]})
-    # ponytail: manual AccountInfo layout supports spec 11000; fail until a new runtime layout is reviewed.
-    if programs["spec_version"] != 11000:
+    # ponytail: manual AccountInfo layout reviewed for these specs (identical 80-byte layout); fail on any other until reviewed.
+    if programs["spec_version"] not in (11000, 20101):
         raise RuntimeError("AccountInfo layout is unreviewed for this runtime spec")
     out = {}
     for i in range(0, len(ids), 40):
