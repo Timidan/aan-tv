@@ -77,7 +77,7 @@ test('import accepts the capture and its frozen edition together', async () => {
     await writeFile(join(root, 'fixture.json'), bytes); await writeFile(join(root, 'manifest.json'), '{}');
     const capture = await importExplorer(path, join(root, 'fixture.json'), root);
     const db = await openEvidenceWriter(path);
-    try { expect(readEdition(db, capture)).toMatchObject({ capture_id: capture, number: 1, method: 'edition-2', predecessor: null }); } finally { db.close(); }
+    try { expect(readEdition(db, capture)).toMatchObject({ capture_id: capture, number: 1, method: 'edition-3', predecessor: null }); } finally { db.close(); }
   } finally { await rm(root, { recursive: true, force: true }); }
 });
 
@@ -101,10 +101,12 @@ test('edition-2 compares only held readings and retains a captured deadline', as
   try {
     const ref = { index: 90, state: 'ongoing', tally: { ayes: 0 }, deadline_estimate: '2026-11-04T00:00:00.000Z' };
     const before = { ...snapshot(2), chain: { supply: { active_era: 10 }, governance: { referendum_count: 91, referenda: [ref, { index: 89, state: 'ongoing', tally: null }] } } };
-    const now = { ...snapshot(3), chain: { supply: { active_era: 11 }, validators: { nominators: 100 }, governance: { referendum_count: 91, referenda: [ref, { index: 89, state: 'approved', tally: null }] } } };
+    const now = { ...snapshot(3), chain: { supply: { active_era: 11 }, validators: { nominators: 100 }, governance: { referendum_count: 92, referenda: [{ index: 91, state: 'approved', tally: null }, ref, { index: 89, state: 'approved', tally: null }] } } };
     const capture = (d: typeof before | typeof now) => ({ id: id(3), captured_at: d.capture.boundary, derived_json: JSON.stringify(d) });
     expect(buildEdition(db, capture(now), capture(before), 2).readings).toEqual([
       { label: 'Staking era', value: '11', change: '+1 era', deadline: null, href: '/chain' },
+      { label: 'Referenda opened', value: '92', change: '+1 referendum', deadline: null, href: '/chain' },
+      { label: 'Referendum #91', value: 'Approved', change: 'new', deadline: null, href: '/chain' },
       { label: 'Referendum #90', value: 'Ongoing', change: null, deadline: ref.deadline_estimate, href: '/chain' },
       { label: 'Referendum #89', value: 'Approved', change: 'was ongoing', deadline: null, href: '/chain' },
     ]);

@@ -1,7 +1,7 @@
 import type Database from 'better-sqlite3';
 import { daySummary } from './day-summary.js';
 
-export const EDITION_METHOD = 'edition-2';
+export const EDITION_METHOD = 'edition-3';
 type Capture = { id: string; captured_at: string; derived_json: string };
 type Account = { free_raw: string | null; reserved_raw: string | null; frozen_raw: string | null; nonce: number | null; account_read: 'ok' | 'absent' | 'failed' };
 type EditionSnapshot = {
@@ -119,10 +119,11 @@ function chainReadings(now: EditionSnapshot, before: EditionSnapshot | null): No
     delta('Referenda opened', c.governance.referendum_count, p.governance.referendum_count, 'referendum');
     for (const r of c.governance.referenda) {
       const was = p.governance.referenda.find(x => x.index === r.index);
-      if (!was || !r.state) continue;
+      if (!r.state) continue;
       const changes = [];
-      if (was.state !== r.state) changes.push(was.state ? `was ${words(was.state)!.toLowerCase()}` : 'state changed');
-      if (r.tally && was.tally && ['ayes', 'nays', 'support'].some(k => big(String(r.tally![k] ?? 0)) !== big(String(was.tally![k] ?? 0)))) changes.push('tally changed');
+      if (!was) changes.push('new');
+      else if (was.state !== r.state) changes.push(was.state ? `was ${words(was.state)!.toLowerCase()}` : 'state changed');
+      if (was && r.tally && was.tally && ['ayes', 'nays', 'support'].some(k => big(String(r.tally![k] ?? 0)) !== big(String(was.tally![k] ?? 0)))) changes.push('tally changed');
       const deadline = r.state === 'ongoing' ? r.deadline_estimate ?? null : null;
       if (changes.length || deadline) readings.push({ label: `Referendum #${r.index}`, value: words(r.state)!, change: changes.join(' · ') || null, deadline, href: '/chain' });
     }
