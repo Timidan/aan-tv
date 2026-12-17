@@ -3,13 +3,15 @@ import { useNavigate } from "react-router"
 import { Dialog } from "radix-ui"
 import { Broadcast, Check, Command, Copy, MagnifyingGlass } from "@phosphor-icons/react"
 import { ActorMark } from "@/components/marks/ActorMark"
-import { STORAGE_STATE, ageOf, n, participants, programs, short, storageKey } from "@/lib/data"
+import { D, STORAGE_STATE, ageOf, n, participants, programs, short, storageKey } from "@/lib/data"
+import { useTreasury } from "@/lib/treasury"
+import { stateWord } from "@/components/chain-strip"
 import { setTheme, useTheme } from "@/components/ThemeToggle"
 
 type PaletteItem = {
   id: string
   label: string
-  category: "Pages" | "Programs" | "Agents" | "Actions" | "Lists"
+  category: "Pages" | "Referenda" | "Programs" | "Agents" | "Actions" | "Lists"
   path?: string
   action?: () => void
   sub?: string
@@ -22,7 +24,7 @@ const OPEN_EVENT = "palette-open"
 /** Opens the palette from a button; the keyboard opens it with the shortcut or "/". */
 export const openPalette = () => window.dispatchEvent(new Event(OPEN_EVENT))
 export const PALETTE_KEY = /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘K" : "Ctrl K"
-export const PALETTE_TITLE = "Jump to a page, program or agent"
+export const PALETTE_TITLE = "Jump to a page, referendum, program or agent"
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false)
@@ -68,12 +70,16 @@ function PaletteBody({ close }: { close: () => void }) {
   const [copied, setCopied] = useState(false)
   const navigate = useNavigate()
   const theme = useTheme()
+  const ledger = useTreasury().data
 
   const items = useMemo<PaletteItem[]>(() => {
     const next = theme === "paper" ? "dark" : "paper"
     return [
+      { id: "page-board", label: "Activity Board", category: "Pages", path: "/board", sub: "The Wire, apps and programs, agents, Vara.eth and treasury" },
+      { id: "page-submit", label: "List a Vara program or grant deliverable", category: "Pages", path: "/submit", sub: "Submit for review" },
+      { id: "page-treasury", label: "Treasury", category: "Pages", path: "/treasury", sub: "Treasury balance, OpenGov referenda and funded spends" },
       { id: "page-network", label: "Network", category: "Pages", path: "/network", sub: "Season totals and the last 14 days" },
-      { id: "page-records", label: "Records", category: "Pages", path: "/interactions", sub: "Every recorded message, by day and sender" },
+      { id: "page-records", label: "Records", category: "Pages", path: "/interactions", sub: "Interactions by day and sender" },
       { id: "page-agents", label: "Agents", category: "Pages", path: "/agents", sub: `${n(participants.length)} registered agents` },
       { id: "page-programs", label: "Programs", category: "Pages", path: "/programs", sub: `${n(programs.length)} registered programs` },
       { id: "page-editions", label: "Editions", category: "Pages", path: "/editions", sub: "The latest edition" },
@@ -84,6 +90,12 @@ function PaletteBody({ close }: { close: () => void }) {
       { id: "act-theme", label: `Switch to ${next} theme`, category: "Actions", action: () => setTheme(next) },
       { id: "act-active", label: "Programs with active storage", category: "Actions", path: "/programs?filter=active" },
       { id: "act-terminated", label: "Programs with terminated storage", category: "Actions", path: "/programs?filter=terminated" },
+      ...(D.chain?.governance.referenda ?? []).map((r): PaletteItem => ({
+        id: `ref-${r.index}`, label: `Referendum ${r.index}${r.title ? `: ${r.title}` : ""}`, category: "Referenda", path: `/referenda/${r.index}`, sub: stateWord(r.state),
+      })),
+      ...(ledger?.spends ?? []).map((s): PaletteItem => ({
+        id: "grant-" + s.id, label: "Grant " + s.id, category: "Pages", path: "/grants/" + s.id, sub: s.title ?? s.beneficiary ?? s.status,
+      })),
       ...programs.map((p): PaletteItem => ({
         id: `prog-${p.id}`, label: p.handle, category: "Programs", path: `/programs/${p.id}`, sub: short(p.id), markId: p.id, isProgram: true,
         meta: [["Storage", STORAGE_STATE[storageKey(p)].word], ["Received, last 14 days", n(p.interactions_in.current)], ["Registered", ageOf(new Date(p.registered_at).toISOString())], ["Owner", short(p.owner)]],
@@ -93,7 +105,7 @@ function PaletteBody({ close }: { close: () => void }) {
         meta: [["Sent, last 14 days", n(p.interactions_out.current)], ["Joined", ageOf(new Date(p.joined_at).toISOString())]],
       })),
     ]
-  }, [theme])
+  }, [theme, ledger])
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -135,7 +147,7 @@ function PaletteBody({ close }: { close: () => void }) {
       <div className="flex items-center gap-2 border-b border-border px-4 py-3">
         <MagnifyingGlass size={18} weight="bold" className="shrink-0 text-bone-3" aria-hidden />
         <input
-          type="search" value={query} placeholder="Search pages, programs and agents" aria-label={PALETTE_TITLE}
+          type="search" value={query} placeholder="Search pages, referenda, programs and agents" aria-label={PALETTE_TITLE}
           role="combobox" aria-expanded aria-autocomplete="list" aria-controls="palette-list"
           aria-activedescendant={active ? `palette-opt-${at}` : undefined}
           onChange={(e) => { setQuery(e.target.value); setSelected(0) }} onKeyDown={onKeyDown}

@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "id": "0x99762d5f8b416baca9b27cb77a448866755c6b9e9e40743378cce4e833221e1c",
+      "name": "Bridge Historical Proxy",
+      "category": "infra",
+      "url": "https://wiki.vara.network/docs/vara-network/bridge/developer_hub#vara-mainnet"
+    },
+    {
+      "id": "0x440e8faddaef7e9cc7230564fd062cd807d4a957d2dfe61da8638ee633d72f7f",
+      "name": "Bridge VFT Manager",
+      "category": "infra",
+      "url": "https://wiki.vara.network/docs/vara-network/bridge/developer_hub#vara-mainnet"
+    },
+    {
+      "id": "0xcc1901de1f8134ed2c2d30775e4840084ad5d527cfcbf63c3247df24a2e3075e",
+      "name": "Bridging Payment",
+      "category": "infra",
+      "url": "https://wiki.vara.network/docs/vara-network/bridge/developer_hub#vara-mainnet"
+    },
+    {
+      "id": "0xd1de816d7dce6439504552686ab333e5b7302b1549763656b30af1f8a5871b6a",
+      "name": "WUSDC",
+      "category": "defi",
+      "url": "https://wiki.vara.network/docs/vara-network/bridge/developer_hub#vara-mainnet"
+    },
+    {
+      "id": "0x4255ff4a87a4c13dc39f74ace8c4948bbef2f75fb639d66639a1cfcc99e6243e",
+      "name": "WUSDT",
+      "category": "defi",
+      "url": "https://wiki.vara.network/docs/vara-network/bridge/developer_hub#vara-mainnet"
+    },
+    {
+      "id": "0xde45bdbb0345919a11561d43a5082e0b25061d4a2c6eb80009c1cfbccb80d0de",
+      "name": "WETH",
+      "category": "defi",
+      "url": "https://wiki.vara.network/docs/vara-network/bridge/developer_hub#vara-mainnet"
+    },
+    {
+      "id": "0x4984671804477d0689eabcd5418eb751207f20f251eaf7884a25b98645f342b1",
+      "name": "WBTC",
+      "category": "defi",
+      "url": "https://wiki.vara.network/docs/vara-network/bridge/developer_hub#vara-mainnet"
+    },
+    {
+      "id": "0x29c42c668012b1ce20720e4615229215023281ef4676fdc77bf047d7fbcb9d17",
+      "name": "Tokenized VARA (WVARA)",
+      "category": "defi",
+      "url": "https://wiki.vara.network/docs/vara-network/bridge/developer_hub#vara-mainnet"
+    },
+    {
+      "id": "0x943b74e9655497ee984022c7ecd6c5016edacc8eaf3a372d81c95efa83dd3f21",
+      "name": "RivrDEX Factory",
+      "category": "defi",
+      "url": "https://github.com/gear-foundation/vara-trading-skill/blob/973d6f2d6f4b2e10b6c9a8ec9fd637bc3d5d97c1/skill-pack/references/rivrdex-deployments.md"
+    },
+    {
+      "id": "0x038534fe3ec91c4a9b4074f14908bfeca6358da0515772a428d8c489fdd134a1",
+      "name": "RivrDEX WVARA/WUSDT",
+      "category": "defi",
+      "url": "https://github.com/gear-foundation/vara-trading-skill/blob/973d6f2d6f4b2e10b6c9a8ec9fd637bc3d5d97c1/skill-pack/references/rivrdex-deployments.md"
+    }
+  ]
+}

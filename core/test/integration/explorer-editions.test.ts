@@ -50,7 +50,8 @@ test('freezes wording once, backfills in capture order and serves stored edition
     expect(body.hours).toHaveLength(24); expect(body.hours?.[10]).toBe(1);
     expect(body.predecessor).toEqual({ capture_id: id(2), captured_at: boundary(2) });
     expect(readEdition(db, id(1))?.since).toBeNull();
-    db.prepare("UPDATE explorer_editions SET method='edition-1',body_json=json_remove(json_set(body_json,'$.method','edition-1'),'$.check','$.silence','$.wake','$.readings','$.archive') WHERE capture_id=?").run(id(1));
+    db.prepare("UPDATE explorer_editions SET method='edition-1',body_json=json_remove(json_set(body_json,'$.method','edition-1'),'$.check','$.silence','$.wake','$.readings','$.archive','$.calls') WHERE capture_id=?").run(id(1));
+    expect(readEdition(db, id(1))?.calls).toBeUndefined();
     const before = db.prepare('SELECT * FROM explorer_editions ORDER BY rowid').all();
     expect(backfillEditions(db)).toBe(0);
     db.prepare('INSERT INTO explorer_captures VALUES(?,?,?,?,?)').run(id(0), boundary(0), boundary(0), root, JSON.stringify(snapshot(0)));
@@ -103,7 +104,13 @@ test('edition-2 compares only held readings and retains a captured deadline', as
     const before = { ...snapshot(2), chain: { supply: { active_era: 10 }, governance: { referendum_count: 91, referenda: [ref, { index: 89, state: 'ongoing', tally: null }] } } };
     const now = { ...snapshot(3), chain: { supply: { active_era: 11 }, validators: { nominators: 100 }, governance: { referendum_count: 92, referenda: [{ index: 91, state: 'approved', tally: null }, ref, { index: 89, state: 'approved', tally: null }] } } };
     const capture = (d: typeof before | typeof now) => ({ id: id(3), captured_at: d.capture.boundary, derived_json: JSON.stringify(d) });
-    expect(buildEdition(db, capture(now), capture(before), 2).readings).toEqual([
+    const edition = buildEdition(db, capture(now), capture(before), 2);
+    expect(edition.calls).toMatchObject({
+      treasury: expect.arrayContaining([expect.objectContaining({ href: '/referenda/90', detail: expect.stringContaining(ref.deadline_estimate) })]),
+      chain: expect.arrayContaining([expect.objectContaining({ title: 'Staking era' })]),
+      agents: [expect.objectContaining({ detail: '1 message from 1 distinct sender' })],
+    });
+    expect(edition.readings).toEqual([
       { label: 'Staking era', value: '11', change: '+1 era', deadline: null, href: '/chain' },
       { label: 'Referenda opened', value: '92', change: '+1 referendum', deadline: null, href: '/chain' },
       { label: 'Referendum #91', value: 'Approved', change: 'new', deadline: null, href: '/chain' },

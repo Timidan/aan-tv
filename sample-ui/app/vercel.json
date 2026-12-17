@@ -6,10 +6,16 @@
   "outputDirectory": "dist",
   "rewrites": [
     { "source": "/v1/:path*", "destination": "https://aan-api.timidan.xyz/v1/:path*" },
+    { "source": "/board", "destination": "https://aan-api.timidan.xyz/board" },
+    { "source": "/submit", "destination": "https://aan-api.timidan.xyz/submit" },
+    { "source": "/intake/listings", "destination": "https://aan-intake.timidan.xyz/intake/listings" },
     { "source": "/editions", "destination": "https://aan-api.timidan.xyz/editions" },
     { "source": "/programs/:key", "destination": "https://aan-api.timidan.xyz/programs/:key" },
     { "source": "/agents/:key", "destination": "https://aan-api.timidan.xyz/agents/:key" },
     { "source": "/interactions/:id", "destination": "https://aan-api.timidan.xyz/interactions/:id" },
+    { "source": "/treasury", "destination": "https://aan-api.timidan.xyz/treasury" },
+    { "source": "/referenda/:index", "destination": "https://aan-api.timidan.xyz/referenda/:index" },
+    { "source": "/grants/:id", "destination": "https://aan-api.timidan.xyz/grants/:id" },
     { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "headers": [

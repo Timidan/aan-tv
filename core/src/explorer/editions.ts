@@ -1,5 +1,6 @@
 import type Database from 'better-sqlite3';
 import { daySummary } from './day-summary.js';
+import { formatVara } from './treasury.js';
 
 export const EDITION_METHOD = 'edition-3';
 type Capture = { id: string; captured_at: string; derived_json: string };
@@ -30,6 +31,7 @@ export type Edition = {
   silence?: null | { days: number; since: string; rank: number; of: number; earlier: { from: string; to: string; days: number }[] };
   wake?: null | { days: number; ts: string; sender: { id: string; handle: string }; program: { id: string; handle: string } | null; href: string };
   readings?: { label: string; value: string; change: string | null; deadline: string | null; href: string | null }[];
+  calls?: { treasury: EditionLine[]; chain: EditionLine[]; agents: EditionLine[] };
   archive?: null | { date: string; rule: "same-date" | "busiest"; title: string; detail: string; href: string };
   hours: number[] | null;
   on_day: { quiet: boolean; recipients: { id: string; handle: string; messages: number }[]; announcements: EditionLine[]; reviews: EditionLine[]; registrations: EditionLine[] };
@@ -220,11 +222,33 @@ export function buildEdition(db: Database.Database, capture: Capture, previous: 
       : "This is the first edition; there is no earlier capture to compare.",
   ].filter(Boolean).join(" ")
 
+  const readings = chainReadings(D, p);
+  const calls: NonNullable<Edition['calls']> = {
+    treasury: [],
+    chain: [{ title: 'Vara', detail: 'Finalized block ' + n(D.sources.chain.finalized_block), href: '/chain' }],
+    agents: [{ title: fmtDay(day, true), detail: plural(dayRow.interactions, 'message') + ' from ' + plural(dayRow.distinct_callers, 'distinct sender'), href: '/interactions?kind=interaction&day=' + day + '#search' }],
+  };
+  if (D.chain?.treasury) {
+    const balance = formatVara(D.chain.treasury.account_read === 'ok' ? D.chain.treasury.free_raw : null);
+    const change = readings.find(r => r.label === 'Treasury balance')?.change;
+    calls.treasury.push({ title: 'Community Treasury', detail: ['Free balance ' + balance, change].filter(Boolean).join(' · '), href: '/treasury' });
+  }
+  if (D.vara_eth?.available && D.vara_eth.programs != null && !readings.some(r => r.label === 'Vara.eth router programs')) {
+    calls.chain.push({ title: 'Vara.eth', detail: plural(D.vara_eth.programs, 'router program'), href: '/chain' });
+  }
+  for (const r of readings) {
+    if (r.label === 'Treasury balance') continue;
+    const ref = /^Referendum #(\d+)$/.exec(r.label);
+    const treasury = ref || r.label === 'Referenda opened';
+    const href = ref ? '/referenda/' + ref[1] : treasury ? '/treasury' : '/chain';
+    const detail = [r.value, r.change, r.deadline && 'Estimated deadline ' + r.deadline].filter(Boolean).join(' · ');
+    (treasury ? calls.treasury : calls.chain).push({ title: r.label, detail, href });
+  }
   return {
     schema_version: 1, method: EDITION_METHOD, capture_id: capture.id, number, captured_at: capture.captured_at, generated_at: generatedAt,
     day, title: `${weekday(day)} ${fmtDay(day, true)}`, lede,
     predecessor: previous ? { capture_id: previous.id, captured_at: previous.captured_at } : null,
-    check: { checked_at: boundary, next_check_at: nextCheck.toISOString() }, silence, wake, readings: chainReadings(D, p), archive,
+    check: { checked_at: boundary, next_check_at: nextCheck.toISOString() }, silence, wake, readings, calls, archive,
     hours: summary.by_hour,
     on_day: {
       quiet: dayQuiet,

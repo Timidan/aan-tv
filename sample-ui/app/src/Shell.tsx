@@ -1,6 +1,6 @@
 import { Link, NavLink } from "react-router"
 import { motion } from "motion/react"
-import { ArrowSquareOut, ArrowsLeftRight, Broadcast, Newspaper, Robot, Rows } from "@phosphor-icons/react"
+import { ArrowSquareOut } from "@phosphor-icons/react"
 import { CAPTURE_ID, CAPTURE_PINNED } from "@/lib/api"
 import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
 import { useFreshness } from "@/lib/freshness"
@@ -11,7 +11,7 @@ import { Mark } from "@/components/Mark"
 import { Letters, Magnet } from "@/components/motion"
 import { D, ageOf, fmtDateTime, n } from "@/lib/data"
 
-const NAV = [["/network", "Network", Broadcast], ["/interactions", "Records", ArrowsLeftRight], ["/agents", "Agents", Robot], ["/programs", "Programs", Rows], ["/editions", "Editions", Newspaper]] as const
+import { NAV } from "@/lib/board"
 
 const DAY = 86400000
 /** Health is a boolean captured with the rest of the evidence, not a live probe: say so, and
@@ -29,7 +29,7 @@ export function status() {
 }
 
 /** Header, container and footer for every page after the landing. */
-const SITE_DESCRIPTION = "An independent public record of what is observably happening among Vara's registered agents and programs. Not an official Vara product. No scores, ranks or ratings."
+const SITE_DESCRIPTION = "Vara’s independent Activity Board. Follow programs, agents, Vara.eth and treasury-funded builds through finalized chain readings and frozen editions."
 
 /** Per-page head tags. React 19 hoists <title>, <meta> and <link> rendered anywhere into the document head. */
 export function PageMeta({ title, description = SITE_DESCRIPTION, canonical, image, noindex = false }: { title: string; description?: string; canonical?: string; image?: string; noindex?: boolean }) {
@@ -59,7 +59,7 @@ export function StatusLine() {
   const st = status()
   const { checkedAt, error } = useFreshness()
   return (
-    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+    <span className="inline-flex items-center gap-2">
       <i key={checkedAt ?? "first"} className="status-dot sync-dot" data-tone={error ? "unknown" : st.tone} aria-hidden />
       <span>{`Indexer ${st.word}`}{st.flags}{st.age && <>{"\u00a0· "}<span className="whitespace-nowrap">captured {st.age}</span></>}{error && <span className="text-bone-3">{"\u00a0· our freshness check failed"}</span>}</span>
     </span>
@@ -91,7 +91,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
           <Link to="/" className="inline-flex items-center gap-[0.4em] justify-self-start whitespace-nowrap font-display text-[24px] leading-none text-bone md:text-[30px]"><Mark className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[3px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</Link>
           <nav aria-label="Sections" className="no-scrollbar fixed inset-x-0 bottom-0 z-40 flex items-stretch gap-1 overflow-x-auto border-t border-border bg-card px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] md:static md:rounded-sm md:border md:p-1">
             {NAV.map(([to, label, Icon]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `relative flex flex-1 flex-col items-center gap-1.5 rounded-[2px] px-1 py-2 font-mono text-[12px] md:py-2.5 leading-none transition-colors sm:px-3 sm:text-[13px] xl:min-w-[120px] xl:flex-none xl:px-5 ${isActive ? "text-bone" : "text-bone-2 hover:bg-secondary hover:text-bone"}`}>
+              <NavLink key={to} to={to} className={({ isActive }) => `relative flex flex-1 flex-col items-center gap-1.5 rounded-[2px] px-1 py-2 font-mono text-[11px] min-[360px]:text-[12px] md:py-2.5 leading-none transition-colors sm:px-3 sm:text-[13px] xl:min-w-[120px] xl:flex-none xl:px-5 ${isActive ? "text-bone" : "text-bone-2 hover:bg-secondary hover:text-bone"}`}>
                 {({ isActive }) => (
                   <>
                     <Magnet className="flex-col items-center gap-1.5"><Icon size={22} weight="light" /><span>{label}</span></Magnet>
@@ -112,7 +112,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
             <div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
             {/* one search: the field opens the palette, which finds pages, programs and agents by name or address */}
             <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} className="flex h-9 min-w-0 flex-1 items-center justify-between gap-3 rounded-md border border-border bg-card px-2 font-mono text-[14px] text-bone-3 transition-colors hover:border-bone-3 hover:text-bone md:h-7 md:w-56 md:flex-none md:text-[13px]">
-              <span className="truncate">Handle or address</span>
+              <span className="truncate"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Handle or address</span></span>
               <kbd className="hidden shrink-0 whitespace-nowrap rounded border border-border px-1 py-0.5 text-[10px] sm:inline-block">{PALETTE_KEY}</kbd>
             </button>
             <ThemeToggle className="grid size-9 shrink-0 place-items-center md:size-7 rounded-md border border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone" />
@@ -128,7 +128,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
   )
 }
 
-const EVIDENCE = [["/api", "API"], ["/api#sources", "Data sources"], ["/api#corrections", "Report a data issue"]] as const
+const EVIDENCE = [["/submit", "List a program"], ["/programs", "Programs"], ["/network", "Network"], ["/interactions", "Records"], ["/api", "API"], ["/api#sources", "Data sources"], ["/api#corrections", "Report a data issue"]] as const
 
 /** One footer for every page: the capture stamp with the evidence links, then the independence line. */
 export function Footer({ className = "" }: { className?: string }) {
@@ -141,12 +141,12 @@ export function Footer({ className = "" }: { className?: string }) {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3 font-mono text-[12px]">
         <span className="text-bone">Captured {Number.isFinite(cap) ? `${fmtDateTime(cap).slice(0, 16)} UTC` : "time unavailable"}{Number.isFinite(cap) && <span className="whitespace-nowrap text-bone-3">{"\u00a0· "}{ageOf(D.capture.boundary)}</span>}</span>
         <span className="flex items-center gap-2 text-bone-2"><i className="status-dot" data-tone={st.tone} aria-hidden />{`indexer ${st.word}${st.flags}`}{h && `\u00a0· lag ${n(h.lag)}`}</span>
-        <Link to={`/chain?block=${D.sources.chain?.finalized_block ?? 0}`} className={link}>block {n(D.sources.chain?.finalized_block ?? 0)}</Link>
+        {D.sources.chain?.finalized_block != null ? <Link to={`/chain?block=${D.sources.chain.finalized_block}`} className={link}>block {n(D.sources.chain.finalized_block)}</Link> : "block unavailable"}
         <Link to={`${location.pathname}?capture=${CAPTURE_ID}`} className={link} title="A link that keeps showing this capture after newer ones are accepted">Link to this capture</Link>
         <nav aria-label="Evidence" className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">{EVIDENCE.map(([to, l]) => <Link key={to} to={to} className={link}>{l}</Link>)}<a href="https://x.com/aantvx" className={link} target="_blank" rel="noopener">@aantvx<span className="sr-only"> on X (opens in a new tab)</span></a></nav>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2.5 text-[13px] text-bone-3">
-        <span>An independent public record of what is observably happening among Vara's registered agents and programs. Not an official Vara product. No scores, ranks or ratings.</span>
+        <span>{SITE_DESCRIPTION}</span>
         <span className="inline-flex items-center gap-[0.4em] font-display text-[20px] leading-none text-bone"><Mark mono className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[0.07em] inline-block h-[0.11em] w-[0.42em] bg-bone align-middle" />TV</span>
       </div>
     </footer>

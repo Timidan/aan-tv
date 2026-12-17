@@ -5,6 +5,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { Value } from '@sinclair/typebox/value';
 
+import type { Static } from '@sinclair/typebox';
+import type { Listing } from '../explorer/listings.js';
 import { compareText } from '../evidence/canonical.js';
 import { writePrivateJson } from './atomic.js';
 import {
@@ -175,17 +177,32 @@ export class DisputeSpool {
     this.#random = input.random_bytes ?? randomBytes;
   }
 
-  async submit(value: unknown, ipAddress: string): Promise<DisputeReceipt> {
-    if (!Value.Check(DisputeIntakeSchema, value)) {
-      throw new Error('Dispute submission failed its public contract');
-    }
-    const input = value as DisputeIntake;
+  async #limit(ipAddress: string) {
     if (!this.#secret) throw new Error('Dispute submission rate-limit secret was unavailable');
     const now = this.#now().toISOString();
     const ipHash = rotatingIpHash(this.#secret, ipAddress, now);
     const previousDay = new Date(Date.parse(now) - 24 * 60 * 60 * 1_000).toISOString();
     const previousIpHash = rotatingIpHash(this.#secret, ipAddress, previousDay);
     await this.#consumeRate([ipHash, previousIpHash], now);
+    return { now, ipHash };
+  }
+
+  async list(input: Static<typeof Listing>, ipAddress: string) {
+    const { now } = await this.#limit(ipAddress);
+    const key = receiptStorageKey(receiptToken(this.#random));
+    const path = join(this.#root, 'private', 'listings', key + '.json');
+    await assertAbsent(path);
+    const receipt = { received_at: now, signature_provided: !!input.signature };
+    await writePrivateJson(path, { schema_version: 1, ...input, ...receipt });
+    return receipt;
+  }
+
+  async submit(value: unknown, ipAddress: string): Promise<DisputeReceipt> {
+    if (!Value.Check(DisputeIntakeSchema, value)) {
+      throw new Error('Dispute submission failed its public contract');
+    }
+    const input = value as DisputeIntake;
+    const { now, ipHash } = await this.#limit(ipAddress);
     const token = receiptToken(this.#random);
     const key = receiptStorageKey(token);
     const receiptPath = join(this.#root, 'receipts', key + '.json');
@@ -477,6 +494,13 @@ export class DisputeSpool {
       );
       if (submissionDeleted || contactDeleted) closedPrivateDeleted += 1;
       if (contactDeleted) closedContactsDeleted += 1;
+    }
+
+    const listings = join(this.#root, 'private', 'listings');
+    for (const name of await jsonNames(listings)) {
+      const path = join(listings, name);
+      const item = await readJson(path) as { received_at: string };
+      if (Date.parse(item.received_at) <= receivedCutoff && await deleteIfPresent(path)) expiredPrivateDeleted++;
     }
 
     for (const name of await jsonNames(join(this.#root, 'receipts'))) {

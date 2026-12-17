@@ -244,11 +244,11 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         {!compact && <div className="label">{n(rows.length)} of {n(programs.length)} programs{query && ` for “${query}”`}</div>}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {compact
             ? <Filters options={filterOptions} value={filter} onChange={onFilter} />
-            : <label className="flex items-center gap-2 font-mono text-[12px] text-bone-2">Show
-                <select value={filter} onChange={(e) => onFilter(e.target.value)} className="h-7 rounded-sm border border-border bg-card px-2 font-mono text-[12px] text-bone">
+            : <label className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[12px] text-bone-2">Show
+                <select value={filter} onChange={(e) => onFilter(e.target.value)} className="h-9 min-w-0 max-w-full rounded-sm md:h-7 border border-border bg-card px-2 font-mono text-[12px] text-bone">
                   {FILTER_GROUPS.map(([group, keys]) => {
                     const opts = filterOptions.filter(([k]) => keys.includes(k)).map(([k, l, c]) => <option key={k} value={k}>{`${l} · ${n(c)}`}</option>)
                     return group ? <optgroup key={group} label={group}>{opts}</optgroup> : opts

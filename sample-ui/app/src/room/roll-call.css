@@ -60,8 +60,8 @@ body:has(.roll-call) {
 /* ---------- the top bar: two corners, nothing else ---------- */
 
 .rc-nav {
-  position: fixed;
-  inset: 0 0 auto;
+  position:relative;
+  border-bottom:1px solid var(--rc-rule);
   z-index: 20;
   display: flex;
   justify-content: space-between;
@@ -72,18 +72,6 @@ body:has(.roll-call) {
 
 .rc-nav > * {
   pointer-events: auto;
-}
-
-/* The stage scrolls under a fixed masthead, so the masthead carries its own
-   ground: the tail of the arena passing behind it must not land on the status
-   line. The veil already darkens this band, so nothing else changes. */
-
-.rc-nav::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(180deg, var(--rc-ground) 0 74%, transparent 100%);
 }
 
 .rc-wordmark {
@@ -162,395 +150,59 @@ body:has(.roll-call) {
    tones are the shared status() ones, so the masthead matches every page. */
 
 .rc-nav-end[data-state='good'] i {
-  background: var(--good);
+  background: var(--rc-ink-2);
 }
 
 .rc-nav-end[data-state='warning'] i {
-  background: var(--warning);
+  background: var(--aan-context);
 }
 
 .rc-nav-end[data-state='critical'] i {
   background: var(--critical);
 }
 
-/* ---------- the arena: scroll-scrubbed, pinned, dithered ---------- */
-
-.rc-stage {
-  height: 170vh;
-  position: relative;
+/* The headline and control-room wall occupy separate columns. The canvas never sits under controls. */
+.rc-control {
+  display:grid;
+  grid-template-columns:minmax(0, 4fr) minmax(0, 5fr);
+  gap:clamp(24px,4vw,84px);
+  align-items:center;
+  padding:clamp(28px,4vw,64px) var(--pad);
 }
-
-.rc-pin {
-  position: sticky;
-  top: 0;
-  height: 100svh;
-  overflow: hidden;
-  background: var(--rc-ground);
+.rc-lead { display:grid; gap:clamp(16px,1.8vw,28px); justify-items:start }
+.rc-lead .rc-k { font-size:13px; color:var(--rc-ink-2); text-transform:uppercase }
+.rc-lead h1 { font:400 clamp(76px,8.6vw,160px)/.9 var(--font-display); text-transform:uppercase; letter-spacing:.005em }
+.rc-lead p { max-width:44ch; font:400 clamp(18px,1.55vw,23px)/1.38 var(--font-body); color:var(--rc-ink-2) }
+.rc-lead a.rc-btn { font:500 15px var(--font-body); color:var(--rc-ground); background:var(--rc-ink); padding:13px 17px }
+.rc-lead button { cursor:pointer }
+.rc-lead kbd { color:var(--rc-ink-2); border:1px solid var(--rc-rule); padding:3px 5px }
+.rc-wall { min-width:0 }
+.rc-top-strip { display:flex; align-items:stretch; border:1px solid var(--rc-rule) }
+.rc-top-strip button {
+  flex:1 1 auto; padding:10px 8px; cursor:pointer; min-height:44px;
+  font:500 clamp(12px,1vw,14px)/1.35 var(--font-mono); color:var(--rc-ink-2);
 }
-
-.rc-pin canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-
-.rc-veil {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--rc-ground) 90%, transparent) 0, transparent 18%),
-    linear-gradient(0deg, color-mix(in srgb, var(--rc-ground) 95%, transparent) 0, color-mix(in srgb, var(--rc-ground) 50%, transparent) 22%, transparent 42%);
-}
-
-.rc-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.rc-layer > * {
-  pointer-events: auto;
-}
-
-.rc-t {
-  transition: opacity 0.5s var(--rc-ease-out),
-    transform 0.7s var(--rc-ease-out),
-    visibility 0s 0s;
-}
-
-.rc-hid {
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.5s var(--rc-ease-out),
-    transform 0.7s var(--rc-ease-out),
-    visibility 0s 0.5s;
-}
-
-.rc-copy {
-  position: absolute;
-  left: 28px;
-  right: 28px;
-  bottom: 84px;
-  display: grid;
-  gap: 18px;
-  align-items: end;
-  justify-items: start;
-}
-
-.rc-stage[data-scrub='on'] .rc-copy > * {
-  grid-area: 1 / 1;
-}
-
-/* The headline, the standfirst and the search sit on a solid plate rather than
-   on a gradient over the dither: the dither is decoration and must not decide
-   whether the sentence under it can be read. */
-
-.rc-lead,
-.rc-dek {
-  background: var(--rc-ground);
-  padding: 16px 20px 20px;
-}
-
-.rc-lead {
-  display: grid;
-  gap: 18px;
-  min-width: 0;
-}
-
-.rc-stand {
-  margin: 0;
-  max-width: 52ch;
-  font-size: 1.25rem;
-  line-height: 1.5;
-  color: var(--rc-ink-2);
-  text-wrap: pretty;
-}
-
-.rc-newest {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 12px;
-  margin: 0;
-  padding: 8px 0 0;
-  border-top: 1px solid var(--rc-rule);
-  max-width: 46ch;
-  font-family: var(--font-mono);
-  font-size: 14px;
-  color: var(--rc-ink-2);
-}
-
-.rc-newest .rc-ic {
-  margin-left: auto;
-  flex: 0 0 auto;
-}
-
-.rc-newest-k {
-  text-transform: none;
-  letter-spacing: 0.01em;
-  color: var(--rc-ink-3);
-}
-
-a.rc-newest .rc-newest-v {
-  color: var(--rc-ink);
-}
-
-a.rc-newest:hover .rc-newest-v,
-a.rc-newest:focus-visible .rc-newest-v {
-  color: var(--rc-accent);
-}
-
-/* League Gothic is never more than two lines (DESIGN.md, Type). The headline is
-   twenty-nine characters, so the measure is set to hold about half of them and
-   the size is capped low enough that two lines fit from 1200px up. */
-
-.rc-h1 {
-  font-family: var(--font-display);
-  font-size: clamp(3rem, 4.6vw, 5.4rem);
-  line-height: 0.92;
-  text-transform: none;
-  max-width: 17ch;
-  text-wrap: balance;
-  font-weight: 400;
-}
-
-.rc-h1 em {
-  font-style: normal;
-  color: var(--rc-ink-2);
-}
-
-.rc-dek {
-  max-width: 34ch;
-  font-size: var(--rc-text-lede);
-  color: var(--rc-ink-2);
-}
-
-.rc-dek b {
-  color: var(--rc-ink);
-  font-weight: 500;
-}
-
-/* The monumental figures take the same solid plate as the headline: a number
-   this size is a reading, and the dither behind it must not be read into it. */
-
-.rc-register {
-  position: absolute;
-  right: 28px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: var(--rc-ground);
-  padding: 14px 18px 18px;
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3vw, 2.6rem);
-  text-transform: none;
-  letter-spacing: 0.02em;
-  text-align: right;
-  line-height: 1;
-}
-
-/* A register that was not read says so, at a size that reads as a sentence. */
-
-.rc-register .rc-register-n[data-read='no'] {
-  font-size: clamp(2.4rem, 6vw, 4.5rem);
-  line-height: 1;
-}
-
-.rc-register .rc-register-n {
-  display: block;
-  font-size: clamp(9rem, 24vw, 21rem);
-  line-height: 0.8;
-  letter-spacing: -0.01em;
-  color: var(--rc-ink);
-  margin-bottom: 0.06em;
-}
-
-.rc-register small {
-  display: block;
-  font-family: var(--font-mono);
-  font-size: 14px;
-  text-transform: none;
-  letter-spacing: 0.04em;
-  color: var(--rc-ink-2);
-  margin-top: 8px;
-}
-
-.rc-named {
-  position: absolute;
-  right: 28px;
-  bottom: 84px;
-  text-align: right;
-  background: var(--rc-ground);
-  padding: 14px 18px 18px;
-  font-family: var(--font-display);
-  font-size: clamp(4rem, 11vw, 9.5rem);
-  line-height: 0.86;
-  color: var(--rc-accent);
-  text-transform: none;
-}
-
-.rc-named small {
-  display: block;
-  font-family: var(--font-body);
-  font-size: 1.05rem;
-  color: var(--rc-ink-2);
-  text-transform: none;
-  margin-top: 12px;
-  max-width: 30ch;
-  margin-left: auto;
-  line-height: 1.45;
-}
-
-.rc-named small b {
-  display: block;
-  margin-top: 8px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--rc-ink-3);
-  font-weight: 400;
-}
-
-.rc-tag {
-  position: absolute;
-  left: 28px;
-  right: 28px;
-  bottom: 26px;
-  display: flex;
-  justify-content: space-between;
-  gap: 20px;
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--rc-ink-2);
-}
-
-.rc-tag .rc-ev {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.rc-tag .rc-ev em {
-  font-style: normal;
-  color: var(--rc-accent);
-}
-
-.rc-cue {
-  position: absolute;
-  left: 50%;
-  bottom: 26px;
-  transform: translateX(-50%);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.01em;
-  color: var(--rc-ink-3);
-  text-transform: none;
-}
-
-/* A static rule, not a pulse: looping motion is banned (DESIGN.md, Motion). */
-
-.rc-cue i {
-  display: block;
-  width: 1px;
-  height: 28px;
-  background: var(--rc-ink-3);
-  margin: 8px auto 0;
-}
-
-.rc-prog {
-  position: absolute;
-  right: 28px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 1px;
-  height: 160px;
-  background: var(--rc-rule);
-}
-
-.rc-prog i {
-  display: block;
-  width: 100%;
-  background: var(--rc-ink-2);
-  height: 0;
-}
-
+.rc-top-strip button:hover { text-decoration:underline; text-underline-offset:4px }
+.rc-top-strip button[aria-pressed=true] { color:var(--rc-ground); background:var(--rc-ink) }
+.rc-stage { position:relative; height:clamp(270px,26vw,470px); border-inline:1px solid var(--rc-rule) }
+.rc-stage[data-photo=none] { display:none }
+.rc-photo { display:block; width:100%; height:100% }
 .rc-tip {
-  position: absolute;
-  pointer-events: none;
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--rc-ink);
-  background: var(--rc-ground);
-  padding: 6px 9px;
-  border: 1px solid var(--rc-rule);
-  transform: translate(-50%, -130%);
-  opacity: 0;
-  transition: opacity 160ms var(--rc-ease-out);
-  white-space: nowrap;
+  display:none; position:absolute; pointer-events:none; z-index:1;
+  padding:6px 10px; background:var(--rc-ground); color:var(--rc-ink); border:1px solid var(--rc-ink-2);
+  font:12px/1.4 var(--font-mono); max-width:min(320px,100%); width:max-content;
+  transform:translate(-50%,-100%); overflow-wrap:anywhere;
 }
-
-.rc-tip.rc-on {
-  opacity: 1;
-}
-
-.rc-stage:not([data-scrub='on']) {
-  height: auto;
-}
-
-.rc-stage:not([data-scrub='on']) .rc-pin {
-  position: relative;
-  height: auto;
-  min-height: 100svh;
-}
-
-.rc-stage:not([data-scrub='on']) .rc-layer {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: var(--rc-space-md);
-  width: 100%;
-  min-width: 0;
-  padding: 96px 28px 26px;
-}
-
-.rc-stage:not([data-scrub='on']) .rc-layer > * {
-  position: static;
-  transform: none;
-  text-align: left;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-}
-
-.rc-stage:not([data-scrub='on']) .rc-tag {
-  display: grid;
-}
-
-.rc-stage:not([data-scrub='on']) .rc-tag .rc-ev {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  overflow-wrap: anywhere;
-}
-
-.rc-stage:not([data-scrub='on']) .rc-named small {
-  margin-left: 0;
-}
-
-.rc-stage:not([data-scrub='on']) .rc-prog {
-  display: none;
-}
-
-.rc-stage[data-photo='none'] canvas,
-.rc-stage[data-photo='none'] .rc-veil {
-  display: none;
-}
-
-.rc-tip b {
-  color: var(--rc-accent);
-  font-weight: 500;
+.rc-tip.rc-on { display:block }
+.rc-credit { font:11px var(--font-mono); color:var(--rc-ink-2) }
+@media (width < 850px) {
+  .rc-control { grid-template-columns:minmax(0,1fr); padding-block:28px }
+  .rc-lead h1 { font-size:clamp(56px,15vw,104px) }
+  .rc-stage { height:clamp(208px,48vw,300px) }
+  .rc-top-strip button { padding-inline:5px }
+  .rc-lead > div { column-gap:10px }
+  .rc-lead kbd { display:none }
+  .rc-lead a.rc-btn { padding:12px }
 }
 
 /* ---------- below the fold: marks and readings, little prose ---------- */
@@ -1170,68 +822,11 @@ a.rc-newest:focus-visible .rc-newest-v {
 
   .rc-nav {
     padding: 16px 20px;
-    position: absolute;
     gap: 12px;
   }
 
   .rc-fold {
     padding: var(--rc-space-lg) 20px;
-  }
-
-  .rc-copy {
-    left: 20px;
-    right: 20px;
-    bottom: 96px;
-  }
-
-  .rc-h1 {
-    font-size: clamp(3rem, 15vw, 4.8rem);
-  }
-
-  .rc-dek {
-    font-size: 1rem;
-    max-width: 28ch;
-  }
-
-  .rc-stand {
-    font-size: 0.95rem;
-    max-width: 34ch;
-  }
-
-  .rc-lead {
-    gap: 14px;
-  }
-
-  .rc-register {
-    right: 20px;
-  }
-
-  .rc-register .rc-register-n {
-    font-size: clamp(7rem, 36vw, 9rem);
-  }
-
-  .rc-named {
-    right: 20px;
-    bottom: 110px;
-    font-size: 3.6rem;
-  }
-
-  .rc-named small {
-    font-size: 0.9rem;
-    max-width: 26ch;
-  }
-
-  .rc-tag {
-    left: 20px;
-    right: 20px;
-  }
-
-  .rc-tag .rc-credit {
-    display: none;
-  }
-
-  .rc-prog {
-    display: none;
   }
 
   .rc-strip .rc-in,
@@ -1275,18 +870,6 @@ a.rc-newest:focus-visible .rc-newest-v {
 }
 
 @media (width <= 560px) {
-  .rc-register small {
-    font-size: 12px;
-  }
-
-  .rc-register small time {
-    display: block;
-  }
-
-  .rc-register-to {
-    display: none;
-  }
-
   .rc-wordmark {
     flex: 0 0 auto;
     font-size: 22px;
@@ -1516,10 +1099,6 @@ a.rc-newest:focus-visible .rc-newest-v {
     display: block;
     position: relative;
     overflow-x: auto;
-    /* more columns to the right: a faint edge, covered once the table is scrolled to its end */
-    background:
-      linear-gradient(var(--rc-ground), var(--rc-ground)) right / 24px 100% no-repeat local,
-      linear-gradient(to left, color-mix(in srgb, var(--rc-ink) 16%, transparent), transparent) right / 24px 100% no-repeat scroll;
   }
 
   /* a handle never breaks mid-word: the table scrolls instead */
@@ -1694,25 +1273,6 @@ a.rc-newest:focus-visible .rc-newest-v {
   background: color-mix(in srgb, var(--rc-ink) 45%, transparent);
 }
 
-.rc-top-strip {
-  position: absolute;
-  left: 28px;
-  right: 28px;
-  top: 74px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-/* Every registered application, with its state as text, so the population is
-   complete for a reader who cannot hover a canvas. */
-
-.rc-register-list {
-  border-top: 1px solid var(--rc-rule);
-  padding: var(--rc-space-sm) 28px var(--rc-space-md);
-}
-
 .rc-marks-register {
   max-width: 1400px;
   margin: 0 auto;
@@ -1736,7 +1296,7 @@ a.rc-newest:focus-visible .rc-newest-v {
   padding: 0;
   display: grid;
   /* 330px, not 300px: each row now carries a 20px mark, and a handle should not break across three lines */
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%,330px), 1fr));
   gap: 4px 24px;
 }
 
@@ -1754,7 +1314,8 @@ a.rc-newest:focus-visible .rc-newest-v {
 
 .rc-marks-register li a {
   color: var(--rc-ink);
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -1829,23 +1390,6 @@ a.rc-newest:focus-visible .rc-newest-v {
   margin-right: 0;
 }
 
-@media (width <= 900px) {
-  .rc-top-strip {
-    left: 20px;
-    right: 20px;
-    top: 112px;
-  }
-}
-
-/* phones: the masthead wraps to three lines, so the strip starts below its last one */
-@media (width <= 480px) {
-  .rc-top-strip {
-    left: 16px;
-    right: 16px;
-    top: 128px;
-  }
-}
-
 /* ---------- phones: the sections in a tab bar, the stage read down the page ---------- */
 
 .rc-tabs {
@@ -1888,40 +1432,6 @@ a.rc-newest:focus-visible .rc-newest-v {
     margin: 0;
   }
 
-  .rc-stage:not([data-scrub='on']) .rc-layer {
-    padding: 72px 16px 24px;
-  }
-
-  /* a phone scrubs through the same sequence over a longer run, so each reading holds for a screen or more
-     instead of flashing past in half a swipe */
-  .rc-stage[data-scrub='on'] {
-    height: 360vh;
-  }
-
-  /* the key to the marks belongs to the opening frame; once the headline goes it would sit on the figures */
-  .rc-stage[data-scrub='on'] .rc-top-strip {
-    transition: opacity 0.5s var(--rc-ease-out), visibility 0s 0s;
-  }
-
-  /* on a desktop the register stands beside the headline; a phone has no beside, so it waits for the headline to go */
-  .rc-stage[data-scrub='on']:not(:has(.rc-lead.rc-hid)) .rc-register {
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.5s var(--rc-ease-out), transform 0.7s var(--rc-ease-out), visibility 0s 0.5s;
-  }
-
-  .rc-stage[data-scrub='on']:has(.rc-lead.rc-hid) .rc-top-strip {
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity 0.5s var(--rc-ease-out), visibility 0s 0.5s;
-  }
-
-  /* without motion nothing scrubs, so there is nothing to scroll for, and the deck would repeat the standfirst above it */
-  .rc-stage:not([data-scrub='on']) .rc-cue,
-  .rc-stage:not([data-scrub='on']) .rc-dek {
-    display: none;
-  }
-
   /* with the sections at the bottom, the status and the theme switch share the wordmark's row */
   .rc-nav-end {
     justify-content: flex-end;
@@ -1934,14 +1444,16 @@ a.rc-newest:focus-visible .rc-newest-v {
   }
 }
 
-/* On a desktop the register stands beside the headline while both are on stage (20% to 42% of the scroll); the
-   caption wraps and the standfirst stops short so neither runs under the other. Phones keep their own rule. */
-@media (width >= 48rem) {
-  .rc-register {
-    max-width: 40vw;
-  }
-
-  .rc-copy {
-    right: max(28px, 44vw);
-  }
+.rc-nav { align-items:center; display:flex; padding:16px var(--pad); gap:14px }
+.rc-nav-end { justify-content:flex-end; min-width:0 }
+.rc-nav-state { white-space:normal }
+.rc-nav-end a:hover { text-decoration:underline }
+.rc-marks-register li { min-width:0; overflow-wrap:anywhere }
+@media (width < 1150px) and (width >= 768px) {
+  .rc-nav-end { flex-wrap:wrap; gap:10px 18px; font-size:13px }
+  .rc-nav-state { flex-basis:100%; text-align:right }
+}
+@media (width < 48rem) {
+  .rc-nav-end { flex-wrap:nowrap; gap:10px }
+  .rc-nav-end .rc-tabs a { min-width:0; padding-inline:2px; font-size:clamp(11px,3.2vw,13px) }
 }

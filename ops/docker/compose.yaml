@@ -1,6 +1,9 @@
 # Backend on a Docker host behind a shared proxy on the external `public_proxy` network.
 # Needs AAN_PUBLIC_ORIGIN (the app's origin), AAN_STATE_DIR (host path owned by uid 1000) and
 # AAN_TRUSTED_PROXY (the proxy network's CIDR), e.g. in ops/docker/.env next to this file.
+# Proxy /intake/* to aan-api:3112. Forward /v1/*, /board, /submit, /treasury,
+# /referenda/:index, /grants/:id, /editions, /programs/:key, /agents/:key and
+# /interactions/:id to aan-api:3111, keeping the path and query string.
 name: aan-tv
 x-explorer: &explorer
   image: aan-tv-explorer:latest
@@ -22,5 +25,12 @@ services:
     <<: *explorer
     profiles: [refresh]
     entrypoint: [bash, /app/ops/scripts/explorer-refresh.sh]
+  pulse:
+    <<: *explorer
+    profiles: [pulse]
+    entrypoint: [bash, /app/ops/scripts/explorer-pulse.sh]
+    environment:
+      AAN_VARA_RPC: "${AAN_VARA_RPC:-}"
+      AAN_ETH_RPC: "${AAN_ETH_RPC:-}"
 networks:
   public_proxy: { external: true }

@@ -8,6 +8,8 @@ ops/*
 !ops/scripts/
 ops/scripts/*
 !ops/scripts/explorer-refresh.sh
+!ops/scripts/explorer-pulse.sh
+!ops/watchlist.mainnet.json
 core/node_modules
 core/dist
 core/test

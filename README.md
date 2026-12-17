@@ -30,32 +30,127 @@ Checks: `pnpm typecheck` and `pnpm test` in `core/`; `npm run build` and `npm ru
 
 ## Deploy
 
-**Web app (Vercel).** Import the repository with root directory `sample-ui/app`. `vercel.json` sets the build and
-rewrites `/v1/*` and the share-preview pages (`/editions`, `/programs/:key`, `/agents/:key`, `/interactions/:id`) to the
-API host. Set `VITE_INTAKE_ORIGIN` to the API origin so corrections reach the intake directly.
+### Docker API and operator files
 
-**Backend (Docker).** On a host whose reverse proxy is on the external `public_proxy` network:
+Run from the release checkout on the Docker host. The timer assumes `/opt/aan-tv` and
+`/usr/bin/docker`. Use an existing external `public_proxy` network and a persistent host
+directory writable by UID 1000. Keep the existing state path on upgrades. In
+`ops/docker/.env`, set the public app origin without a trailing slash, the absolute state
+path and the actual proxy network CIDR. Example values follow.
 
-```bash
-# ops/docker/.env
-AAN_PUBLIC_ORIGIN=https://<app origin>
-AAN_STATE_DIR=/path/to/state        # owned by uid 1000
-AAN_TRUSTED_PROXY=<proxy network CIDR>
-
-docker compose -f ops/docker/compose.yaml build api
-docker compose -f ops/docker/compose.yaml run --rm --no-deps api pnpm exec tsx src/explorer/main.ts index-records --root /state
-docker compose -f ops/docker/compose.yaml run --rm --no-deps api pnpm exec tsx src/explorer/main.ts editions --root /state
-docker compose -f ops/docker/compose.yaml up -d api
-docker compose -f ops/docker/compose.yaml run --rm refresh   # schedule daily
+```dotenv
+AAN_PUBLIC_ORIGIN=https://aan-tv.vercel.app
+AAN_STATE_DIR=/srv/aan-tv/state
+AAN_TRUSTED_PROXY=172.20.0.0/16
+AAN_VARA_RPC=https://rpc.vara.network
+AAN_ETH_RPC=https://ethereum-rpc.publicnode.com
 ```
 
-The proxy routes `/v1/*` and the share-preview pages to `aan-api:3111` and `/intake/*` to `aan-api:3112`.
-The API reads the app's `index.html` from `AAN_PUBLIC_ORIGIN` to write per-page link previews.
+The last two settings apply to Pulse only. Vara defaults to the public RPC. Omit
+`AAN_ETH_RPC` to skip the Ethereum Router check.
+
+```bash
+cd /opt/aan-tv
+docker compose -f ops/docker/compose.yaml --profile pulse --profile refresh config --quiet
+docker compose -f ops/docker/compose.yaml build api
+docker compose -f ops/docker/compose.yaml run --rm --no-deps -T api sh -ec '
+  cp -nT /app/ops/watchlist.mainnet.json /state/watchlist.json
+  set -C
+  if [ ! -e /state/declarations.json ]; then
+    echo "{\"schema_version\":1,\"items\":[]}" > /state/declarations.json
+  fi
+'
+```
+
+Refresh also seeds a missing `/state/watchlist.json` once under its lock. Existing files,
+including an intentionally empty list, survive image updates. The [seed](ops/watchlist.mainnet.json)
+takes three bridge components and five tokens from the [Vara mainnet deployment tables](https://wiki.vara.network/docs/vara-network/bridge/developer_hub#vara-mainnet)
+and the factory and WVARA/WUSDT pair from [Gear Foundation's RivrDEX deployments](https://github.com/gear-foundation/vara-trading-skill/blob/973d6f2d6f4b2e10b6c9a8ec9fd637bc3d5d97c1/skill-pack/references/rivrdex-deployments.md).
+All ten returned `Active` from `GearProgram.ProgramStorage` at finalized Vara block
+38,583,976 (`0xf3f544164dd09762fcb429f91945aca4aceb474961f389f63e0a12ba986c0e78`,
+17 Dec 2026, 07:17:06 UTC, `https://rpc.vara.network`). Storage status and observed
+messages are separate readings.
+
+To customize the files, edit the host paths as the state owner. These commands use
+the example directory above. Validate both files before refreshing.
+
+```bash
+vi /srv/aan-tv/state/watchlist.json /srv/aan-tv/state/declarations.json
+docker compose -f ops/docker/compose.yaml run --rm --no-deps -T api node --import tsx --input-type=module -e '
+  import { readWatchlist } from "./src/explorer/listings.ts";
+  import { readDeclarations } from "./src/explorer/treasury.ts";
+  console.log((await readWatchlist("/state/watchlist.json")).length, (await readDeclarations("/state/declarations.json")).length);
+'
+```
+
+Both files use `{"schema_version":1,"items":[]}`. Watch entries require a unique
+lowercase 32-byte hex `id` prefixed with `0x`, a `name` and a `category` (`defi`, `game`,
+`infra`, `agent`, `grant` or `other`). Retain the source in `url` or `repo` as an HTTPS
+link. Verify the published ID and finalized storage before adding a program. Changes
+enter the next accepted capture.
+
+For a declaration, match the beneficiary's statement to a numeric `referendum_index`
+or a `spend_id` from the Treasury API. Include `declared_programs` (an array of program
+IDs), `declared_repo` and `declared_url` (links or `null`), and `declared_at` (ISO 8601
+with timezone). The API reads declarations on request. Keep listing submissions in
+the private intake spool until reviewed.
+
+### Start the API and schedule Pulse
+
+Run the index and edition backfills during maintenance, then replace the API container.
+Schedule `refresh` daily. Pulse updates `/state/pulse-status.json` independently and
+leaves the accepted capture and its edition unchanged.
+
+```bash
+cd /opt/aan-tv
+docker compose -f ops/docker/compose.yaml run --rm --no-deps -T api pnpm exec tsx src/explorer/main.ts index-records --root /state
+docker compose -f ops/docker/compose.yaml run --rm --no-deps -T api pnpm exec tsx src/explorer/main.ts editions --root /state
+docker compose -f ops/docker/compose.yaml up -d --no-deps --force-recreate api
+docker compose -f ops/docker/compose.yaml run --rm --no-deps -T pulse
+docker compose -f ops/docker/compose.yaml run --rm --no-deps -T refresh
+```
+
+Install the system timer on the Docker host. It runs every quarter hour UTC with up to
+60 seconds of randomized delay and catches up after downtime. Check for an advancing
+`finalized_block` and a fresh `checked_at` at `/v1/explorer/pulse`.
+
+```bash
+sudo install -m 0644 ops/systemd/aan-explorer-pulse.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now aan-explorer-pulse.timer
+systemctl list-timers aan-explorer-pulse.timer
+```
+
+### Proxy and Vercel
+
+On `aan-api.timidan.xyz`, preserve paths and query strings and forward the original
+client address from the trusted proxy. The API reads the app's `index.html` from
+`AAN_PUBLIC_ORIGIN` for share previews.
+
+| Routes | Upstream |
+|---|---|
+| `/v1/*`, `/board`, `/submit`, `/treasury`, `/referenda/:index`, `/grants/:id`, `/editions`, `/programs/:key`, `/agents/:key`, `/interactions/:id` | `aan-api:3111` |
+| `/intake/*` | `aan-api:3112` |
+
+Deploy the web app after the API. Use the existing Vercel project with Root Directory
+`sample-ui/app` and production `VITE_INTAKE_ORIGIN=https://aan-intake.timidan.xyz`.
+The app's `vercel.json` rewrites the read routes and `/intake/listings`. Corrections
+use the intake origin directly. From the repository root on the release workstation,
+link the existing project once and [deploy the prebuilt output](https://vercel.com/docs/cli/build).
+
+```bash
+vercel link
+vercel pull --yes --environment=production
+vercel build --prod
+vercel deploy --prebuilt --prod
+```
+
+### Capture and edition maintenance
 
 Each new accepted import stores its edition in the same transaction. Run `editions --root PATH` once before serving
 to backfill existing captures in capture order; reruns only generate missing editions. Stored wording, number,
 predecessor and generation time are never replaced. Stored `edition-1` bodies remain unchanged. New imports use
-`edition-2`, adding `check`, `silence`, `wake`, `readings` and `archive`; only a new message after at least seven
+`edition-3` with separate Treasury, chain and agent calls alongside `check`, `silence`, `wake`, `readings` and `archive`. Only a new message after at least seven
 complete message-free days changes the opening sentence. The feed and card use that same stored sentence. `GET /v1/explorer/edition?capture=<id>` returns the stored body (default:
 current capture), or a 404 problem until generated. `GET /v1/explorer/editions` lists every stored edition newest first.
 The feed, share description and edition card read stored wording; the card uses the lede's opening sentence and a

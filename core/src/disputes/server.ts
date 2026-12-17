@@ -2,6 +2,7 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import { Value } from '@sinclair/typebox/value';
 
 import { ApiProblem, problemDocument } from '../api/errors.js';
+import { Listing, validLinks } from '../explorer/listings.js';
 import { DisputeSpool } from './spool.js';
 import {
   DisputeIntakeSchema,
@@ -66,6 +67,22 @@ export async function createIntakeServer(
     reply.header('access-control-allow-headers', 'Content-Type');
     reply.header('access-control-max-age', '600');
     return reply.code(204).send();
+  });
+
+  server.post('/intake/listings', async (request, reply) => {
+    if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers['content-type'] ?? '')) {
+      throw new ApiProblem(415, 'unsupported-media-type', 'Listings require JSON.');
+    }
+    const item = request.body;
+    if (!Value.Check(Listing, item) || !validLinks(item) || !!item.signature !== !!item.signer_address) {
+      throw new ApiProblem(400, 'invalid-request', 'Check program, category, HTTPS links and optional signature pair.');
+    }
+    try {
+      return reply.code(202).send(await spool.list(item, request.ip));
+    } catch (error) {
+      if (/rate limit/i.test(String(error))) throw new ApiProblem(429, 'too-many-requests', 'Submission rate limit exceeded.');
+      throw error;
+    }
   });
 
   server.post('/intake/v1/disputes', async (request, reply) => {
@@ -136,6 +153,8 @@ export async function createIntakeServer(
     let problem: ApiProblem;
     if (error instanceof ApiProblem) {
       problem = error;
+    } else if (candidate.statusCode === 400) {
+      problem = new ApiProblem(400, 'invalid-request', 'Malformed intake request.');
     } else if (candidate.statusCode === 413) {
       problem = new ApiProblem(413, 'payload-too-large', 'Request payload exceeded 16 KiB.');
     } else if (candidate.statusCode === 415) {

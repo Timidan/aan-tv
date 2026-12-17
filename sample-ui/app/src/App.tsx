@@ -6,7 +6,11 @@ import { CommandPalette } from "@/components/CommandPalette"
 import { MotionConfig } from "motion/react"
 import { Landing } from "@/pages/Landing"
 
-// The landing and its charts load with the app; every other route is fetched on demand.
+import BoardPage from "@/pages/Board"
+import { EditionsPage } from "@/pages/Editions"
+
+// The board and edition readings are shared with the landing page.
+const SubmitPage = lazy(() => import("@/pages/Submit"))
 const NetworkPage = lazy(() => import("@/pages/Network").then((m) => ({ default: m.NetworkPage })))
 const InteractionsPage = lazy(() => import("@/pages/lists").then((m) => ({ default: m.InteractionsPage })))
 const AgentsPage = lazy(() => import("@/pages/lists").then((m) => ({ default: m.AgentsPage })))
@@ -15,7 +19,9 @@ const ApiPage = lazy(() => import("@/pages/lists").then((m) => ({ default: m.Api
 const AgentPage = lazy(() => import("@/pages/detail").then((m) => ({ default: m.AgentPage })))
 const ProgramPage = lazy(() => import("@/pages/detail").then((m) => ({ default: m.ProgramPage })))
 const ChainPage = lazy(() => import("@/pages/Chain").then(m => ({ default: m.ChainPage })))
-const EditionsPage = lazy(() => import("@/pages/Editions").then((m) => ({ default: m.EditionsPage })))
+const TreasuryPage = lazy(() => import("@/pages/Treasury").then((m) => ({ default: m.TreasuryPage })))
+const ReferendumPage = lazy(() => import("@/pages/Referendum").then((m) => ({ default: m.ReferendumPage })))
+const GrantPage = lazy(() => import("@/pages/Grant").then((m) => ({ default: m.GrantPage })))
 // The motion comparison is an internal reference: it exists in development only and never ships.
 const MotionSamples = import.meta.env.DEV ? lazy(() => import("@/pages/samples/Motion").then((m) => ({ default: m.MotionSamples }))) : null
 const InteractionPage = lazy(() => import("@/pages/detail").then((m) => ({ default: m.InteractionPage })))
@@ -72,7 +78,7 @@ function NotFound() {
       <Crumb items={[["AAN-TV", "/"], "Not found"]} />
       <Title sub="There is no page at this address. The record, agent or program you are after may be reachable from the lists.">Page not found</Title>
       <ul className="grid gap-2 font-mono text-[13px]">
-        {[["/network", "Network"], ["/interactions", "Records"], ["/agents", "Agents"], ["/programs", "Programs"], ["/api", "API and data sources"]].map(([to, label]) => (
+        {[["/board", "Board"], ["/submit", "List a program"], ["/treasury", "Treasury"], ["/editions", "Editions"], ["/chain", "Chain"], ["/agents", "Agents"], ["/programs", "Programs"], ["/network", "Network"], ["/interactions", "Records"], ["/api", "API and data sources"]].map(([to, label]) => (
           <li key={to}><Link to={to} className="text-bone-2 underline-offset-4 hover:text-bone hover:underline">{label}</Link></li>
         ))}
       </ul>
@@ -94,6 +100,8 @@ export default function App() {
       <MotionConfig reducedMotion="user"><RouteBoundary><Suspense fallback={<Shell wide={false}><PageSkeleton /></Shell>}>
         <Routes>
           <Route path="/" element={<Landing />} />
+          <Route path="/board" element={<BoardPage />} />
+          <Route path="/submit" element={<SubmitPage />} />
           <Route path="/network" element={<NetworkPage />} />
           <Route path="/interactions" element={<InteractionsPage />} />
           <Route path="/interactions/:id" element={<InteractionPage />} />
@@ -113,6 +121,9 @@ export default function App() {
           <Route path="/developers" element={<Navigate replace to="/api" />} />
           <Route path="/search" element={<Navigate replace to="/agents" />} />
           <Route path="/editions" element={<EditionsPage />} />
+          <Route path="/treasury" element={<TreasuryPage />} />
+          <Route path="/referenda/:index" element={<ReferendumPage />} />
+          <Route path="/grants/:id" element={<GrantPage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense></RouteBoundary></MotionConfig>

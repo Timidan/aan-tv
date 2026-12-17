@@ -1,3 +1,4 @@
+import { EmbedBadge } from "@/components/EmbedBadge"
 import { createContext, useCallback, useContext, useEffect, useId, useState } from "react"
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router"
 import { ArrowsLeftRight, CaretDown, ChartBar, ChatCircle, Coins, Cpu, Cube, IdentificationCard, ListChecks, Megaphone, Scales, Stamp, type Icon } from "@phosphor-icons/react"
@@ -509,6 +510,7 @@ function ProgramDetailPage({ id }: { id: string }) {
       <PageMeta title={`${p.handle} · Program`} canonical={`/programs/${p.id}`} image={`${location.origin}/v1/explorer/cards/program/${p.id}.png?capture=${CAPTURE_ID}`} />
       <Crumb items={[["AAN-TV", "/"], ["Programs", "/programs"], p.handle]} />
       <Rail aside={<>
+        <EmbedBadge id={p.id} name={p.handle} />
         <Identity id={p.id} handle={p.handle} vt={`p-${p.id}`} asProgram pill={<>{words(p.status) ?? "undeclared"}{p.track && <> · {p.track}</>}</>} owner={<Who id={p.owner} name={ownerName} />} since={`registered ${day(p.registered_at)}`}
           links={[[short(p.id), idea.program(p.id)], ...(safeUrl(p.github_url) ? [["GitHub", safeUrl(p.github_url)!] as [string, string]] : []), ["Source JSON", explorerUrl(`/programs/${encodeURIComponent(p.id)}`)]]} />
         <Facts cells={[

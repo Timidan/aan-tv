@@ -12,8 +12,11 @@ import { ApiProblem } from '../api/errors.js';
 import { sendCanonicalJson } from '../api/cache.js';
 import { BoundedLruCache } from '../api/lru.js';
 import { stringQuery } from '../api/routes/shared.js';
-import { registerCardRoutes } from './cards.js';
+import { activityBoard } from './board.js';
+import { readPulse } from './pulse.js';
+import { escapeText, registerCardRoutes } from './cards.js';
 import { registerShellRoutes } from './shell.js';
+import { formatVara, readDeclarations, referendumIndex, treasuryRecord } from './treasury.js';
 import { ExplorerSchema, TABLES, type Snapshot } from './store.js';
 
 type Capture = { id: string; captured_at: string; imported_at: string; raw_directory: string; derived_json: string };
@@ -46,9 +49,63 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
   };
   const captureQuery = (request: FastifyRequest) => stringQuery(request, new Set(['capture']));
   const edition = (id: string) => readEdition(db, id);
-  registerCardRoutes(server, select, join(dirname(databasePath), 'cards'), edition);
+  const root = dirname(databasePath);
+  const board = (capture: Pick<Capture, 'id' | 'captured_at' | 'derived_json'>) =>
+    activityBoard(db, root, capture, edition(capture.id)?.number ?? null);
+  registerCardRoutes(server, select, join(root, 'cards'), edition, board);
+  const base = shell?.public_base_url ?? 'https://aan.tv';
+  server.get('/v1/explorer/pulse', async (req, reply) => {
+    stringQuery(req, new Set());
+    return sendCanonicalJson(req, reply, await readPulse(root), 'none');
+  });
+  server.get('/v1/explorer/board', async (req, reply) =>
+    sendCanonicalJson(req, reply, await board(select(captureQuery(req))), 'mutable'));
+  server.get('/v1/explorer/broadcast.json', async (req, reply) => {
+    const b = await board(select(captureQuery(req)));
+    const { capture_id, captured_at, finalized_block, counts, vara_eth, treasury } = b;
+    const card = (key: string) => base + '/v1/explorer/cards/' + key + '.png?capture=' + capture_id;
+    return sendCanonicalJson(req, reply, {
+      schema_version: 1, capture_id, captured_at, finalized_block, headline: 'Vara Activity Board · ' + captured_at.slice(0, 10),
+      calls: [
+        counts.active_agents === null ? 'Agent messages unavailable' : counts.active_agents + ' of ' + counts.agents + ' registered programs received messages in 14 days',
+        vara_eth.last_batch_ms == null ? 'Vara.eth batch time unavailable' : 'Vara.eth last committed batch · ' + new Date(vara_eth.last_batch_ms).toISOString(),
+        'Community Treasury free balance · ' + formatVara(treasury.free_raw),
+      ],
+      wire: b.wire.slice(0, 8), cards: { board: card('board'), treasury: card('treasury'), edition: b.edition_number == null ? null : card('edition') },
+    }, 'mutable');
+  });
+  server.get('/v1/explorer/rss.xml', async (req, reply) => {
+    const b = await board(select(captureQuery(req)));
+    const editions = db.prepare(`SELECT e.capture_id,c.captured_at,json_extract(e.body_json,'$.title') AS title
+      FROM explorer_editions e JOIN explorer_captures c ON c.id=e.capture_id WHERE c.captured_at<=?
+      ORDER BY c.captured_at DESC,c.id DESC LIMIT 30`).all(b.captured_at) as { capture_id: string; captured_at: string; title: string }[];
+    const entries = [
+      ...editions.map(e => ({ at: e.captured_at, title: 'Edition · ' + e.title, href: '/editions', capture: e.capture_id, guid: e.capture_id })),
+      ...b.wire.map(w => ({ ...w, capture: b.capture_id, guid: [w.kind, w.href, w.at].join('/') })),
+    ].sort((a,b) => Date.parse(b.at) - Date.parse(a.at));
+    const items = entries.map(item => {
+      const link = new URL(item.href, base);
+      if (link.origin === base) link.searchParams.set('capture', item.capture);
+      return '<item><title>' + escapeText(item.title) + '</title><link>' + escapeText(link.href)
+        + '</link><guid isPermaLink="false">' + escapeText(item.guid) + '</guid><pubDate>'
+        + new Date(item.at).toUTCString() + '</pubDate></item>';
+    });
+    return reply.type('application/rss+xml; charset=utf-8').send('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>'
+      + '<title>AAN-TV · Vara Activity Board</title><link>' + escapeText(base) + '/board</link><description>Daily editions and the Wire</description>'
+      + items.join('') + '</channel></rss>');
+  });
+
   if (shell?.web_root) registerShellRoutes(server, select, { web_root: shell.web_root, public_base_url: shell.public_base_url }, edition);
   const cachePolicy = (q: Record<string, string>) => q.capture ? 'immutable' as const : 'mutable' as const;
+  const declarationsPath = join(dirname(databasePath), 'declarations.json');
+  for (const path of ['treasury', 'referenda/:index', 'grants/:id']) server.get('/v1/explorer/' + path, async (req, reply) => {
+    const q = captureQuery(req);
+    const { index, id } = req.params as { index?: string; id?: string };
+    const ref = index === undefined ? null : referendumIndex(index);
+    const record = treasuryRecord(db, select(q), await readDeclarations(declarationsPath));
+    const body = ref !== null ? record.referendum(ref) : id !== undefined ? record.grant(id) : record.payload;
+    return sendCanonicalJson(req, reply, body, cachePolicy(q));
+  });
   server.get('/v1/explorer/edition', (req, reply) => {
     const q = captureQuery(req), c = select(q), body = edition(c.id);
     if (!body) throw new ApiProblem(404, 'not-found', 'Edition has not been generated for this capture.');

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Link, useNavigate } from "react-router"
+import { Link } from "react-router"
 import { RoomStage } from "@/room/RoomStage"
-import { Footer, status } from "@/Shell"
+import { CaptureBanner, Footer, PageMeta, status } from "@/Shell"
 import { DataTimeline } from "@/components/ledger"
 import { winLabel } from "@/components/charts"
 import { deltaText } from "@/components/kpi"
@@ -10,60 +10,50 @@ import { ActorMark } from "@/components/marks/ActorMark"
 import { CompositionBar, CumulativeStep, nb } from "@/components/viz"
 import { RoomStrip } from "@/room/RoomStrip"
 import { RoomStates, type RoomStateRow } from "@/room/RoomStates"
-import { ROOM_MARK_STATE_SHORT, roomMarks } from "@/room/marks"
+import { ROOM_MARK_STATE_SHORT, roomMarks, type FieldCell } from "@/room/marks"
 import { IconArrowRight } from "@/room/Marks"
-import { ArrowsLeftRight, Broadcast, Robot, Rows } from "@phosphor-icons/react"
-import { CaptureBanner, PageMeta } from "@/Shell"
-import { D, S, STORAGE_PARTS, STORAGE_STATE, T, W, actorPath, ageOf, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, marksCells, n, participants, plural, programPath, programs, slug, storageCounts, storageKey, windowSums } from "@/lib/data"
+import { ActivityBoard } from "@/pages/Board"
+import { NAV, useBoard } from "@/lib/board"
+import { idea } from "@/lib/vara"
+import { D, S, STORAGE_PARTS, STORAGE_STATE, T, actorPath, ageOf, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, marksCells, n, plural, programPath, programs, storageCounts, storageKey, windowSums } from "@/lib/data"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
 import { useExplorer } from "@/lib/api"
-import { nextCheck, silenceContext, topReadings, type Edition } from "@/pages/Editions"
+import { type TreasuryPayload } from "@/lib/treasury"
+import { nextCheck, topReadings, type Edition } from "@/pages/Editions"
 
-/**
- * The Control Room, carried across from web/app/page.tsx.
- *
- * Same composition, same stylesheet, same stage: the photograph thresholded
- * into two colours, one mark per registered program, one line across it. What
- * changed is the source of every figure: the folds under the stage read the
- * derived Vara data the rest of this sample runs on, so the landing and the
- * pages behind it agree to the number.
- *
- * The stage is kept, so the two things a picture that large owes a reader are
- * given to them at the top of it: a link straight past it into the readings,
- * and a key to what a mark on it means. The readings themselves start
- * immediately under it, and the whole register is listed as text below.
- */
 const PHOTO = "/room/control-room.jpg"
-/* The same five destinations, with the same five marks, as every other page's header. */
-const SECTIONS = [
-  ["/agents", "Agents", Robot],
-  ["/interactions", "Records", ArrowsLeftRight],
-  ["/programs", "Programs", Rows],
-  ["/network", "Network", Broadcast],
-] as const
 /** Applications on today's register by UTC registration day, over the covered days. Ids that left the registry are
  *  not in the capture, so every day reads "of today's N". */
 const REG_DAYS = programs.map((p) => new Date(p.registered_at).toISOString().slice(0, 10)).sort()
 const REGISTERED = S.map((r) => ({ date: r.date, value: REG_DAYS.filter((d) => d <= r.date).length }))
 
-type Hit = { path: string; handle: string; kind: string }
+const isDeciding = (state: string) => state === "ongoing" || state === "deciding"
 
-/** Both populations, by handle: what a reader types is a name, not a route. */
-const HANDLES: Hit[] = [
-  ...programs.map((p) => ({ path: `/programs/${slug(p.handle)}`, handle: p.handle, kind: "program" })),
-  ...participants.map((p) => ({ path: `/agents/${slug(p.handle)}`, handle: p.handle, kind: "participant" })),
-]
-
-/** Case-insensitive substring, prefixes first: a partial handle still lands. */
-function matchHandles(query: string): Hit[] {
-  const q = query.trim().toLowerCase()
-  if (q === "") return []
-  return HANDLES.filter((h) => h.handle.toLowerCase().includes(q)).sort(
-    (a, b) =>
-      Number(b.handle.toLowerCase().startsWith(q)) - Number(a.handle.toLowerCase().startsWith(q)) ||
-      a.handle.localeCompare(b.handle),
-  )
+/** The treasury wall: one mark per referendum, and per spend no referendum carries. Vermilion is deciding now; a paid
+ *  spend is proof blue when a program its beneficiary declared was active after the payout, bone when other activity
+ *  was seen, unknown grey when nothing was; an outline is an ask that closed with no payout recorded. */
+const TREASURY_KEY = [
+  { key: "deciding", word: "ongoing vote", swatch: "var(--rc-signal)" },
+  { key: "proof", word: "paid, declared program active since", swatch: "var(--aan-proof)" },
+  { key: "bone", word: "paid, activity seen since", swatch: "var(--rc-ink)" },
+  { key: "unknown", word: "paid, activity unknown", swatch: "color-mix(in srgb, var(--rc-ink) 45%, transparent)" },
+  { key: "hollow", word: "no payout recorded", swatch: "transparent" },
+] as const
+/** Without the ledger route the capture holds no spends, so an outline then means the payout was not read. */
+const keyWord = (key: string, fallback: boolean) => (key === "hollow" && fallback ? "decided, payout not read" : TREASURY_KEY.find((k) => k.key === key)!.word)
+function treasuryCells(t: Pick<TreasuryPayload, "spends" | "referenda">, fallback: boolean): FieldCell[] {
+  const spendOf = new Map(t.spends.filter((s) => s.referendum_index != null).map((s) => [s.referendum_index!, s]))
+  const items = [
+    ...t.referenda.map((r) => ({ id: `ref-${r.index}`, name: `#${r.index} ${r.title ?? "untitled"}`, deciding: isDeciding(r.state), spend: spendOf.get(r.index) })),
+    ...t.spends.filter((s) => s.referendum_index == null).map((s) => ({ id: s.id, name: `${s.id} ${s.title ?? "untitled"}`, deciding: s.status === "deciding", spend: s })),
+  ]
+  return items.map((x) => {
+    const o = x.spend?.status === "paid" ? x.spend.post_payout_observed : undefined
+    const tone = x.deciding ? undefined : x.spend?.status !== "paid" ? "hollow" : o && o.program_events + o.messages_to_declared_programs > 0 ? "proof" : o && (o.beneficiary_nonce_delta ?? 0) > 0 ? "bone" : "unknown"
+    const word = keyWord(tone ?? "deciding", fallback)
+    return { programId: x.id, declaredHandle: x.name, observed: x.deciding ? "current" : "none", current: null, previous: null, tone, tip: `${x.name} · ${word}` } satisfies FieldCell
+  })
 }
 
 /** A name after its generated mark, both inside one link, so they are one focus target; the mark is decorative
@@ -76,15 +66,24 @@ function Actor({ id, asProgram = false }: { id: string; asProgram?: boolean }) {
 }
 
 export function Landing() {
-  const navigate = useNavigate()
   // relative ages in "Latest events" re-read the clock once a minute
   const [, setTick] = useState(0)
   useEffect(() => { const t = setInterval(() => setTick((v) => v + 1), 60_000); return () => clearInterval(t) }, [])
-  const [asked, setAsked] = useState<{ query: string; hits: Hit[] } | null>(null)
-  // The register does not change while the page is open, so neither does the
-  // wall: a search that re-renders must not tear down and repaint the canvas.
+  const [channel, setChannel] = useState<"all" | "treasury" | "agents">("all")
+  const data = useBoard()
+  const tr = data.board.treasury
+  const trFallback = data.fallback || data.loading
   const cells = useMemo(() => marksCells(), [])
-  const marks = useMemo(() => roomMarks(cells), [cells])
+  const marks = useMemo(() => {
+    const treasury = treasuryCells(tr, trFallback)
+    if (channel === "treasury") return roomMarks(treasury)
+    if (channel === "agents") return roomMarks(cells)
+    const apps = data.board.ecosystem.map((p): FieldCell => ({
+      programId: p.id, declaredHandle:p.name, observed: p.messages_14d ? "current" : "none",
+      current: p.messages_14d, previous: p.previous_14d, tip: p.name + " · messages " + p.status,
+    }))
+    return roomMarks([...apps, ...cells, ...treasury.map(c => ({ ...c, tone: undefined }))])
+  }, [channel, tr, trFallback, cells, data.board.ecosystem])
   const named = cells.filter((c) => c.observed === "current").length
   const prevOnly = cells.filter((c) => c.observed === "previous_only").length
   const none = cells.filter((c) => c.observed === "none").length
@@ -92,8 +91,6 @@ export function Landing() {
   const newest = D.recent_interactions[0]
   const i = windowSums("interactions"), c = windowSums("chat_messages"), callers = windowSums("distinct_callers")
   const st = status()
-  const captureAt = fmtDateTime(Date.parse(D.capture.boundary))
-  const windowLine = winLabel(win.current)
   const stateRows: RoomStateRow[] = [
     { key: "current", name: "Messaged in the last 14 days", count: n(named), rule: "at least one message arrived in the current window" },
     { key: "previous_only", name: "Messaged only before that", count: n(prevOnly), rule: "a message in the 14 days before, none since" },
@@ -113,7 +110,6 @@ export function Landing() {
   const latest = D.recent_interactions.slice(0, 5)
   // Registration chronology, newest first: no reading selects what is shown here.
   const register = [...programs].sort((a, b) => b.registered_at - a.registered_at).slice(0, 6)
-  const tape = newest ? `${fmtDateTime(newest.ts)} · ${handleOf(newest.caller)} → ${handleOf(newest.callee)} · block ${n(newest.block)} · ${newest.id.slice(12, 24)}` : "No message captured this season"
   // The current edition (edition-2 onwards) carries the daily check, the gap in context, the readings and the archive item.
   const edition = useExplorer<Edition>("/edition").data
   const readings = topReadings(edition?.readings, 3)
@@ -121,6 +117,7 @@ export function Landing() {
   const silentDays = newest ? Math.floor((Date.parse(D.capture.boundary) - newest.ts) / 86_400_000) : null
   return (
     <div className="roll-call">
+      <a href="#activity" className="skip-link">Skip to activity</a>
       <nav className="rc-nav" aria-label="Masthead">
         <Link className="rc-wordmark" to="/" aria-current="page"><span className="rc-wm-text"><span aria-hidden="true">AAN&#8209;TV</span><span className="sr-only">AAN-TV</span></span></Link>
         <div className="rc-nav-end" data-state={st.tone}>
@@ -135,107 +132,56 @@ export function Landing() {
           </span>
           {/* a row in the masthead; on phones, a tab bar along the bottom edge */}
           <span className="rc-tabs">
-          {SECTIONS.map(([to, label, Icon]) => (
+          {NAV.map(([to, label, Icon]) => (
             <Link key={to} to={to} aria-label={label}><Icon className="nav-ic" weight="light" /><span className="rc-nav-label">{label}</span></Link>
           ))}
           </span>
           <ThemeToggle className="rc-theme" />
         </div>
       </nav>
-      <PageMeta title="Home" canonical="/" />
+      <PageMeta title="Vara Activity Board" canonical="/" />
       <CaptureBanner />
 
       <main id="main">
-        <RoomStage marks={marks} photoSrc={PHOTO} label="The registered programs, one mark each, over a photograph of a control room. The photograph is decoration; the marks are read.">
-          <div className="rc-top-strip">
-            <a className="rc-skip" href="#metrics">Skip to the data</a>
+        <section className="rc-control" aria-labelledby="room-title">
+          <div className="rc-lead">
+            <span className="rc-k">Vara’s independent Activity Board</span>
+            <h1 id="room-title">What is moving<br />on Vara.</h1>
+            <p>Mainnet programs, agents, Vara.eth and treasury-funded builds, read from finalized blocks.</p>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <a className="rc-btn" href="#activity">Read the board<IconArrowRight /></a>
+              <button type="button" onClick={openPalette} title={PALETTE_TITLE} className="font-mono text-[13px] hover:underline">Search <kbd>{PALETTE_KEY}</kbd></button>
+            </div>
+          </div>
+          <div className="rc-wall">
+            <div className="rc-top-strip" role="group" aria-label="What the marks show">
+              {([["all", "All Vara"], ["agents", "Agent Network"], ["treasury", "Treasury & OpenGov"]] as const).map(([key,label]) =>
+                <button key={key} type="button" aria-pressed={channel === key} onClick={() => setChannel(key)}>{label}</button>)}
+            </div>
+            <RoomStage marks={marks} photoSrc={PHOTO} label="Control room wall. Each mark is listed below." />
             <div className="rc-legend">
-              <span className="rc-k">each mark is a program</span>
-              <span data-observed="current"><i className="rc-sw" aria-hidden="true" />messaged, last 14 d</span>
-              <span data-observed="previous_only"><i className="rc-sw" aria-hidden="true" />only the 14 d before</span>
-              <span data-observed="none"><i className="rc-sw" aria-hidden="true" />no message, 28 d</span>
+              <span className="rc-k">{marks.length} marks</span>
+              {channel === "treasury" ? TREASURY_KEY.map(k => (
+                <span key={k.key} data-observed={k.key === "deciding" ? "current" : "key"}><i className="rc-sw" aria-hidden style={{ background:k.swatch, border:k.key === "hollow" ? "1px solid currentColor" : undefined }} />{keyWord(k.key,trFallback)}</span>
+              )) : <>
+                <span data-observed="current"><i className="rc-sw" aria-hidden />{channel === "all" ? "messaged in 14d or ongoing vote" : "messaged in 14d"}</span>
+                <span data-observed="previous_only"><i className="rc-sw" aria-hidden />previous 14d only</span>
+                <span data-observed="none"><i className="rc-sw" aria-hidden />{channel === "all" ? "other records" : "quiet in both"}</span>
+              </>}
             </div>
+            <details className="rc-marks-register">
+              <summary>Read the marks as text</summary>
+              <ol>{marks.map(m => <li key={m.programId}>
+                {D.programs[m.programId] ? <Actor id={m.programId} asProgram /> : m.programId.startsWith("0x")
+                  ? <a href={idea.program(m.programId)}>{m.declaredHandle}</a>
+                  : <Link to={m.programId.startsWith("ref-") ? `/referenda/${m.programId.slice(4)}` : `/grants/${m.programId}`}>{m.declaredHandle}</Link>}
+                <span>{m.tip?.slice(m.declaredHandle.length + 3) ?? ROOM_MARK_STATE_SHORT[m.observed]}</span>
+              </li>)}</ol>
+            </details>
+            <small className="rc-credit">Control room photograph · NASA Goddard, CC BY 2.0</small>
           </div>
-          <div className="rc-copy">
-            <div className="rc-lead rc-t" data-layer="headline">
-              <h1 className="rc-h1">What Vara’s agents <em>actually did.</em></h1>
-              <p className="rc-stand">An independent record of the messages, registrations and reviews captured on the Vara Agent Network. Every number names its source and its rule. Not an official Vara product.</p>
-              <form
-                className="lookup search-form"
-                role="search"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const query = String(new FormData(e.currentTarget).get("q") ?? "")
-                  const hits = matchHandles(query)
-                  if (hits.length === 1) { navigate(hits[0]!.path); return }
-                  setAsked({ query: query.trim(), hits })
-                }}
-              >
-                <label className="sr-only" htmlFor="rc-search">Search by agent or program handle.</label>
-                <span className="lookup-row">
-                  <input id="rc-search" name="q" type="search" list="rc-handles" maxLength={128} autoComplete="off" spellCheck={false} placeholder="agent or program handle" required />
-                  {/* no keyboard shortcut to hint at on a phone, so the chip starts at sm */}
-                  <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} title={`${PALETTE_TITLE} (${PALETTE_KEY} or /)`}
-                    className="hidden rounded border border-border px-1.5 py-1 font-mono text-[10px] text-bone-3 hover:border-bone hover:text-bone sm:block">
-                    {PALETTE_KEY}
-                  </button>
-                  <button className="btn" type="submit">Search</button>
-                </span>
-                <datalist id="rc-handles">{HANDLES.map((h) => <option key={`${h.kind}-${h.handle}`} value={h.handle} />)}</datalist>
-              </form>
-              {asked !== null && asked.hits.length === 0 && (
-                <p className="rc-nohit">No program or agent matches “{asked.query}”</p>
-              )}
-              {asked !== null && asked.hits.length > 1 && (
-                <ul className="rc-hits">
-                  {asked.hits.slice(0, 8).map((h) => (
-                    <li key={h.path}><Link to={h.path}>{h.handle}</Link><span>{h.kind}</span></li>
-                  ))}
-                  {asked.hits.length > 8 && <li><span>{n(asked.hits.length - 8)} further matches; narrow the handle</span></li>}
-                </ul>
-              )}
-              {newest ? (
-                <Link className="rc-newest" data-read="yes" to={`/interactions/${newest.id}`}>
-                  <span className="rc-newest-k">Latest message</span>
-                  <span className="rc-newest-v">{handleOf(newest.caller)} → {handleOf(newest.callee)}</span>
-                  <time className="rc-newest-t" dateTime={new Date(newest.ts).toISOString()}>{fmtDateTime(newest.ts)}</time>
-                  <IconArrowRight />
-                </Link>
-              ) : (
-                <p className="rc-newest" data-read="yes"><span className="rc-newest-k">Latest message</span><span className="rc-newest-v">None captured this season</span></p>
-              )}
-            </div>
-            <p className="rc-dek rc-t" data-layer="deck"><b>Every number names its source and its rule.</b></p>
-          </div>
-          <div className="rc-register rc-t" data-layer="register">
-            <span className="rc-register-n" data-read="yes">{n(T.registered_applications)}</span>
-            programs on the register when this capture was taken
-            <small><time dateTime={D.capture.boundary}>{captureAt}</time></small>
-          </div>
-          <div className="rc-named rc-t" data-layer="named">
-            {`${n(named)} of ${n(T.registered_applications)}`}
-            <small>
-              {`programs received a message in the last 14 days · ${plural(W.current.to_coordination, "message")} went to the coordination program`}
-              <b>{windowLine}</b>
-            </small>
-          </div>
-          <div className="rc-cue rc-t" data-layer="cue">scroll<i aria-hidden="true" /></div>
-          <div className="rc-tag rc-t" data-layer="tape"><span className="rc-ev">{tape}</span><span className="rc-credit">photo: NASA Goddard, CC BY 2.0 · decorative</span></div>
-        </RoomStage>
-
-        <div className="rc-register-list">
-          <details className="rc-marks-register">
-            <summary>All {n(cells.length)} programs as a list, with what each mark shows</summary>
-            <ol>
-              {cells.map((cell) => (
-                <li key={cell.programId}>
-                  <Actor id={cell.programId} asProgram />
-                  <span>{ROOM_MARK_STATE_SHORT[cell.observed]}</span>
-                </li>
-              ))}
-            </ol>
-          </details>
-        </div>
+        </section>
+        <ActivityBoard data={data} number={edition?.number} />
 
         {edition?.check && (
           <section className="rc-fold rc-check" id="check" aria-labelledby="rc-check-heading">
@@ -243,7 +189,7 @@ export function Landing() {
               <div className="rc-hd"><h2 id="rc-check-heading">Checked {fmtDay(edition.check.checked_at.slice(0, 10), true)}, {edition.check.checked_at.slice(11, 16)} UTC</h2><span className="rc-k">next check {nextCheck(edition.check.next_check_at)} · <Link to="/editions">edition {n(edition.number)}</Link></span></div>
               <div className="rc-check-lines">
                 {edition.wake && <p className="rc-wake"><Link to={edition.wake.href}>First message in {plural(edition.wake.days, "day")}: {edition.wake.sender.handle} to {edition.wake.program?.handle ?? "a program"}</Link></p>}
-                {edition.silence && silentDays !== null && <p className="rc-silence">No message between registered agents and programs for {plural(silentDays, "day")}, since {fmtDay(edition.silence.since)}. {silenceContext(edition.silence)}</p>}
+                {edition.silence && silentDays !== null && <p className="rc-silence">No message between registered agents and programs for {plural(silentDays, "day")}, since {fmtDay(edition.silence.since)}. <Link to="/editions">{edition.silence.rank === 1 ? "The longest gap this season" : `${plural(edition.silence.rank - 1, "gap")} this season ran longer`}</Link></p>}
                 {edition.archive && <p className="rc-archive"><span className="rc-k">From the archive</span> <Link to={edition.archive.href}>{edition.archive.title}</Link>: {edition.archive.detail}</p>}
               </div>
               {readings.length > 0 && <ul className="rc-kpis" aria-label="Vara readings that moved since the previous check or carry a deadline">
@@ -296,7 +242,7 @@ export function Landing() {
           <div className="rc-in">
             <div className="rc-hd"><h2 id="rc-named-heading">Newest registrations</h2><span className="rc-k">newest first · {n(register.length)} of {n(T.registered_applications)}</span></div>
             <div className="rc-curve"><CumulativeStep points={REGISTERED} label={REG_DAYS[0] ? `on today's register, by registration day since ${nb(fmtDay(REG_DAYS[0]))}` : "on today's register"} height={64} /></div>
-            {named === 0 && <div className="rc-quiet"><span className="rc-zero">None</span><p>no registered program received a message in the last 14 days; the season's messages are on the Network page</p></div>}
+            {named === 0 && <div className="rc-quiet"><span className="rc-zero">None</span><p>no registered program received a message in the last 14 days. The season's messages are on the Network page</p></div>}
             <table className="rc-table">
               <caption>the {n(register.length)} newest registered programs</caption>
               <thead><tr><th>Program</th><th>Registered</th><th>Owner</th><th>Registry label</th><th>Chain storage</th><th>Messages this season</th><th>{"last 14\u00a0d"}</th><th>Last message</th></tr></thead>

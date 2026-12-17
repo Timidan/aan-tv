@@ -11,6 +11,18 @@ export const idea = {
   message: (id: string) => `https://idea.gear-tech.io/messages/${id}${NODE}`,
   program: (id: string) => `https://idea.gear-tech.io/programs/${id}${NODE}`,
 }
+/** Vara's own explorer for blocks, extrinsics, accounts and referenda (verified against explorer.vara.network);
+ *  program and message IDs open in Gear IDEA because explorer.vara.network exposes list pages only for those. */
+const VE = "https://explorer.vara.network"
+export const varaExplorer = {
+  block: (n: number | string) => `${VE}/block/${n}`,
+  extrinsic: (block: number | string, index: number) => `${VE}/extrinsic/${block}-${index}`,
+  account: (id: string) => `${VE}/account/${id}`,
+  program: (id: string) => idea.program(id),
+  message: (id: string) => idea.message(id),
+  referendum: (index: number | string) => `${VE}/referenda/${index}`,
+}
+export const subsquare = { referendum: (index: number | string) => `https://vara.subsquare.io/referenda/${index}` }
 /** HexKit, a separate tool by the same author, opens the same message or program in its Vara investigation tools. */
 export const HEXKIT_NOTE = "HexKit is a separate tool by the same author"
 export const hexkit = {

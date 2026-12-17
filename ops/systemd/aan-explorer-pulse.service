@@ -1,0 +1,11 @@
+[Unit]
+Description=Update the AAN-TV Activity Board Pulse
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/aan-tv
+ExecStart=/usr/bin/docker compose -f ops/docker/compose.yaml run --rm --no-deps -T pulse
+TimeoutStartSec=5min

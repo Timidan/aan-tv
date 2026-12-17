@@ -11,12 +11,14 @@ import { openEvidenceWriter } from '../evidence/database.js';
 import { atomicWriteJson } from '../capture/files.js';
 import { loadTrustedPublicKeys } from '../publications/index.js';
 import { captureChainRange } from '../chain/capture.js';
+import { writePulse } from './pulse.js';
+import { readWatchlist } from './listings.js';
 import { backfillEditions } from './editions.js';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   root: { type:'string', default: '../var/explorer' }, raw: {type:'string'}, derived: {type:'string'},
   origin: {type:'string', default:'http://127.0.0.1:5174'}, 'web-root': {type:'string'}, port: {type:'string',default:'3111'}, 'intake-port': {type:'string',default:'3112'}, host: {type:'string',default:'127.0.0.1'}, 'trust-proxy': {type:'string'},
-  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, block:{type:'string'}, blocks:{type:'string'}, rpc:{type:'string'},
+  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, block:{type:'string'}, blocks:{type:'string'}, rpc:{type:'string'}, 'eth-rpc':{type:'string'},
 } });
 const root = resolve(values.root);
 const database = join(root,'evidence.sqlite');
@@ -25,11 +27,14 @@ const command = positionals[0];
 if (command === 'import') {
   if (!values.raw || !values.derived) throw new Error('import requires --raw PATH --derived PATH');
   console.log(await importExplorer(database, values.derived, values.raw));
+} else if (command === 'pulse') {
+  console.log(JSON.stringify(await writePulse(root, values.rpc, values['eth-rpc'])));
 } else if (command === 'refresh') {
   const raw = join(root,'raw',new Date().toISOString().replace(/[:.]/g,'-'));
   const derived = join(raw,'derived.json');
   const status = join(root,'refresh-status.json');
   try {
+    await readWatchlist(join(root, 'watchlist.json'));
     await promisify(execFile)('python3',[new URL('../../../sample-ui/vara_data.py',import.meta.url).pathname,'--raw-dir',raw,'--out',derived,'--refresh','--season-id',values.season],{timeout:900_000,maxBuffer:2*1024*1024});
     const capture_id = await importExplorer(database,derived,raw);
     await atomicWriteJson(status,{state:'accepted',capture_id,finished_at:new Date().toISOString()});
@@ -88,4 +93,4 @@ if (command === 'import') {
   } catch(e) {await server.close();await intake.close();throw e;}
   console.log(`Explorer API ${port}; correction intake ${intakePort}; ${database}`);
   for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{void Promise.all([server.close(),intake.close()]).then(()=>process.exit(0));});
-} else throw new Error('Usage: tsx src/explorer/main.ts import|refresh|index-records|editions|chain|serve|backup [--root PATH] [--web-root DIR|URL] [--host ADDR] [--trust-proxy CIDR,...] [--raw PATH --derived PATH] [--out PATH] [--max-blocks N] [--block N | --blocks N,...]');
+} else throw new Error('Usage: tsx src/explorer/main.ts import|refresh|pulse|index-records|editions|chain|serve|backup [--root PATH] [--web-root DIR|URL] [--host ADDR] [--trust-proxy CIDR,...] [--raw PATH --derived PATH] [--out PATH] [--rpc URL] [--eth-rpc URL] [--max-blocks N] [--block N | --blocks N,...]');

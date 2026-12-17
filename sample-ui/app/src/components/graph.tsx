@@ -77,10 +77,10 @@ export function CallGraph() {
     <div onKeyDown={(e) => { if (e.key === "Escape") setPinned(null) }}>
       <h2 className={`${TITLE} flex items-center gap-1`}><Graph {...TITLE_ICON} />Who messaged which program<Info label="Who messaged which program">{`${n(callsOnView)} of ${n(totalCalls)} season messages on view. Stroke width ∝ log10(messages + 1), at least 1px. Select a name to isolate its edges; Escape clears.`}</Info></h2>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <label className="flex items-center gap-2 font-mono text-[12px] text-bone-2">
+        <label className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[12px] text-bone-2">
           <span className="label">Programs shown</span>
           <select value={view} onChange={(e) => { setView(e.target.value); setPinned(null) }}
-            className="h-7 max-w-[260px] rounded-md border border-border bg-card px-2 font-mono text-[12px] text-bone">
+            className="h-9 min-w-0 max-w-full rounded-md md:h-7 md:max-w-[260px] border border-border bg-card px-2 font-mono text-[12px] text-bone">
             <option value="current">Called in the current 14 d ({inCurrent.length})</option>
             <option value="previous">Called in the previous 14 d ({inPrevious.length})</option>
             <option value="az">A–Z, page {page + 1} of {maxPage}</option>

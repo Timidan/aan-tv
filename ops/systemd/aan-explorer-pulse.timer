@@ -1,0 +1,10 @@
+[Unit]
+Description=Update the AAN-TV Activity Board Pulse every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00/15:00 UTC
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

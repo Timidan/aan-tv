@@ -1,4 +1,5 @@
 import type { Edition } from './editions.js';
+import { deriveTreasury, findGrant, formatVara, referendumIndex, type TreasurySnapshot } from './treasury.js';
 import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -7,13 +8,13 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
  *  card written into the tags it already carries, so X, Slack and Telegram read what the page says. A browser gets the
  *  same file and the app renders its own head over these. Nothing here fails a page: an unknown key, an unreadable
  *  capture or an odd query string leaves the file's default tags standing. */
-type Capture = { id: string; derived_json: string };
+type Capture = { id: string; captured_at: string; derived_json: string };
 type Counts = { all?: number; current?: number };
 type Entity = {
   handle?: string; registered_at?: number; joined_at?: number;
   interactions_in?: Counts; interactions_out?: Counts; callers_total?: number; distinct_callees_all?: number;
 };
-type ShellSnapshot = {
+type ShellSnapshot = TreasurySnapshot & {
   programs?: Record<string, Entity>; participants?: Record<string, Entity>;
 };
 type Page = { title: string; description: string; image?: { url: string; alt: string } };
@@ -31,6 +32,7 @@ const setContent = (html: string, attribute: 'name' | 'property', key: string, v
     tag.replace(/\scontent="[^"]*"/i, () => ` content="${escapeAttribute(value)}"`));
 /** twitter:image is not in the built file; X reads og:image without it, Telegram and some readers prefer it named. */
 const withTwitterImage = (html: string) => {
+  if (/\sname="twitter:image"/i.test(html)) return html;
   const image = /\scontent="([^"]*)"/i.exec(/<meta[^>]*\sproperty="og:image"[^>]*>/i.exec(html)?.[0] ?? '')?.[1];
   return image === undefined ? html : html.replace('</head>', () => `<meta name="twitter:image" content="${image}" />\n  </head>`);
 };
@@ -40,8 +42,11 @@ function render(html: string, page: Page): string {
   out = setContent(out, 'property', 'og:title', page.title);
   out = setContent(out, 'name', 'description', page.description);
   out = setContent(out, 'property', 'og:description', page.description);
+  out = setContent(out, 'name', 'twitter:title', page.title);
+  out = setContent(out, 'name', 'twitter:description', page.description);
   if (page.image) {
     out = setContent(out, 'property', 'og:image', page.image.url);
+    out = setContent(out, 'name', 'twitter:image', page.image.url);
     out = setContent(out, 'property', 'og:image:alt', page.image.alt);
   }
   return withTwitterImage(out);
@@ -84,6 +89,29 @@ export function registerShellRoutes(
     reply.removeHeader('content-security-policy');
     return reply.type('text/html; charset=utf-8').header('cache-control', 'public, max-age=300').send(described ?? withTwitterImage(html));
   };
+
+  for (const path of ['/board', '/submit']) server.get(path, (request, reply) => send(request, reply, capture => ({
+    title: (path === '/board' ? 'Vara Activity Board' : 'List a Vara program or grant deliverable') + ' · AAN-TV',
+    description: path === '/board' ? 'Follow observed changes in Vara programs, agents, Vara.eth and Community Treasury funding.'
+      : 'Submit a mainnet program or declare a grant deliverable for review on the Vara Activity Board.',
+    image: { url: card('board', capture), alt: 'Vara Activity Board' },
+  })));
+
+  for (const path of ['/treasury', '/referenda/:index', '/grants/:id']) server.get(path, (request, reply) => send(request, reply, (capture, data) => {
+    const t = deriveTreasury(capture, data);
+    const { index, id } = request.params as { index?: string; id?: string };
+    const grant = id === undefined ? null : findGrant(t, id);
+    const refIndex = index === undefined ? grant?.referendum_index : referendumIndex(index);
+    const ref = t.referenda.find(r => r.index === refIndex);
+    if ((index !== undefined && !ref) || (id !== undefined && !grant)) return null;
+    const heading = grant ? 'Grant ' + grant.id : ref ? 'Referendum #' + ref.index : 'Vara Community Treasury';
+    const title = [heading, ref?.title, 'AAN-TV'].filter(Boolean).join(' · ');
+    const detail = grant ? [grant.status, formatVara(grant.amount_raw), grant.beneficiary]
+      : ref ? [ref.state, ref.track_name, ref.amount_raw !== null && formatVara(ref.amount_raw)]
+      : ['Free balance ' + formatVara(t.free_raw), plural(t.queued_approvals_count, 'queued approval'), plural(t.deciding_asks_count, 'identified deciding ask')];
+    const description = [...detail, 'Finalized block ' + (t.finalized_block ?? 'unavailable')].filter(Boolean).join(' · ');
+    return { title, description, image: { url: card(ref ? 'referendum/' + ref.index : 'treasury', capture), alt: ref ? 'Vara referendum #' + ref.index : 'Vara Community Treasury' } };
+  }));
 
   server.get('/editions', (request, reply) => send(request, reply, (capture) => {
     const stored = edition(capture.id);

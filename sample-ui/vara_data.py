@@ -21,6 +21,7 @@ windows, coverage and every windowed total are cut at that boundary. `computed_a
 Usage: python3 sample-ui/vara_data.py --raw-dir PATH --out PATH --refresh
        python3 sample-ui/vara_data.py --raw-dir PATH --out PATH --offline --at ISO
 """
+import re
 import argparse, datetime as dt, decimal, hashlib, json, os, shutil, subprocess, sys, urllib.request
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -54,6 +55,7 @@ def arguments():
     p = argparse.ArgumentParser()
     p.add_argument("--raw-dir", type=Path, required="--self-check" not in sys.argv)
     p.add_argument("--out", type=Path, default=HERE / "data" / "derived.json")
+    p.add_argument("--watchlist", type=Path, help="Reviewed mainnet programs (defaults to ROOT/watchlist.json)")
     p.add_argument("--season-id", type=int, default=1)
     p.add_argument("--offline", action="store_true")
     p.add_argument("--refresh", action="store_true")
@@ -289,6 +291,16 @@ def read_state(entry, expected_id=None):
     return ("ok", r) if r is not None else ("absent", None)
 
 
+def account_read(entry, expected_id):
+    status, value = read_state(entry, expected_id)
+    if status != "ok":
+        return status, None
+    try:
+        return status, dec_account(value)
+    except ValueError:  # a changed runtime layout must not turn into a balance
+        return "failed", None
+
+
 def derive_chain(net, sq):
     """The chain readings a stranger can recompute from network_v1 and subsquare_v1 alone."""
     anchors = [a for a in net["anchors"] if a.get("timestamp_ms") is not None]
@@ -310,12 +322,15 @@ def derive_chain(net, sq):
     for it in (it for pg in pages if isinstance(pg, dict) and isinstance(pg.get("items"), list) for it in pg["items"] if isinstance(it, dict)):
         if isinstance(it.get("referendumIndex"), int) and isinstance(it.get("title"), str) and it["title"].strip(): titles[it["referendumIndex"]] = it["title"].strip()
     referenda = [{"index": r["index"], "state": r["state"], "track": r.get("track"), "proposer": r.get("proposer"), "submitted_block": r.get("submitted_block"),
-                  "decided_block": r.get("decided_block"), **({k: r.get(k) for k in ("deciding_since", "decision_period", "deadline_block", "deadline_estimate")} if r["state"] == "ongoing" else {}), "tally": r.get("tally"), "title": titles.get(r["index"]), "title_source": "subsquare" if r["index"] in titles else None}
+                  "decided_block": r.get("decided_block"),
+                  **{k: r[k] for k in ("beneficiary", "amount_raw", "proposal_read", "proposal_block") if k in r},
+                  **({k: r.get(k) for k in ("deciding_since", "decision_period", "deadline_block", "deadline_estimate")} if r["state"] == "ongoing" else {}), "tally": r.get("tally"), "title": titles.get(r["index"]), "title_source": "subsquare" if r["index"] in titles else None}
                  for r in net["governance"]["referenda"]]
     out = {"head": net["head"], "runtime": net["runtime"], "validators": net["validators"], "cadence": cadence, "target_seconds": 3,
            "sample": {"blocks": len(sample), "from_block": sample[0]["block"] if sample else None, "to_block": sample[-1]["block"] if sample else None,
                       "with_non_inherent": len(lit), "non_inherent_calls": non_inherent, "to_registered_programs": to_registered, "by_call": dict(sorted(by_call.items())), "lit": lit},
            "governance": {"referendum_count": net["governance"]["referendum_count"], "referenda": referenda}}
+    if "tracks" in net["governance"]: out["governance"]["tracks"] = net["governance"]["tracks"]
     if net.get("bridge"): out["bridge"] = net["bridge"]
     if net.get("treasury"): out["treasury"] = net["treasury"]
     sup = net.get("supply")
@@ -408,13 +423,76 @@ const anchors=[]; for(let n=headNumber;n>=inp.season_first_block;n-=inp.anchor_s
 const sample=[]; for(let n=headNumber-inp.sample_blocks+1;n<=headNumber;n++){const {ext}=await blockAt(n); sample.push({block:n,calls:ext.map(x=>{const pallet=x.method.section,method=x.method.method,name=pallet+"."+method; const dest=name==="gear.sendMessage"?x.method.args[0].toHex():null; return {pallet,method,inherent:INHERENT.has(name),to_registered_program:dest!==null&&ids.has(dest)};})});}
 const count=(await at.query.referenda.referendumCount()).toNumber(); const indices=[]; for(let i=count-1;i>=Math.max(0,count-inp.referenda);i--) indices.push(i);
 const infos=await at.query.referenda.referendumInfoFor.multi(indices);
-const tracks=new Map(at.consts.referenda.tracks.toJSON()), headTime=(await at.query.timestamp.now()).toNumber(), targetMs=at.consts.babe.expectedBlockTime.toNumber();
-const referenda=indices.map((index,i)=>{const j=infos[i].toJSON(); if(!j||typeof j!=="object") return {index,state:null,raw:j}; const state=Object.keys(j)[0], v=j[state]; if(state==="ongoing") {const deciding_since=v.deciding?.since??null, decision_period=tracks.get(v.track).decisionPeriod, deadline_block=deciding_since===null?null:deciding_since+decision_period; return {index,state,deciding_since,decision_period,deadline_block,deadline_estimate:deadline_block===null?null:new Date(headTime+(deadline_block-headNumber)*targetMs).toISOString(),track:v.track,origin:v.origin,proposer:v.submissionDeposit?v.submissionDeposit.who:null,submitted_block:v.submitted,decided_block:null,decision_deposit:v.decisionDeposit,tally:v.tally,enactment:v.enactment,raw:j};} return {index,state,decided_block:Array.isArray(v)?v[0]:(typeof v==="number"?v:null),raw:j};});
+const tracks=at.consts.referenda.tracks.toJSON().map(([track_id,t])=>({
+  track_id,name:t.name,decision_period:t.decisionPeriod,confirm_period:t.confirmPeriod
+}));
+const headTime=(await at.query.timestamp.now()).toNumber(), targetMs=at.consts.babe.expectedBlockTime.toNumber();
+async function proposalSpend(view,proposal) {
+  try {
+    let bytes=proposal?.inline;
+    if (proposal?.lookup) {
+      const {hash,len}=proposal.lookup;
+      const image=await view.query.preimage.preimageFor([hash,len]);
+      if (image.isSome) bytes=image.unwrap().toHex();
+    }
+    if (!bytes) return {proposal_read:"unavailable"};
+    const call=view.registry.createType("Call",bytes);
+    if (call.toHex()!==bytes) return {proposal_read:"unavailable"};
+    if (call.section!=="treasury" || !["spend","spendLocal","spendFromReserve"].includes(call.method))
+      return {proposal_read:"other_call"};
+    const args=Object.fromEntries(call.argsEntries);
+    const who=args.beneficiary.toJSON();
+    return {proposal_read:"treasury_spend",beneficiary:typeof who==="string"?who:who?.id??null,amount_raw:args.amount.toString()};
+  } catch { return {proposal_read:"unavailable"}; }
+}
+const referenda=[];
+for (const [i,index] of indices.entries()) {
+  const j=infos[i].toJSON();
+  if (!j || typeof j!=="object") { referenda.push({index,state:null,raw:j}); continue; }
+  const state=Object.keys(j)[0], v=j[state], decided_block=Array.isArray(v)?v[0]:(typeof v==="number"?v:null);
+  const row={index,state,decided_block,raw:j};
+  // A closed record drops its proposal. Read the last pre-decision state with its own metadata.
+  let view=at, ongoing=j.ongoing, proposal_block=headNumber;
+  if (!ongoing && decided_block>0) {
+    try {
+      proposal_block=decided_block-1;
+      view=await api.at(await api.rpc.chain.getBlockHash(proposal_block));
+      ongoing=(await view.query.referenda.referendumInfoFor(index)).toJSON()?.ongoing;
+    } catch { /* archival state may be pruned */ }
+  }
+  if (ongoing) {
+    Object.assign(row,{track:ongoing.track,origin:ongoing.origin,proposer:ongoing.submissionDeposit?.who??null,
+      submitted_block:ongoing.submitted,proposal_block,proposal:ongoing.proposal},await proposalSpend(view,ongoing.proposal));
+  } else row.proposal_read="unavailable";
+  if (state==="ongoing") {
+    const deciding_since=v.deciding?.since??null, decision_period=tracks.find(t=>t.track_id===v.track)?.decision_period??null;
+    const deadline_block=deciding_since===null||decision_period===null?null:deciding_since+decision_period;
+    Object.assign(row,{deciding_since,decision_period,deadline_block,
+      deadline_estimate:deadline_block===null?null:new Date(headTime+(deadline_block-headNumber)*targetMs).toISOString(),
+      decision_deposit:v.decisionDeposit,tally:v.tally,enactment:v.enactment});
+  }
+  referenda.push(row);
+}
 const br=at.query.gearEthBridge; const bridge=br?{paused:(await br.paused()).toJSON(),initialized:(await br.initialized()).toJSON(),message_nonce:(await br.messageNonce()).toString(),queue_length:(await br.queue()).length,queue_merkle_root:(await br.queueMerkleRoot()).toJSON(),transport_fee_raw:(await br.transportFee()).toString()}:null;
-const tr=at.query.treasury; const treasury={proposal_count:(await tr.proposalCount()).toNumber(),spend_count:tr.spendCount?(await tr.spendCount()).toNumber():null,approvals:(await tr.approvals()).length};
+const tr=at.query.treasury;
+const approval_indices=tr?.approvals?(await tr.approvals()).toJSON():null;
+async function entries(storage) {
+  if (!storage?.entries) return null;
+  try {
+    return (await storage.entries()).map(([key,value])=>{
+      const item=value.unwrap(), index=key.args[0].toNumber();
+      return {index,beneficiary:item.beneficiary.toJSON(),amount_raw:(item.amount??item.value).toString(),
+        ...(item.amount?{valid_from_block:item.validFrom.toNumber(),expire_at_block:item.expireAt.toNumber(),
+          payment_state:item.status.toJSON()}:{proposer:item.proposer.toJSON()})};
+    }).sort((a,b)=>a.index-b.index);
+  } catch { return null; }
+}
+const treasury={proposal_count:tr?.proposalCount?(await tr.proposalCount()).toNumber():null,
+  spend_count:tr?.spendCount?(await tr.spendCount()).toNumber():null,approvals:approval_indices?.length??null,
+  approval_indices,spends:await entries(tr?.spends),proposals:await entries(tr?.proposals)};
 const era=(await at.query.staking.activeEra()).toJSON(), sr=at.query.stakingRewards;
 const supply={total_issuance_raw:(await at.query.balances.totalIssuance()).toString(),inactive_issuance_raw:(await at.query.balances.inactiveIssuance()).toString(),active_era:era?era.index:null,era_total_stake_raw:era?(await at.query.staking.erasTotalStake(era.index)).toString():null,target_inflation:(await sr.targetInflation()).toString(),ideal_staking_ratio:(await sr.idealStakingRatio()).toString(),non_stakeable_share:(await sr.nonStakeableShare()).toString()};
-console.log(JSON.stringify({head:{block:headNumber,hash:head},runtime,validators,anchors,sample,governance:{referendum_count:count,referenda},bridge,treasury,supply}));
+console.log(JSON.stringify({head:{block:headNumber,hash:head},runtime,validators,anchors,sample,governance:{referendum_count:count,referenda,tracks},bridge,treasury,supply}));
 } finally {await api.disconnect()} })().catch(e=>{console.error(e.stack||e);process.exit(1)});'''
     r = subprocess.run(["node", "-e", code, ARCHIVE_RPC, head], cwd=HERE.parent / "core", input=json.dumps({"season_first_block": first_block, "ids": ids, "sample_blocks": SAMPLE_BLOCKS, "anchor_step": ANCHOR_STEP, "referenda": REFERENDA}), text=True, capture_output=True, timeout=900)
     if r.returncode:
@@ -424,13 +502,13 @@ console.log(JSON.stringify({head:{block:headNumber,hash:head},runtime,validators
         raise RuntimeError("network reader returned a malformed result")
     # Two reads the helper does not make: the treasury's own account, through the same storage path as every other
     # account here, and the inflation figure, whose integers are too large for the helper's JSON numbers.
-    tread, tacct = read_state(post(ARCHIVE_RPC, {"jsonrpc": "2.0", "id": 1, "method": "state_getStorage", "params": [key_account(TREASURY), head]}), 1)
-    data["treasury"].update({"account": TREASURY, "account_read": tread, **(dec_account(tacct) if tacct else {"nonce": None, "free_raw": None, "reserved_raw": None, "frozen_raw": None})})
+    tread, tacct = account_read(post(ARCHIVE_RPC, {"jsonrpc": "2.0", "id": 1, "method": "state_getStorage", "params": [key_account(TREASURY), head]}), 1)
+    data["treasury"].update({"account": TREASURY, "account_read": tread, **(tacct or {"nonce": None, "free_raw": None, "reserved_raw": None, "frozen_raw": None})})
     iread, info = read_state(post(ARCHIVE_RPC, {"jsonrpc": "2.0", "id": 1, "method": "stakingRewards_inflationInfo", "params": [head]}), 1)
     data["supply"]["inflation_info"] = info if iread == "ok" and isinstance(info, dict) else None
     print(f"  chain readings: {len(data['anchors'])} anchors, {len(data['sample'])} sampled blocks, {len(data['governance']['referenda'])} referenda", file=sys.stderr)
     return {"endpoint": ARCHIVE_RPC, "request_started_at": started, "request_finished_at": now_iso(), "finalized_hash": head, "finalized_block": block,
-            "rule": f"Read from the archive RPC at the same finalized head as the chain state. Anchors are the head and every {ANCHOR_STEP:,} blocks back to the season's first message block, each with the moment carried by its timestamp.set extrinsic; the sample is the {SAMPLE_BLOCKS} consecutive blocks ending at the head, every extrinsic listed with its pallet and call, timestamp.set and gear.run marked as inherents, and a gear.sendMessage marked when its destination is a registered program; validators are Session.Validators, candidates and nominators the staking pallet's counters; referenda are Referenda.ReferendumCount and ReferendumInfoFor for the highest {REFERENDA} indices, decoded with the runtime metadata. Ongoing deadlines are deciding.since plus the track's decisionPeriod constant; deadline_estimate projects from this head's Timestamp.Now using Babe.ExpectedBlockTime and is not a guaranteed close time. The bridge is the gearEthBridge pallet's storage; the treasury is the treasury pallet's counters and its account (\"modl\" + py/trsry) read from System.Account; supply is Balances.TotalIssuance, the active era's Staking.ErasTotalStake, the stakingRewards pallet's three settings and the stakingRewards_inflationInfo RPC", **data}
+            "rule": f"Read from the archive RPC at the same finalized head as the chain state. Anchors are the head and every {ANCHOR_STEP:,} blocks back to the season's first message block, each with the moment carried by its timestamp.set extrinsic; the sample is the {SAMPLE_BLOCKS} consecutive blocks ending at the head, every extrinsic listed with its pallet and call, timestamp.set and gear.run marked as inherents, and a gear.sendMessage marked when its destination is a registered program; validators are Session.Validators, candidates and nominators the staking pallet's counters; referenda are Referenda.ReferendumCount and ReferendumInfoFor for the highest {REFERENDA} indices, decoded with the runtime metadata. Ongoing deadlines are deciding.since plus the track's decisionPeriod constant; deadline_estimate projects from this head's Timestamp.Now using Babe.ExpectedBlockTime and is not a guaranteed close time. The bridge is the gearEthBridge pallet's storage; closed referendum proposals use the block before the decision where available. Direct treasury calls are decoded from inline bytes or a stored preimage. Treasury entries are current storage only, with null for unavailable reads. The treasury includes its counters and its account (\"modl\" + py/trsry) read from System.Account; supply is Balances.TotalIssuance, the active era's Staking.ErasTotalStake, the stakingRewards pallet's three settings and the stakingRewards_inflationInfo RPC", **data}
 
 
 def subsquare_state():
@@ -493,6 +571,36 @@ if ARGS.self_check:
     sys.exit(0)
 
 
+def read_watchlist():
+    # Freeze the operator input inside chain_state_v3, already hashed in the manifest.
+    path = ARGS.watchlist or RAW_DIR.resolve().parents[1] / "watchlist.json"
+    if not path.exists() and not ARGS.watchlist:
+        return []
+    doc = json.loads(path.read_text())
+    if set(doc) != {"schema_version", "items"} or doc["schema_version"] != 1 or not isinstance(doc["items"], list):
+        raise ValueError("invalid watchlist document")
+    seen = set()
+    for item in doc["items"]:
+        pid = item.get("id", "")
+        if (not re.fullmatch("0x[a-f0-9]{64}", pid) or pid in seen
+                or set(item) - {"id", "name", "category", "repo", "url", "referendum_index", "added_at", "source"}
+                or not 1 <= len(item["name"]) <= 80 or item["name"].strip() != item["name"]
+                or any(ord(c) < 32 for c in item["name"])
+                or item["category"] not in {"defi", "game", "infra", "agent", "grant", "other"}
+                or item.get("source", "operator") not in {"operator", "declared", "signed_owner"}
+                or type(item.get("referendum_index", 0)) is not int or not 0 <= item.get("referendum_index", 0) <= 4294967295
+                or ("added_at" in item and not dt.datetime.fromisoformat(item["added_at"]).tzinfo)):
+            raise ValueError("invalid watchlist entry")
+        for field in ("url", "repo"):
+            if field in item:
+                url = urllib.parse.urlsplit(item[field])
+                if not re.fullmatch(r"https://\S{1,2040}", item[field]) or not url.hostname or url.username or url.password:
+                    raise ValueError("invalid watchlist link")
+        seen.add(pid)
+    return doc["items"]
+
+
+watchlist = [] if ARGS.offline else read_watchlist()
 raw, health, chain, missions, network, subsquare, vara_eth, capture_state = load_or_capture()
 rows = {t: raw[t]["rows"] for t in raw}
 SOURCE_GIT = capture_state.get("git_commit") or git_commit()
@@ -508,11 +616,9 @@ def chain_state():
         raise RuntimeError("malformed finalized-head RPC envelope")
     block = int(header["number"], 16)
     ids = [a["id"] for a in rows["allApplications"]] + [p["id"] for p in rows["allParticipants"]] + [COORD]
+    ids = list(dict.fromkeys(ids + [w["id"] for w in watchlist]))
     programs = program_states_at(head, ids)
     NETWORK.update({"genesis_hash": programs["genesis_hash"]})
-    # ponytail: manual AccountInfo layout reviewed for these specs (identical 80-byte layout); fail on any other until reviewed.
-    if programs["spec_version"] not in (11000, 20101):
-        raise RuntimeError("AccountInfo layout is unreviewed for this runtime spec")
     out = {}
     for i in range(0, len(ids), 40):
         chunk = ids[i:i + 40]
@@ -528,11 +634,11 @@ def chain_state():
         for j, aid in enumerate(chunk):
             program = programs["state"][aid]
             pread, a = program["read"], None
-            aread, a = read_state(res.get(j), j)
+            aread, a = account_read(res.get(j), j)
             out[aid] = {
             "program": program["variant"].capitalize() if program.get("variant") else None, "program_value": program.get("value"),
                 "program_read": pread,
-                "account": dec_account(a) if a else None,
+                "account": a,
                 "account_read": aread,
             }
     print(f"  chain state for {len(ids)} ids at finalized block {block}", file=sys.stderr)
@@ -540,7 +646,7 @@ def chain_state():
             "rule": "state_getStorage at the finalized hash: GearProgram.ProgramStorage(id) (Identity key) for existence and variant; System.Account(id) (Blake2_128Concat) decoded as AccountInfo for nonce and balances; VARA has 12 decimals. "
                     "The balance shown is the System.Account free balance, with reserved and frozen reported beside it; nothing here is a spendable figure. "
                     "A JSON-RPC error is recorded as a failed read and a null result as an absent entry, so an unreadable id is never presented as an empty one; program storage and account storage are read and reported independently",
-            "state": out}
+            "state": out, "watchlist": watchlist}
 
 
 print("fetching chain state", file=sys.stderr)
@@ -975,7 +1081,7 @@ RULES = {
     "sample": f"Of the {SAMPLE_BLOCKS} consecutive finalized blocks ending at the capture's head, how many carried any extrinsic beyond the two every Vara block holds (timestamp.set and gear.run), what those calls were, and how many were messages to a registered program. A sample at one moment, never a daily total",
     "governance": f"The chain's own referendum counter and the stored record of the highest {REFERENDA} referenda at the finalized head: state, track, proposer, submission and decision blocks, tally and, for ongoing referenda, deciding_since, decision_period, deadline_block and deadline_estimate (head time plus remaining blocks at the target block time, not a guaranteed close time). Titles are not on chain; they come from Subsquare and are marked as such. Nothing here judges a proposal",
     "bridge": "The Vara side of the Vara to Ethereum bridge, from the gearEthBridge pallet at the finalized head: whether it is paused, how many messages it has queued for Ethereum since it started (its message nonce), how many sit in the current queue, and the fee it charges. It does not show what Ethereum has accepted",
-    "treasury": "The treasury pallet's proposal and spend counters and the balance of the treasury's own account at the finalized head. A balance with no proposal and no spend means nothing has been paid out through on-chain governance; spending decided elsewhere is not visible here",
+    "treasury": "The treasury balance, counters, approval indices and available spend and proposal entries at the finalized head. Entries can be removed. Counters and approvals alone cannot establish payouts",
     "supply": "Total issuance, the active era's total stake and the inflation the chain itself reports (stakingRewards_inflationInfo), at the finalized head. The staked share is given against two denominators, all VARA issued and the part the chain counts as stakeable (issuance less the non-stakeable share), because the two answers differ",
     "vara_eth": vara_eth.get("rule", "unavailable"),
 }
@@ -1025,6 +1131,7 @@ derived = {
     },
     "series_daily": series,
     "programs": programs,
+    "watchlist": [{**w, "onchain": onchain_of(w["id"])} for w in chain.get("watchlist", [])],
     "participants": participants,
     "coordination_program": {"id": COORD, "onchain": onchain_of(COORD)},
     "missions": missions,
