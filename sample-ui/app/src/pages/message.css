@@ -1,0 +1,16 @@
+/* one message */
+.ms-title a { text-decoration: underline; text-decoration-thickness: 1.5px; text-decoration-color: var(--cut); text-underline-offset: 6px; } @media (hover: hover) { .ms-title a:hover { text-decoration-color: currentColor; } }
+.ms-half { grid-column: span 12; }
+.ms-stack { display: grid; grid-template: auto 1fr / minmax(0, 1fr); gap: 16px; min-width: 0; }
+.ms-steps { display: grid; font-size: 15px; line-height: 1.4; }
+.ms-steps > li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; } .ms-steps > li + li { box-shadow: 0 -1px 0 var(--rule); } .ms-steps > li:first-child { padding-top: 0; } .ms-steps > li:last-child { padding-bottom: 0; }
+.ms-steps i { font-style: normal; color: var(--soft); font-variant-numeric: tabular-nums; } .ms-steps small { font-size: 14px; color: var(--soft); overflow-wrap: anywhere; } .ms-steps span small { display: block; } .ms-steps a { font-weight: 700; } @media (hover: hover) { .ms-steps a:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.ms-stack > :only-child { grid-row: 1 / -1; }
+@media (width >= 40rem) { :is(.ms-facts, .ms-stack[data-span="5"]) .lk-facts > div { grid-template-columns: 112px minmax(0, 1fr); } }
+.ms-raw { margin-top: auto; padding-top: 10px; } .lk-facts q { overflow-wrap: anywhere; }
+@media (width >= 72rem) { .ms-half { grid-column: span 6; } }
+@media (width < 64rem) { .ms-stack { gap: 12px; } }
+@media (width < 40rem) { .ms-steps > li > small { grid-column: 2; } }
+/* the page of one address */
+.ot-id { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-top: 6px; font-size: 15px; }
+@media (width < 40rem) { .ot-figures { display: grid; grid-template-columns: 1fr 1fr; } .ot-figures[data-small] .lk-figure { padding-inline: 0; box-shadow: none; } }

@@ -1,21 +1,18 @@
 import { useState } from "react"
 import { Link, useParams } from "react-router"
-import { Path, SealCheck, Selection } from "@phosphor-icons/react"
-import { Crumb, Ext, KV, Note, PageMeta, Shell, Unavailable } from "@/Shell"
-import { BlockAxis, Chips, Figures, Panel, type AxisPoint } from "@/components/analytics"
-import { ListSkeleton } from "@/components/skeleton"
-import { QuietState } from "@/components/quiet"
-import { explorerUrl } from "@/lib/api"
-import { n, programPath, stateWord, vara, words } from "@/lib/data"
-import { subscan, subsquare, varaExplorer } from "@/lib/vara"
-import { STATUS_WORD, useGrant, type TimelineEntry } from "@/lib/treasury"
-import { Amount, Block, Day, Limits, Who } from "@/pages/Treasury"
+import { Crumb, PageMeta, Shell } from "@/Shell"
+import { Sum as Rounded } from "@/components/live"
+import { headline } from "@/components/vara"
+import { Party } from "@/components/between"
+import { A, Button, Choice, Facts, Figure, PageHead, Panel, Skeleton, Table, Unavailable, Word, Zero } from "@/look"
+import { away, explorerUrl } from "@/lib/api"
+import { n, plural, sumTip, varaNumber } from "@/lib/data"
+import { STATUS_WORD, useGrant, type GrantPayload, type SpendStatus, type TimelineEntry } from "@/lib/treasury"
+import { subsquare, varaExplorer } from "@/lib/vara"
+import { Block, Exact, NOT, Needs, Read, Steps, ahead, decides, Sum, Who, dateTip, day, dollars, hexOf, kindOfVote, nameOfAccount, timeOf, titled, useVotes, type Vote } from "./treasury/parts"
+import { grantHead, type End } from "./treasury/say"
 
-/* One treasury payout as four bands: the payout as the chain records it, what the beneficiary declared they would
-   build (kept apart, because a declaration is not an observation), what the chain shows before and after the payout,
-   and how to check or correct all of it. */
-
-/** A timeline row's own explorer link, by the shape of its reference. */
+/** Where an entry of the record can be looked up, by the shape of its reference. */
 function refHref(e: TimelineEntry) {
   const ref = e.explorer_ref
   if (ref && /^\d+-\d+$/.test(ref)) { const [b, i] = ref.split("-"); return varaExplorer.extrinsic(b!, Number(i)) }
@@ -23,127 +20,93 @@ function refHref(e: TimelineEntry) {
   if (ref && /^0x[0-9a-fA-F]{64}$/.test(ref)) return e.kind === "message" ? varaExplorer.message(ref) : varaExplorer.program(ref)
   return e.block != null ? varaExplorer.block(e.block) : null
 }
+const web = (url: string) => (/^https?:\/\//.test(url) ? <A to={url}>{url.replace(/^https?:\/\/(www\.)?/, "")}</A> : url)
+const AFTER: Record<End, SpendStatus> = { passed: "approved", failed: "rejected", never: "timed_out", stopped: "cancelled", unknown: "unknown" }
 
-type Group = "before" | "payout" | "after" | "declared"
-const GROUP_WORD: Record<Group, string> = { before: "before the payout", payout: "the payout", after: "after the payout", declared: "declared by the beneficiary" }
-const TONE = { before: "muted", payout: "signal", after: "bone", declared: "context" } as const
-const FILTERS: { key: Group | "all"; label: string }[] = [{ key: "all", label: "All" }, { key: "before", label: "Before" }, { key: "after", label: "After" }, { key: "declared", label: "Declarations" }]
-
-/** `split`: a payout is recorded, so "before" and "after" mean something. */
-function Entry({ e, group, split, on, id, onPick }: { e: TimelineEntry; group: Group; split: boolean; on: boolean; id: string; onPick: () => void }) {
-  const internal = e.explorer_ref?.startsWith("/") ? e.explorer_ref : null
-  const href = internal ? null : refHref(e)
+/** Everything dated on this payment: the chain's own events, and what the receiver said. */
+function Events({ data }: { data: GrantPayload }) {
+  const [show, setShow] = useState("all"), pay = data.grant.payout_block
+  const rows = data.timeline.map((e, i) => ({ e, i, group: e.kind === "declaration" ? "said" : pay != null && e.block != null && e.block > pay ? "after" : "before" })), shown = rows.filter((r) => show === "all" || r.group === show), many = (g: string) => rows.filter((r) => r.group === g).length
+  const options: [string, string][] = [["all", "All"], ...([["before", "Before"], ["after", "After"], ["said", "Their words"]] as [string, string][]).filter(([g]) => many(g))]
   return (
-    <li id={id} data-on={on} onClick={(event) => { if (!(event.target as HTMLElement).closest("a")) onPick() }} className="cursor-pointer scroll-mt-24 bg-card px-3 py-2 transition-colors hover:bg-secondary data-[on=true]:bg-secondary data-[on=true]:shadow-[inset_0_0_0_1px_var(--aan-bone)]">
-      <div className="num font-mono text-[11px] text-bone-2">{e.block != null ? `block ${n(e.block)}` : "block not recorded"}{e.ts && ` · ${e.ts.slice(0, 10)}`}{(split || group === "declared") && <> · <span className={group === "declared" ? "text-context" : ""}>{GROUP_WORD[group]}</span></>}</div>
-      <div className="text-[14px] text-bone">{internal ? <Link className="hover:underline" to={internal}>{e.label}</Link> : href ? <Ext className="hover:underline" href={href}>{e.label}</Ext> : e.label}</div>
-      {e.detail && <div className="font-mono text-[12px] text-bone-2">{e.detail}</div>}
-      {e.block != null && <span className="inline-flex gap-3 font-mono text-[11px] text-bone-3"><Ext className="hover:underline" href={varaExplorer.block(e.block)}>Vara explorer</Ext><Ext className="hover:underline" href={subscan.block(e.block)}>Subscan</Ext></span>}
-    </li>
+    <Panel title="Day by day" aside={options.length > 2 && <Choice label="Which entries" options={options} value={show} onChange={setShow} />}>
+      {!rows.length ? <Zero>dated entries</Zero> : <Table label="Entries of this payment" rows={shown} rowKey={(r) => String(r.i)} top={10} cols={[
+        { head: "What", cell: ({ e }) => { const to = e.explorer_ref?.startsWith("/") ? e.explorer_ref : null, href = refHref(e); return <span>{to ? <Link to={to}>{e.label}</Link> : href ? <A to={href}>{e.label}</A> : e.label}{e.detail && !/^(ref|spend|proposal)-\d+$/.test(e.detail) && <small className="block text-[14px] text-soft">{/^0x[0-9a-f]{64}$/i.test(e.detail) ? <Link to={`/programs/${e.detail}`}><Party id={e.detail as `0x${string}`} asProgram /></Link> : e.detail}</small>}</span> } },
+        { head: "When", by: ({ e }) => e.ts ? Date.parse(e.ts) : timeOf(e.block) ?? -1, width: "20%", num: true, cell: ({ e }) => { const ts = e.ts ? Date.parse(e.ts) : timeOf(e.block); return ts == null ? "not recorded" : <span data-tip={dateTip(ts, !e.ts)}>{!e.ts && "about "}{day(ts)}</span> } },
+        { head: "In block", by: ({ e }) => e.block ?? -1, width: "20%", num: true, cell: ({ e }) => (e.block != null ? <Link data-tip={dateTip(e.ts ? Date.parse(e.ts) : timeOf(e.block), !e.ts)} to={`/chain?block=${e.block}`}>{n(e.block)}</Link> : <span className="text-soft">none</span>) },
+      ]} />}
+    </Panel>
   )
 }
 
-const band = "border-t border-border py-6"
+function One({ data, v, fallback, live }: { data: GrantPayload; v: Vote | undefined; fallback: boolean; live: ReturnType<typeof useVotes> }) {
+  const g = data.grant, status = g.status !== "deciding" || v?.stage ? g.status : v?.end ? AFTER[v.end] : "unknown", open = status === "deciding", sum = g.amount_raw === null ? null : varaNumber(g.amount_raw), o = g.post_payout_observed, vote = g.referendum_index
+  const paid = day(timeOf(g.payout_block)), last = day(timeOf(o?.last_activity_block)), left = v && decides(v) ? v.left : null, title = titled(g.title), who = nameOfAccount(g.beneficiary), head = grantHead({ status, sum, to: who, day: timeOf(g.payout_block), left }), said = g.declared_programs.length > 0 || !!g.declared_repo || !!g.declared_url
+  return <>
+    <PageMeta title={title ?? `Payment ${g.id}`} description={head} canonical={`/grants/${g.id}`} />
+    <Crumb items={[["AAN-TV", "/"], ["Treasury", "/treasury"], g.kind === "referendum_spend" ? `Payment of vote ${g.index}` : `${g.kind === "proposal" ? "Proposal" : "Payment"} ${g.index}`]} />
+    <PageHead title={<span data-tip={[g.amount_raw && sumTip(g.amount_raw), status === "paid" ? dateTip(timeOf(g.payout_block)) : open && left && dateTip(v?.until)].filter(Boolean).join("\n") || undefined}>{who && g.beneficiary && head.includes(who) ? <>{headline(head.split(who)[0])}<A to={`/address/${hexOf(g.beneficiary)}`}>{who}</A>{headline(head.split(who)[1])}</> : headline(head)}</span>} sub={title ?? (open ? "If the vote passes, the treasury pays it." : undefined)} aside={vote !== null && <Button to={`/referenda/${vote}`} kind={open ? "lead" : undefined}>{open ? "See the vote" : `Vote ${vote}`}</Button>} />
+    <div className="lk-grid tr">
+      {fallback && <Unavailable what="The full record of this payment did not answer. Its amount and whom it is for may be missing below." />}
+      <Panel title="The request" span={7}>
+        <div className="lk-figures">
+          <Figure name="VARA asked for" to={vote !== null ? `/referenda/${vote}` : undefined} note={sum !== null && <span data-tip={sumTip(g.amount_raw!)}>{dollars(sum)}</span>}>{sum === null ? fallback ? "Not read" : "Not recorded" : <Rounded value={g.amount_raw!}>{n(sum)}</Rounded>}</Figure>
+          <Figure name={status === "paid" ? "Paid" : "Paid so far"} to={g.payout_block !== null ? `/chain?block=${g.payout_block}` : undefined} note={status === "paid" ? o?.days_since_payout != null && `${plural(o.days_since_payout, "day")} before this reading` : undefined}>{status === "paid" ? paid ? <span data-tip={dateTip(timeOf(g.payout_block))}>about {paid}</span> : "Yes" : status === "unknown" ? "Not read" : "Nothing"}</Figure>
+          <Figure name="Earlier payments" about={<>This counts earlier treasury payments to the same recipient.{!fallback && g.prior_treasury_count > 0 && <><br />{sumTip(g.prior_treasury_raw)}</>}</>} note={!fallback && g.prior_treasury_count > 0 && `${n(varaNumber(g.prior_treasury_raw))} VARA`}>{fallback ? "Not read" : g.prior_treasury_count || "None"}</Figure>
+        </div>
+        <ul className="tr-words mt-6">
+          <li className="flex flex-wrap items-center gap-x-2">For <Who id={g.beneficiary} /></li>
+          {data.referendum?.proposer && data.referendum.proposer !== g.beneficiary && <li className="flex flex-wrap items-center gap-x-2">Asked by <Who id={data.referendum.proposer} /></li>}
+        </ul>
+      </Panel>
+      <Panel title={open ? "The vote on it" : "How it went"} span={5}>
+        {open && v && <div className="mb-5"><Needs v={v} />{v.passes !== null && <p className="mt-3">{v.passes ? <b>Would pass so far</b> : "Would not pass so far"}</p>}</div>}
+        <Steps rows={[
+          { name: "Asked", estimated: true, ts: timeOf(g.submitted_block), block: g.submitted_block },
+          open && v && ahead(v),
+          !open && g.decided_block !== null && { name: ["rejected", "timed_out", "cancelled"].includes(status) ? STATUS_WORD[status] : "Approved", estimated: true, ts: timeOf(g.decided_block), block: g.decided_block },
+          status === "approved" && g.expire_at_block !== null && { name: "Can be collected until", estimated: true, ts: timeOf(g.expire_at_block), block: g.expire_at_block, when: "ahead" },
+          status === "expired" && g.expire_at_block !== null && { name: "Not collected by", estimated: true, ts: timeOf(g.expire_at_block), block: g.expire_at_block, when: "now" },
+          g.payout_block !== null && { name: "Paid", estimated: true, ts: timeOf(g.payout_block), block: g.payout_block, when: "now" },
+        ]} />
+      </Panel>
+      {status === "paid" && <Panel title="On Vara since the payment" about="Activity on Vara alone cannot show whether the work was done." span={7}>
+        {!o ? <Unavailable what="What happened since" why="It was not read." /> : <>
+          <div className="lk-figures">
+            <Figure name="Entries by their programs" about="These are entries Vara recorded for the programs the recipient named.">{n(o.program_events)}</Figure><Figure name="Messages to them" about="These messages went to the programs the recipient named.">{n(o.messages_to_declared_programs)}</Figure>
+            <Figure name="Sent by the wallet" about="This counts transactions the recipient signed after payment.">{o.beneficiary_nonce_delta === null ? "Not read" : n(o.beneficiary_nonce_delta)}</Figure><Figure name="Last seen" to={o.last_activity_block === null ? undefined : `/chain?block=${o.last_activity_block}`}>{o.last_activity_block === null ? "Never" : last ? <span data-tip={dateTip(timeOf(o.last_activity_block))}>about {last}</span> : `block ${n(o.last_activity_block)}`}</Figure>
+          </div>
+        </>}
+      </Panel>}
+      <Panel title="What they said they would build" span={status === "paid" ? 5 : undefined}>
+        {!said ? <p className="text-soft">{fallback ? "Not read." : "Nothing was named."}</p> : <ul className="tr-words">
+          {g.declared_programs.map((p) => <li key={p}><Link to={`/programs/${p}`} className="hover:underline underline-offset-4"><Party id={p} asProgram /></Link></li>)}
+          {g.declared_repo && <li>Code: {web(g.declared_repo)}</li>}{g.declared_url && <li>Page: {web(g.declared_url)}</li>}
+        </ul>}
+      </Panel>
+      {data.timeline.some((e) => !["submitted", "decided", "payout"].includes(e.kind)) && <Events data={data} />}
+    </div>
+    {open && <Read of={live} />}
+    <Exact limits={data.limitations}><Facts rows={[
+      ["Number", g.id], ["Kind of vote", kindOfVote({ name: g.track_name, track_id: g.track_id })], ["Its name on the chain", <>{g.track_name?.replaceAll("_", " ") ?? NOT}{g.track_id != null && `, track ${g.track_id}`}</>], ["State", <Word>{status === "deciding" ? "Vote open" : STATUS_WORD[status]}</Word>], g.amount_raw !== null && ["Amount", <Sum raw={g.amount_raw} />],
+      !!title && g.title_source && ["Title from", "Subsquare"],
+      g.submitted_block !== null && ["Asked in block", <Block b={g.submitted_block} />], g.decided_block !== null && ["Decided in block", <Block b={g.decided_block} />], g.payout_block !== null && ["Paid in block", <Block b={g.payout_block} />],
+      g.valid_from_block !== null && ["Can be collected from block", <A data-tip={dateTip(timeOf(g.valid_from_block))} to={`/chain?block=${g.valid_from_block}`}>{n(g.valid_from_block)}</A>], g.expire_at_block !== null && ["Can be collected until block", <A data-tip={dateTip(timeOf(g.expire_at_block))} to={`/chain?block=${g.expire_at_block}`}>{n(g.expire_at_block)}</A>], o?.last_activity_block != null && ["Last activity in block", <Block b={o.last_activity_block} />],
+      ["Read at block", <Block b={data.finalized_block} />], vote !== null && ["The vote elsewhere", <><A to={subsquare.referendum(vote)}>Subsquare</A> or <A to={varaExplorer.referendum(vote)}>Vara Explorer</A></>],
+      ["Source files", <A to={location.origin + explorerUrl("/download/inputs.tar.gz")}>What was read, and the script that reads it</A>], ["Something missing or wrong", <A to="/api#corrections">Name a program or report a mistake</A>],
+    ]} /></Exact>
+  </>
+}
 
 export function GrantPage() {
-  const { id = "" } = useParams()
-  const { data, loading, error, fallback } = useGrant(id)
-  const [show, setShow] = useState<Group | "all">("all")
-  const [picked, setPicked] = useState<string | null>(null)
-  const crumb = <Crumb items={[["AAN-TV", "/"], ["Treasury", "/treasury"], id]} />
-  if (loading) return <Shell wide={false}>{crumb}<div className="mt-6"><ListSkeleton rows={6} /></div></Shell>
-  if (!data) return <Shell wide={false}><PageMeta title={`Grant ${id}`} noindex />{crumb}<div className="mt-6"><Unavailable what={`Grant ${id}`} why={error ?? "this capture holds no spend with that id"} /></div></Shell>
-
-  const g = data.grant
-  const pay = g.payout_block
-  // a declaration is the beneficiary's own and stays its own group; an undated row is not activity after the payout
-  const events = data.timeline.map((e, i) => ({ e, key: String(i), group: (e.kind === "declaration" ? "declared" : pay != null && e.block === pay ? "payout" : pay != null && e.block != null && e.block > pay ? "after" : "before") as Group }))
-  const shown = events.filter((x) => show === "all" || x.group === show)
-  const axis: AxisPoint[] = events.filter((x) => x.e.block != null).map((x) => ({ key: x.key, at: x.e.block!, label: x.e.label, detail: x.e.detail || undefined, tone: TONE[x.group] }))
-  // the payout is marked even when the timeline holds no row for it
-  if (pay != null && !events.some((x) => x.group === "payout")) axis.push({ key: "payout", at: pay, label: "Payout", tone: "signal" })
-  const pick = (key: string | null) => {
-    setPicked(key)
-    if (key && !shown.some((x) => x.key === key)) setShow("all")
-    if (key) requestAnimationFrame(() => document.getElementById(`ev-${key}`)?.scrollIntoView({ block: "nearest" }))
-  }
-  const o = g.post_payout_observed
-  const declared = g.declared_programs.length > 0 || g.declared_repo || g.declared_url
+  const { id = "" } = useParams(), { data, loading, error, fallback } = useGrant(id), live = useVotes(data?.referendum ? [data.referendum] : undefined)
   return (
-    <Shell wide={false}>
-      <PageMeta title={g.title ?? `Grant ${g.id}`} description={`Treasury ${g.kind === "proposal" ? "proposal" : "spend"} ${g.id}: the payout, what was declared, and what the chain shows after it.`} canonical={`/grants/${g.id}`} />
-      {crumb}
-      <header className="mt-3">
-        <h1 className="font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">{g.title ?? `Treasury ${g.kind === "proposal" ? "proposal" : g.kind === "referendum_spend" && pay == null ? "request" : "spend"} #${g.index}`}</h1>
-        <div className="mt-2 font-mono text-[12px] text-bone-2">{g.id} · {words(g.track_name) ?? (g.track_id != null ? `track ${g.track_id}` : "track not recorded")}</div>
-        {g.title_source && <p className="mt-2 font-mono text-[11px] text-bone-3">title from Subsquare, not the chain</p>}
-        {fallback && <div className="mt-3"><Unavailable what="The grant route" why="it did not answer; this page comes from the capture's chain summary, which holds no amount, beneficiary, payout or declarations" /></div>}
-      </header>
-
-      <Figures className="mt-4" cells={[
-        { label: "Amount", value: g.amount_raw == null ? null : vara(g.amount_raw), unit: "VARA", why: "no amount is recorded" },
-        { label: g.status === "unknown" && data.referendum ? "Referendum state" : "Spend state", value: g.status === "unknown" && data.referendum ? stateWord(data.referendum.state) : STATUS_WORD[g.status], sub: g.referendum_index != null ? <Link className="hover:underline" to={`/referenda/${g.referendum_index}`}>referendum #{g.referendum_index}</Link> : undefined },
-        pay == null
-          ? { label: "Submitted at block", value: g.submitted_block == null ? null : <Block b={g.submitted_block} /> }
-          : { label: "Paid at block", value: n(pay), sub: <Ext className="hover:underline" href={varaExplorer.block(pay)}>Vara explorer</Ext> },
-        pay == null
-          ? { label: "Payout", value: null, why: fallback ? "outside this summary" : "no payout block recorded" }
-          : { label: "Days since payout", value: o?.days_since_payout == null ? null : n(o.days_since_payout), why: "not read", sub: o ? `${n(o.program_events)} program events · ${n(o.messages_to_declared_programs)} messages since` : undefined, tip: "Activity after a payout cannot establish that a deliverable was met." },
-      ]} />
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-      <section aria-labelledby="g-payout" className="min-w-0 rounded-sm border border-border bg-card">
-        <div className="border-t-2 border-proof p-4">
-          <h2 id="g-payout" className="flex items-center gap-2 text-[18px] text-bone"><SealCheck size={18} weight="light" className="text-proof" aria-hidden />{pay == null ? "Treasury record" : "Payout record"}</h2>
-          <p className="mb-3 font-mono text-[12px] text-proof">read from chain storage</p>
-          <KV rows={[
-            ["Beneficiary", <Who key="beneficiary" id={g.beneficiary} />],
-            ["Decided at block", <Block key="decision" b={g.decided_block} />],
-            ["Valid from / expires", g.valid_from_block == null && g.expire_at_block == null && !g.deadline_estimate ? "not recorded" : <><Block b={g.valid_from_block} /> / <Block b={g.expire_at_block} />{g.deadline_estimate && <span className="text-bone-2"> · <Day iso={g.deadline_estimate} /></span>}</>],
-            ["Beneficiary's earlier treasury payouts", fallback ? "not in this capture" : g.prior_treasury_count === 0 ? "none recorded" : <>{n(g.prior_treasury_count)}, <Amount raw={g.prior_treasury_raw} /> in total</>],
-          ]} />
-        </div>
-      </section>
-
-      <section aria-labelledby="g-declared" className="min-w-0 rounded-sm border border-border bg-card">
-        <div className="border-t-2 border-context p-4">
-          <h2 id="g-declared" className="flex items-center gap-2 text-[18px] text-bone"><Selection size={18} weight="light" className="text-context" aria-hidden />Declared deliverables</h2>
-          {declared && <p className="mb-3 font-mono text-[12px] text-context">Declared by the beneficiary</p>}
-          {!declared ? <Note>{fallback ? "Declarations are not in this capture." : "No declarations recorded."}</Note> : <KV rows={[
-            ["Programs", g.declared_programs.length ? g.declared_programs.map((p) => <div key={p}>{programPath(p) ? <Who id={p} /> :<Ext className="hover:underline" href={varaExplorer.program(p)}>{p}</Ext>}</div>) : "none declared"],
-            ["Repository", g.declared_repo ? <Ext key="repo" className="hover:underline" href={g.declared_repo}>{g.declared_repo}</Ext> : "none declared"],
-            ["Link", g.declared_url ? <Ext key="link" className="hover:underline" href={g.declared_url}>{g.declared_url}</Ext> : "none declared"],
-          ]} />}
-        </div>
-      </section>
-      </div>
-
-      <div className="mt-4"><Panel id="g-time" title={pay == null ? "The chain's record" : "Before and after the payout"} icon={Path}
-        controls={data.timeline.length > 0 ? <Chips label="Events shown" value={show} onChange={(v) => { setShow(v); setPicked(null) }} options={FILTERS.filter((f) => pay != null || f.key === "all" || f.key === "declared").map((f) => ({ ...f, count: events.filter((x) => f.key === "all" || x.group === f.key).length }))} /> : undefined}
-        info="Every dated event the capture holds for this grant, placed by block number. The vermilion mark is the payout. Chain events are read from the chain; declarations are the beneficiary's own. Activity after a payout shows that something happened on chain, not that a deliverable was met.">
-        {events.length === 0 ? <QuietState glyph="tape">{fallback ? "The timeline is not in this capture." : "No dated event is recorded for this grant."}</QuietState> : <>
-          {axis.length > 1 && <BlockAxis label="Grant events by block" points={axis} selected={picked} onSelect={pick} format={(b) => `block ${n(b)}`} />}
-          {pay != null && o && <Figures className="mt-3" cells={[
-            { label: "Events from declared programs", value: n(o.program_events) },
-            { label: "Messages to declared programs", value: n(o.messages_to_declared_programs) },
-            { label: "Beneficiary transactions since", value: o.beneficiary_nonce_delta == null ? null : n(o.beneficiary_nonce_delta), why: "the nonce was not read" },
-            { label: "Last activity seen, block", value: o.last_activity_block == null ? null : n(o.last_activity_block), why: "none recorded" },
-          ]} />}
-          {shown.length ? <ol className="mt-3 divide-y divide-border rounded-sm border border-border">{shown.map((x) => <Entry key={x.key} e={x.e} group={x.group} split={pay != null} on={picked === x.key} id={`ev-${x.key}`} onPick={() => setPicked(picked === x.key ? null : x.key)} />)}</ol>
-            : <QuietState glyph="rosette">{show === "after" ? `Nothing observed after the payout as of block ${n(data.finalized_block)}.` : "No event of this kind is recorded."}</QuietState>}
-        </>}
-      </Panel></div>
-
-      <section aria-labelledby="g-check" className={band}>
-        <h2 id="g-check" className="mb-3 text-[20px] text-bone">Check or correct this</h2>
-        <KV rows={[
-          ["Vara explorer", pay != null ? <Ext key="payout" className="hover:underline" href={varaExplorer.block(pay)}>payout block {n(pay)}</Ext> : g.referendum_index != null ? <Ext key="referendum" className="hover:underline" href={varaExplorer.referendum(g.referendum_index)}>referendum {g.referendum_index}</Ext> : "no block to link"],
-          ...(g.referendum_index != null ? [["Subsquare", <Ext key="subsquare" className="hover:underline" href={subsquare.referendum(g.referendum_index)}>referendum {g.referendum_index}</Ext>] as [string, React.ReactNode]] : []),
-          ["Recompute", <a key="inputs" className="underline" href={explorerUrl("/download/inputs.tar.gz")}>input pack and frozen derivation</a>],
-          ["Something missing or wrong", <Link key="corrections" className="underline" to="/api#corrections">register a program ID or report a correction</Link>],
-        ]} />
-      </section>
-      <Limits items={data.limitations} />
+    <Shell>
+      {data && !live.loading ? <One data={data} v={live.votes.find((v) => v.index === data.grant.referendum_index)} fallback={fallback} live={live} /> : <>
+        <PageMeta title={`Payment ${id}`} noindex /><Crumb items={[["AAN-TV", "/"], ["Treasury", "/treasury"], `Payment ${id}`]} />
+        {loading || live.loading ? <><PageHead title={<Skeleton w="min(100%, 24em)" h={36} />} /><div className="lk-grid"><Panel title="The request" span={7}><Skeleton h={210} /></Panel><Panel title="How it went" span={5}><Skeleton h={210} /></Panel></div></>
+          : <><PageHead title={away(error) ? "This payment could not be read just now." : "This payment is not in the record."} aside={<Button to="/treasury">The treasury</Button>} />{away(error) && <Unavailable what="The record of payments" why={error} />}</>}
+      </>}
     </Shell>
   )
 }

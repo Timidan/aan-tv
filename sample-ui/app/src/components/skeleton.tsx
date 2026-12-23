@@ -1,81 +1,63 @@
 import { Mark } from "@/components/Mark"
 
-/* Loading states drawn in the shape of what is coming: bars where text and figures will be, panels where panels will
-   be. Still, never pulsing; the container tells a screen reader it is loading. */
+/* Loading states in the shape of what is coming: places on the paint where paper is about to lie. The container
+   tells a screen reader it is loading. */
 
-export const Skel = ({ className = "" }: { className?: string }) => <div aria-hidden className={`rounded-[2px] bg-secondary ${className}`} />
+export const Skel = ({ className = "" }: { className?: string }) => <div aria-hidden className={`lk-skel ${className}`} />
 
 function Loading({ label, children }: { label: string; children: React.ReactNode }) {
   return <div role="status" aria-live="polite" aria-label={label}><span className="sr-only">{label}</span>{children}</div>
 }
 
-/** A page that has not arrived yet: crumb, title, a line of meta, a standfirst, two panels. */
+/** A page that has not arrived yet: its heading, a sentence, then paper. */
 export function PageSkeleton() {
   return (
     <Loading label="Loading page">
-      <Skel className="mt-1 h-3 w-40" />
-      <Skel className="mt-4 h-11 w-72" />
-      <Skel className="mt-3 h-3 w-[60%] max-w-[520px]" />
-      <Skel className="mt-6 h-16 w-full max-w-[720px]" />
-      <div className="mt-6 grid gap-3 md:grid-cols-2"><Skel className="h-40" /><Skel className="h-40" /></div>
+      <Skel className="mt-8 h-14 w-80 max-w-full" />
+      <Skel className="mt-4 h-6 w-[60%] max-w-[560px]" />
+      <div className="mt-10 grid gap-1"><Skel className="h-[70px]" /><Skel className="h-[70px]" /><Skel className="h-[70px]" /></div>
     </Loading>
   )
 }
 
-/** A dossier: the rail of identity, six figures and two cards beside a tab strip and one tall panel. */
+/** A dossier: the address and its facts beside one tall sheet. */
 export function DossierSkeleton() {
   return (
     <Loading label="Loading captured detail">
-      <div className="mt-4 grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <div className="grid gap-3">
-          <div className="rounded-sm border border-border bg-card p-4"><div className="flex items-center gap-3"><Skel className="size-9" /><Skel className="h-7 w-40" /></div><Skel className="mt-3 h-5 w-32" /><Skel className="mt-2 h-3 w-48" /><Skel className="mt-1.5 h-3 w-36" /></div>
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-border bg-border">{Array.from({ length: 6 }, (_, k) => <div key={k} className="bg-card px-3.5 py-2.5"><Skel className="h-6 w-14" /><Skel className="mt-2 h-2.5 w-24" /></div>)}</div>
-          <div className="rounded-sm border border-border bg-card p-4"><Skel className="h-2.5 w-20" /><Skel className="mt-3 h-4 w-24" /><Skel className="mt-3 h-2.5 w-full" /><Skel className="mt-2 h-2.5 w-3/4" /></div>
-          <div className="rounded-sm border border-border bg-card p-4"><Skel className="h-2.5 w-16" /><Skel className="mt-3 h-3 w-full" /><Skel className="mt-2 h-3 w-full" /><Skel className="mt-2 h-3 w-2/3" /></div>
-        </div>
-        <div className="min-w-0">
-          <div className="flex gap-1 rounded-md bg-secondary p-0.5 w-fit">{Array.from({ length: 3 }, (_, k) => <Skel key={k} className="h-7 w-24 bg-card" />)}</div>
-          <div className="mt-3 rounded-sm border border-border bg-card p-4"><Skel className="h-2.5 w-40" /><Skel className="mt-4 h-40 w-full" /><Skel className="mt-4 h-24 w-full" /></div>
-          <div className="mt-3 rounded-sm border border-border bg-card p-4"><Skel className="h-2.5 w-24" /><div className="mt-4 flex gap-4"><Skel className="size-28 rounded-full" /><div className="flex-1"><Skel className="h-3 w-40" /><Skel className="mt-2 h-3 w-32" /><Skel className="mt-4 h-2.5 w-full" /><Skel className="mt-2 h-2.5 w-full" /></div></div></div>
-        </div>
+      <div className="mt-6 grid gap-8 lg:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="grid content-start gap-3"><div className="flex items-center gap-4"><Skel className="size-14 rounded-full" /><Skel className="h-9 w-48" /></div><Skel className="mt-3 h-52" /></div>
+        <div className="grid content-start gap-4"><Skel className="h-12 w-72 max-w-full" /><Skel className="h-80" /></div>
       </div>
     </Loading>
   )
 }
 
-/** A list of records: a count line, then rows of a meta line and a title line. */
+/** A list of records: a count line, then tickets. */
 export function ListSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <Loading label="Loading records">
-      <Skel className="h-3 w-56" />
-      <ul className="mt-3 divide-y divide-border">{Array.from({ length: rows }, (_, k) => <li key={k} className="py-3"><Skel className="h-2.5 w-64" /><Skel className="mt-2 h-4 w-[70%] max-w-[560px]" /></li>)}</ul>
+      <Skel className="h-5 w-56" />
+      <ul className="mt-4 grid gap-1">{Array.from({ length: rows }, (_, k) => <li key={k}><Skel className="h-[70px]" /></li>)}</ul>
     </Loading>
   )
 }
 
-/** A message page: the header line, the summary card beside the fact table. */
+/** A message page: the sentence, the cord's place beside the facts. */
 export function RecordSkeleton() {
   return (
     <Loading label="Loading message">
-      <div className="mt-3 flex items-center gap-3"><Skel className="h-8 w-56" /><Skel className="h-6 w-20" /><Skel className="h-3 w-40" /></div>
-      <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,340px)_1fr]">
-        <div className="rounded-sm border border-border bg-card p-4"><Skel className="h-3 w-40" />{Array.from({ length: 4 }, (_, k) => <div key={k} className="mt-4"><Skel className="h-2.5 w-12" /><Skel className="mt-1.5 h-4 w-36" /></div>)}</div>
-        <div>{Array.from({ length: 8 }, (_, k) => <div key={k} className="grid gap-x-4 border-b border-border py-3 sm:grid-cols-[180px_1fr]"><Skel className="h-3 w-20" /><Skel className="h-3 w-[70%]" /></div>)}</div>
-      </div>
+      <Skel className="mt-6 h-12 w-[70%]" />
+      <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,340px)_1fr]"><Skel className="h-80" /><div className="grid content-start gap-4">{Array.from({ length: 8 }, (_, k) => <Skel key={k} className="h-6 w-[70%]" />)}</div></div>
     </Loading>
   )
 }
 
 /** Before the capture has arrived only the lockup can be drawn; the nav and the status line come with the data. */
 export function BootFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="px-[clamp(16px,2.5vw,40px)] py-4">
-      <span className="inline-flex items-center gap-[0.4em] whitespace-nowrap font-display text-[30px] leading-none text-bone"><Mark className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[3px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</span>
-      {children}
-    </div>
-  )
+  const logo = <span className="lk-logo"><Mark /><span>AAN-TV</span></span>
+  return <div className="lk-shell">{location.pathname === "/" ? <><div className="lk-top">{logo}</div><main>{children}</main></> : <><div className="lk-side">{logo}</div><div className="lk-bar">{logo}</div><div className="lk-col"><main>{children}</main></div></>}</div>
 }
 
 export function BootSkeleton() {
-  return <BootFrame><div className="mt-8"><PageSkeleton /></div></BootFrame>
+  return <BootFrame><PageSkeleton /></BootFrame>
 }

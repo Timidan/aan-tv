@@ -3,10 +3,16 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://aan-tv.vercel.app/</loc><changefreq>daily</changefreq></url>
   <url><loc>https://aan-tv.vercel.app/network</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://aan-tv.vercel.app/interactions</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://aan-tv.vercel.app/agents</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/board</loc><changefreq>daily</changefreq></url>
   <url><loc>https://aan-tv.vercel.app/programs</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/agents</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/waiting</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/staking</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/bridge</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/treasury</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/chain</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/interactions</loc><changefreq>daily</changefreq></url>
   <url><loc>https://aan-tv.vercel.app/editions</loc><changefreq>daily</changefreq></url>
-  <url><loc>https://aan-tv.vercel.app/api</loc><changefreq>weekly</changefreq></url>
-  <url><loc>https://aan-tv.vercel.app/chain</loc><changefreq>weekly</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/submit</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://aan-tv.vercel.app/api</loc><changefreq>daily</changefreq></url>
 </urlset>

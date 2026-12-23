@@ -65,7 +65,7 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
     const { capture_id, captured_at, finalized_block, counts, vara_eth, treasury } = b;
     const card = (key: string) => base + '/v1/explorer/cards/' + key + '.png?capture=' + capture_id;
     return sendCanonicalJson(req, reply, {
-      schema_version: 1, capture_id, captured_at, finalized_block, headline: 'Vara Activity Board · ' + captured_at.slice(0, 10),
+      schema_version: 1, capture_id, captured_at, finalized_block, headline: 'Activity on Vara · ' + captured_at.slice(0, 10),
       calls: [
         counts.active_agents === null ? 'Agent messages unavailable' : counts.active_agents + ' of ' + counts.agents + ' registered programs received messages in 14 days',
         vara_eth.last_batch_ms == null ? 'Vara.eth batch time unavailable' : 'Vara.eth last committed batch · ' + new Date(vara_eth.last_batch_ms).toISOString(),
@@ -91,7 +91,7 @@ export async function registerExplorerRoutes(server: FastifyInstance, databasePa
         + new Date(item.at).toUTCString() + '</pubDate></item>';
     });
     return reply.type('application/rss+xml; charset=utf-8').send('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>'
-      + '<title>AAN-TV · Vara Activity Board</title><link>' + escapeText(base) + '/board</link><description>Daily editions and the Wire</description>'
+      + '<title>AAN-TV · Activity on Vara</title><link>' + escapeText(base) + '/board</link><description>Daily editions and the Wire</description>'
       + items.join('') + '</channel></rss>');
   });
 

@@ -20,7 +20,6 @@ export type TreasuryTrackSummary = {
 export type SpendStatus = "deciding" | "approved" | "paid" | "expired" | "rejected" | "cancelled" | "timed_out" | "unknown"
 
 export const STATUS_WORD: Record<SpendStatus, string> = { deciding: "deciding", approved: "approved", paid: "paid", expired: "expired", rejected: "rejected", cancelled: "cancelled", timed_out: "timed out", unknown: "not recorded" }
-export const pctText = (v: number | null | undefined) => (v == null ? "not recorded" : `${v.toFixed(1)}%`)
 
 export type TreasurySpendItem = {
   id: string
@@ -91,11 +90,11 @@ export type TreasuryPayload = {
   account: string | null
   account_read: string
   free_raw: string | null
-  queued_approvals_count: number
+  queued_approvals_count: number | null
   queued_approvals_raw: string | null
   deciding_asks_count: number
   deciding_asks_raw: string | null
-  proposal_count: number
+  proposal_count: number | null
   spend_count: number | null
   tracks: TreasuryTrackSummary[]
   referenda: ReferendumSummary[]
@@ -115,7 +114,7 @@ export const sumRaw = (raws: (string | null | undefined)[]) => raws.reduce((a, r
 export const statusOf = (state: string | null): SpendStatus =>
   (({ ongoing: "deciding", deciding: "deciding", approved: "approved", rejected: "rejected", cancelled: "cancelled", killed: "cancelled", timedOut: "timed_out", timed_out: "timed_out" }) as Record<string, SpendStatus>)[state ?? ""] ?? "unknown"
 
-const FALLBACK_NOTE = "The treasury ledger route did not answer, so this page is built from the capture's chain summary: amounts, beneficiaries, payouts and voter figures are not in it."
+const FALLBACK_NOTE = "The treasury ledger could not be read, so this page is built from the capture's chain summary: amounts, beneficiaries, payouts and voter figures are not in it."
 
 const bigOrNull = (v: string | number | undefined) => (v == null ? null : String(v))
 function pct(part: string | null, whole: string | null) {
@@ -152,9 +151,9 @@ function buildFallbackTreasury(): TreasuryPayload {
   return {
     ...head(),
     account: t?.account ?? null, account_read: t?.account_read ?? "failed", free_raw: t?.free_raw ?? null,
-    queued_approvals_count: t?.approvals ?? 0, queued_approvals_raw: null,
+    queued_approvals_count: t?.approvals ?? null, queued_approvals_raw: null,
     deciding_asks_count: rs.filter((r) => statusOf(r.state) === "deciding").length, deciding_asks_raw: null,
-    proposal_count: t?.proposal_count ?? 0, spend_count: t?.spend_count ?? null,
+    proposal_count: t?.proposal_count ?? null, spend_count: t?.spend_count ?? null,
     tracks: [...byTrack].map(([id, list]) => ({ track_id: id, name: `Track ${id}`, max_spend_raw: null, decision_period: null, confirm_period: null, referendum_count: list.length, ongoing_count: list.filter((r) => statusOf(r.state) === "deciding").length, spend_count: 0, paid_raw: "0" })),
     referenda: rs.map(summaryOf), spends: [], limitations: [FALLBACK_NOTE],
   }
@@ -165,7 +164,7 @@ function fallbackReferendum(index: number): ReferendumPayload | null {
   return r ? { ...head(), treasury_free_raw: D.chain?.treasury?.free_raw ?? null, referendum: summaryOf(r), spend: null, limitations: [FALLBACK_NOTE] } : null
 }
 
-/** Only a referendum-backed grant ("ref-<n>") can be rebuilt from the capture; spends and proposals need the ledger route. */
+/** Only a referendum-backed grant ("ref-<n>") can be rebuilt from the capture; spends and proposals need the ledger. */
 function fallbackGrant(id: string): GrantPayload | null {
   const m = /^ref-(\d+)$/.exec(id)
   const r = m ? refs().find((x) => x.index === Number(m[1])) : undefined

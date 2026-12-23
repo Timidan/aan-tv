@@ -1,9 +1,17 @@
 # Backend on a Docker host behind a shared proxy on the external `public_proxy` network.
 # Needs AAN_PUBLIC_ORIGIN (the app's origin), AAN_STATE_DIR (host path owned by uid 1000) and
 # AAN_TRUSTED_PROXY (the proxy network's CIDR), e.g. in ops/docker/.env next to this file.
-# Proxy /intake/* to aan-api:3112. Forward /v1/*, /board, /submit, /treasury,
-# /referenda/:index, /grants/:id, /editions, /programs/:key, /agents/:key and
-# /interactions/:id to aan-api:3111, keeping the path and query string.
+# AAN_STATE_DIR/live must exist too, with the same owner. The live index refuses an 11th stream from
+# one address, and believes only AAN_LIVE_TRUSTED_PROXY about what that address is. That is the proxy's
+# own address on public_proxy, such as 172.20.0.2 (give it a fixed ipv4_address there), never the whole
+# network: any other container on it could name an address of its choice. With a CDN in front, add the
+# CDN's published ranges, separated by commas, or all visitors count as one. Have the proxy replace the
+# X-Forwarded-For it is sent by anybody but the CDN.
+# The live index has no limit on requests: set one at the proxy for /v1/live/*, about 10 a second for
+# each address with a burst of 40.
+# Proxy /intake/* to aan-api:3112 and /v1/live/* to aan-live:3113, unbuffered. Forward the other
+# /v1/*, /board, /submit, /treasury, /referenda/:index, /grants/:id, /editions, /programs/:key,
+# /agents/:key and /interactions/:id to aan-api:3111, keeping the path and query string.
 name: aan-tv
 x-explorer: &explorer
   image: aan-tv-explorer:latest
@@ -20,6 +28,22 @@ services:
     networks:
       default: {}
       public_proxy: { aliases: [aan-api] }
+  # Follows Vara's finalized blocks. Its file can be rebuilt from the archive node: 30 days take about three hours.
+  live:
+    <<: *explorer
+    volumes: ["${AAN_STATE_DIR:?}/live:/state/live"]
+    command: [pnpm, exec, tsx, src/explorer/main.ts, live, --root, /state, --host, 0.0.0.0,
+      --origin, "${AAN_PUBLIC_ORIGIN:?}", --trust-proxy, "${AAN_LIVE_TRUSTED_PROXY:?}"]
+    restart: unless-stopped
+    mem_limit: 768m
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3113/v1/live/status').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+    networks:
+      default: {}
+      public_proxy: { aliases: [aan-live] }
   # Run on a schedule: docker compose -f ops/docker/compose.yaml run --rm refresh
   refresh:
     <<: *explorer

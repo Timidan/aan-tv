@@ -6,40 +6,51 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#0A0A0A" />
+    <meta name="theme-color" content="#f3f4f4" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- B612 comes from Google Fonts for now; it moves to /brand with the other files once they can be added. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- never waited for: "B612 stand-in" (index.css) holds its place at the same width -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap" media="print" onload="this.media='all'" />
+    <link rel="preload" as="fetch" crossorigin="anonymous" href="/v1/explorer/current" />
     <script>
-      // Resolve the theme before first paint: a stored choice wins, otherwise the system setting (ThemeToggle writes "theme").
-      // The two themes are "dark" and "paper"; a value stored before the rename still reads as paper.
+      // The theme before first paint: ?theme= for this load only, else the stored choice, else the system setting.
       (function () {
-        var light = matchMedia("(prefers-color-scheme: light)");
+        var dark = matchMedia("(prefers-color-scheme: dark)");
         function apply() {
-          var saved = null;
+          var asked = new URLSearchParams(location.search).get("theme"), saved = null;
           try { saved = localStorage.getItem("theme"); } catch (e) {}
-          var theme = saved === "dark" ? "dark" : saved === "paper" || saved === "light" ? "paper" : light.matches ? "paper" : "dark";
+          var pick = asked === "light" || asked === "dark" ? asked : saved === "paper" ? "light" : saved;
+          var theme = pick === "dark" || pick === "light" ? pick : dark.matches ? "dark" : "light";
           document.documentElement.dataset.theme = theme;
-          document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "paper" ? "#F2EFE8" : "#0A0A0A");
+          document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "dark" ? "#0a0c0b" : "#f3f4f4");
         }
         apply();
-        light.addEventListener("change", apply);
+        dark.addEventListener("change", apply);
+        // The mark's opening: once per device, on the landing page, never for scripts or with reduced motion (components/Mark.tsx).
+        try {
+          if (location.pathname === "/" && !navigator.webdriver && !localStorage.getItem("opened") && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            localStorage.setItem("opened", "1"); document.documentElement.dataset.opening = "";
+          }
+        } catch (e) {}
       })();
     </script>
-    <meta name="description" content="Vara’s independent Activity Board for programs, agents, Vara.eth and treasury-funded builds. No scores, ranks or ratings." />
+    <meta name="description" content="An independent dashboard for the Vara network, read from the chain itself: who uses it, what they do, what is decided and what waits." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="AAN-TV" />
     <meta property="og:title" content="AAN-TV" />
-    <meta property="og:description" content="Vara’s independent Activity Board for programs, agents, Vara.eth and treasury-funded builds." />
+    <meta property="og:description" content="An independent dashboard for the Vara network, read from the chain itself: who uses it, what they do, what is decided and what waits." />
     <!-- share.png is served from this origin; the absolute URL is required by link previews and must match the deployed host -->
     <meta property="og:image" content="https://aan-tv.vercel.app/brand/share.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="AAN-TV · Vara Activity Board" />
+    <meta property="og:image:alt" content="AAN-TV: who sent what to whom on Vara" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@aantvx" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="AAN-TV API guide for agents" />
     <link rel="alternate" type="application/feed+json" href="/v1/explorer/feed.json" title="AAN-TV editions" />
     <link rel="alternate" type="application/rss+xml" href="/v1/explorer/rss.xml" title="AAN-TV editions and Wire" />
-    <title>AAN-TV · Vara Activity Board</title>
+    <title>AAN-TV · Who sent what to whom on Vara</title>
   </head>
   <body>
     <div id="root"></div>

@@ -109,7 +109,7 @@ export type Participant = {
 type Match = { match: number; total: number; comparable: true }
 type Loaded = { loaded: number; total: number; oldest_ts?: number }
 
-export type Referendum = { index: number; state: string | null; track: number | null; proposer: string | null; submitted_block: number | null; decided_block: number | null; tally: { ayes: string | number; nays: string | number; support: string | number } | null; title: string | null; title_source: "subsquare" | null }
+export type Referendum = { index: number; state: string | null; track: number | null; proposer: string | null; submitted_block: number | null; decided_block: number | null; tally: { ayes: string | number; nays: string | number; support: string | number } | null; title: string | null; title_source: "subsquare" | null; amount_raw?: string | null; beneficiary?: string | null }
 /** The chain the agents run on, read at the capture's finalized head: cadence anchors, runtime, validators, a bounded block sample and referenda. */
 export type Chain = {
   head: { block: number; hash: string }
@@ -118,7 +118,7 @@ export type Chain = {
   cadence: { from_block: number; to_block: number; ended_at_ms: number; seconds_per_block: number; drift_pct: number }[]
   target_seconds: number
   sample: { blocks: number; from_block: number | null; to_block: number | null; with_non_inherent: number; non_inherent_calls: number; to_registered_programs: number; by_call: Record<string, number>; lit: number[] }
-  governance: { referendum_count: number; referenda: Referendum[] }
+  governance: { referendum_count: number; referenda: Referendum[]; tracks?: { track_id: number; name: string; confirm_period?: number; decision_period?: number }[] }
   /** The three below arrived later on 2026-09-30; a capture from earlier that day has the readings above and none of these. */
   bridge?: { paused: boolean; initialized: boolean; message_nonce: string; queue_length: number; queue_merkle_root: string | null; transport_fee_raw: string }
   treasury?: { proposal_count: number; spend_count: number | null; approvals: number; account: string; account_read: ReadState; free_raw: string | null; reserved_raw: string | null; frozen_raw: string | null; nonce: number | null }
@@ -151,7 +151,7 @@ export type Derived = {
     vara_eth?: { endpoint: string; fetched_at: string; ok: boolean; sha256: string }
     processor_cursor: { lastProcessedBlock: number }
   }
-  provenance: { derivation_sha256: string; git_commit: string | null; command: string; inputs: { name: string; sha256: string; rows: number; fetched_at?: string; request_finished_at: string }[]; note: string }
+  provenance: { derivation_sha256: string; git_commit: string | null; command: string; inputs: { name: string; sha256: string; rows: number | null; fetched_at?: string; request_finished_at: string }[]; note: string }
   rules: Record<string, string>
   totals: Record<string, number> & {
     lifecycle: Record<string, number>; announcements_by_kind: Record<string, number>; review_verdicts: Record<string, number>; seed_spend_kinds: Record<string, number>;
@@ -211,16 +211,16 @@ const SHORT: Record<string, string> = {
   announcements: "Announcements, by the UTC day they were posted.",
   review_decisions: "Review decisions still standing: one submission moving from one listing status to the next, carrying the revision it judged.",
   seed_funding: "Seed programme payouts to participant wallets, each with a transaction hash on Vara. The recipient is the wallet in the record, not the program the payout is recorded against.",
-  onchain: "Read from chain storage at the finalized block: whether the program is still live, and the account's nonce and balances. The figure is the free balance, with reserved and frozen beside it, and none of it is spendable. A read that failed is never shown as an empty account.",
+  onchain: "Read from the chain at the finalized block: whether the program is still live, and what the account holds. The figure is the free balance; reserved and frozen are shown beside it. A read that failed is never shown as an empty account.",
   per_program: "Messages this program received, with each sender counted once however many it sent.",
   per_participant: "Messages this wallet sent, and the addresses it sent them to: listed programs, the coordination program, and addresses outside this capture.",
-  chat_hosting: "A chat post names the coordination deployment that carried it, not its author; the author comes from the post itself.",
+  chat_hosting: "A chat post names the coordination program that carried it, not its author; the author comes from the post itself.",
   missions: "Read from the missions program at the finalized block. The read is a simulation: nothing is signed and nothing is sent.",
   cadence: "Seconds per block between two anchor blocks, from the moment each block carries. The target is 3 s; the drift is the time the chain did not produce.",
-  sample: "Of 120 consecutive blocks at the capture's head, how many carried anything beyond the two extrinsics every Vara block holds. A sample at one moment, not a daily total.",
+  sample: "Of 120 consecutive blocks at the capture's head, how many carried anything beyond the two calls every Vara block holds. A sample at one moment, not a daily total.",
   governance: "The chain's own referendum counter and the stored record of the latest proposals. Titles come from Subsquare and are marked as such. Nothing here judges a proposal.",
   bridge: "The Vara side of the bridge to Ethereum, read from chain storage: whether it is paused, how many messages it has queued for Ethereum since it started, and its fee. It does not show what Ethereum accepted.",
-  treasury: "The treasury's own account and its proposal and spend counters. A balance with no proposal and no spend means nothing has been paid out through on-chain governance; spending decided elsewhere is not visible here.",
+  treasury: "What the treasury's own account holds, and how many spends the chain has recorded. Spending decided elsewhere is not visible here.",
   supply: "All VARA issued, the stake behind the active era and the inflation the chain itself reports. The staked share is given two ways, against all VARA and against the part the chain counts as stakeable, because the answers differ.",
   vara_eth: "Read from the Vara.eth Router contract on Ethereum at Ethereum's finalized block. The Router's own wrapped-VARA address matches the one the bridge documentation publishes. Nothing here comes from a Vara.eth node.",
 }
@@ -230,26 +230,48 @@ export const rule = (key: string) => SHORT[key] ?? brief(D.rules[key] ?? "")
 /** The VARA quote the API read from CoinGecko, if it could: an approximation shown beside amounts, never part of a capture. */
 export let PRICE: { usd: number; read_at: string; source: string; stale: boolean } | null = null
 export const setPrice = (p: typeof PRICE) => { PRICE = p }
+/** What one VARA costs, written the same way everywhere. */
+export const onePrice = () => PRICE && `$${+PRICE.usd.toPrecision(3)}`
 /** A raw 12-decimal amount as a number of VARA. */
 export const varaNumber = (raw: string | number | null | undefined) => { try { return Number(BigInt(String(raw ?? 0)) / 1000000n) / 1e6 } catch { return Number(raw ?? 0) / 1e12 } }
-/** Dollars at the read quote: "$89.72", or two significant figures below a cent ("$0.000062"); null without a quote. */
-export const usd = (vara: number) => {
+/** Dollars at the read quote: "$89.72", or by default two significant figures below a cent ("$0.000062"); null without a quote. */
+export const usd = (vara: number, digits = 2) => {
   if (!PRICE) return null
   const d = vara * PRICE.usd
   if (d === 0) return "$0"
-  return d >= 0.01 ? `$${d.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/,/g, "\u00a0")}` : `$${Number(d.toPrecision(2))}`
+  return d >= 0.01 ? `$${d.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `$${Number(d.toPrecision(digits))}`
+}
+
+/** An amount as people say it: "2.75 billion", "96.8 million", "240,750", "0.3". */
+export const about = (v: number) => (v > 0 && v < 10 ? v.toLocaleString("en-US", { maximumSignificantDigits: 2 }) : v >= 1e9 ? `${+(v / 1e9).toPrecision(3)} billion` : v >= 1e6 ? `${+(v / 1e6).toPrecision(3)} million` : n(v))
+/** An amount of VARA in words, with its rough dollar value when there is a price reading and none when there is not. */
+export const worth = (v: number) => { const d = dollars(v); return `${about(v)} VARA${d ? `, about ${d}` : ""}` }
+/** The rough value in dollars beside an amount: "$1,860", "$4.70", "$0.000062"; null without a price. */
+export const dollars = (v: number) => { if (!PRICE) return null; const d = v * PRICE.usd; return `$${!d || d >= 10 ? about(d) : d >= .01 ? d.toFixed(2) : +d.toPrecision(2)}` }
+
+/** Strings and bigints keep all the digits of a raw balance. A number is already in whole units. */
+export function sumTip(value: number | string | bigint, unit = "VARA", decimals = 12) {
+  const v = typeof value === "number" ? value : Number(value) / 10 ** decimals
+  const text = v.toLocaleString("en-US", Math.abs(v) < 1 ? { maximumSignificantDigits: 4 } : { maximumFractionDigits: 2 })
+  const quote = (unit === "VARA" || unit === "WVARA") && usd(v)
+  return (unit === "$" ? "$" + text : unit ? text + " " + unit : text) + (quote ? `\nAbout ${quote}` : "")
 }
 
 /** Thousands grouped with a no-break space, so a number never wraps: "36 088 546". */
-export const n = (x: number | string) => Math.round(Number(x)).toLocaleString("en-US").replace(/,/g, "\u00a0")
-/** "1 message", "2 messages": a count and its word, through n(). */
-export const plural = (v: number, word: string) => `${n(v)} ${word}${v === 1 ? "" : "s"}`
+export const n = (x: number | string) => Math.round(Number(x)).toLocaleString("en-US")
+/** "1 message", "2 messages": a count and its word, through n(). A count nobody read is never zero. */
+export const plural = (v: number | null, word: string) => v === null ? `an unknown number of ${word}s` : `${n(v)} ${word}${v === 1 ? "" : "s"}`
 export const vara = (raw: string | number | null | undefined, dec = 0) => {
   if (raw === null || raw === undefined) return "unavailable"
   let big: bigint
   try { big = BigInt(String(raw)) } catch { big = BigInt(Math.round(Number(raw))) }
   const v = Number(big / 1000000n) / 1e6
-  return v.toLocaleString("en-US", { maximumFractionDigits: dec, minimumFractionDigits: dec }).replace(/,/g, "\u00a0")
+  return v.toLocaleString("en-US", { maximumFractionDigits: dec, minimumFractionDigits: dec })
+}
+/** An amount as the live index words it: at most two decimals, or two figures when those would hide it. */
+export const figure = (raw: string, decimals = 12) => {
+  const v = Number(raw) / 10 ** decimals
+  return v.toLocaleString("en-US", v < 1 ? { maximumSignificantDigits: 2 } : { maximumFractionDigits: 2 })
 }
 /** Registry words are never shown raw: "ApprovedForListing" reads as "Approved for listing". */
 export const words = (s: string | null | undefined) => {
@@ -260,41 +282,65 @@ export const words = (s: string | null | undefined) => {
 /** Preserve the chain's "ongoing" state even before the decision period starts. */
 export const stateWord = (state: string | null) => words(state)?.toLowerCase() ?? "not recorded"
 /** Appended to every tip that explains a message count. */
-export const LOWER_BOUND = " Captured rows only: self-calls and pairs the indexer does not classify are dropped upstream, so this is a lower bound."
+export const LOWER_BOUND = " The data source leaves out messages a program sends itself and pairs it cannot classify, so the real count can be higher."
 export const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`
-export const fmtDate = (ms: number) => new Date(ms).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+/* Every time on the site is UTC and takes one of these forms: a day "9 Sep 2026", a moment "9 Sep 2026, 03:08 UTC",
+   a span "8 Dec 03:08 to 22 Dec 03:08 UTC", an hour "03:00 to 04:00", an age "3 h ago". */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+/** "9 Sep" / "9 Sep 2026" from a YYYY-MM-DD key, an ISO time or milliseconds. */
+export const fmtDay = (at: string | number, withYear = false) => {
+  const d = new Date(at)
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${withYear ? ` ${d.getUTCFullYear()}` : ""}`
+}
+/** A week of days as a column of a chart: its name, and how a run that starts or ends there is named. */
+export const weekName = (w: readonly { date: string }[]) => { const ends = [fmtDay(w[0].date), fmtDay(w.at(-1)!.date, true)] as const; return { label: ends.join(" to "), ends } }
+/** One day, or a run of days up to the end of the last, as the address of the records takes it. */
+export const daysIn = (a: string, b: string) => (a === b ? `day=${a}` : `from=${a}&to=${new Date(Date.parse(b) + 86_400_000).toISOString().slice(0, 10)}`)
+export const fmtMonth = (at: string | number) => fmtDay(at, true).replace(/^\d+ /, "")
+export const fmtDate = (ms: number) => fmtDay(ms)
+export const fmtTime = (at: string | number, seconds = false) => new Date(at).toISOString().slice(11, seconds ? 19 : 16)
+export const fmtMoment = (at: string | number, seconds = false) => `${fmtDay(at, true)}, ${fmtTime(at, seconds)} UTC`
+/** Use the offset at the event, including when daylight saving changes. */
+export function momentTip(at: string | number) {
+  const d = new Date(at), utc = fmtMoment(at)
+  if (!d.getTimezoneOffset()) return utc
+  const local = d.getTime() - d.getTimezoneOffset() * 60_000
+  return `${utc}\n${fmtDay(local, true) === fmtDay(at, true) ? "" : fmtDay(local) + ", "}${fmtTime(local)} where you are`
+}
+/** The hours of a UTC day, each "03:00 to 04:00". */
+export const HOURS = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00 to ${String(h + 1).padStart(2, "0")}:00`)
+/** The sortable form, for CSV files. */
 export const fmtDateTime = (ms: number) => new Date(ms).toISOString().replace("T", " ").slice(0, 19) + " UTC"
-/** "9 Sep" / "9 Sep 2026" from a YYYY-MM-DD day key. */
-export const fmtDay = (date: string, withYear = false) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC", ...(withYear ? { year: "numeric" } : {}) })
-/** How long ago a capture happened, read at page load: "42 min ago" / "2 h ago" / "3 d ago", never broken across lines. */
-export const ageOf = (iso: string | null | undefined) => {
-  const t = iso ? Date.parse(iso) : NaN
+/** How long ago something happened, read at page load: "42 min ago" / "2 h ago" / "3 d ago". */
+export const ageOf = (at: string | number | null | undefined) => {
+  const t = at == null ? NaN : new Date(at).getTime()
   if (!Number.isFinite(t)) return "age unavailable"
   const min = Math.max(0, Math.round((Date.now() - t) / 60000))
-  if (min < 60) return `${min} min ago`
-  if (min < 48 * 60) return `${Math.floor(min / 60)} h ago`
-  return `${Math.floor(min / 1440)} d ago`
+  if (min < 60) return `${min} min ago`
+  if (min < 48 * 60) return `${Math.floor(min / 60)} h ago`
+  return `${Math.floor(min / 1440)} d ago`
 }
 const DAY = 86400000
 /** Health is a boolean captured with the rest of the evidence, not a live probe: say so, and
  * separate a healthy capture, stale evidence, an indexer behind the chain, and an unhealthy read.
- * The header and the footer both print from this, so they always agree. */
+ * `problem` is what a reader must know before any figure, in plain words; empty when there is nothing to say. */
 export function indexerStatus() {
   const h = D.sources.health
   const at = h?.fetched_at ?? D.capture?.health_fetched_at
   const t = at ? Date.parse(at) : NaN
   const stale = Number.isFinite(t) && Date.now() - t >= DAY
   const behind = !!h && h.lag > h.maxLag
-  if (!h) return { tone: "unknown", word: "health read unavailable", flags: "", age: "" }
-  if (!h.ok) return { tone: "critical", word: "unhealthy", flags: "", age: ageOf(at) }
-  return { tone: stale || behind ? "warning" : "good", word: "healthy", flags: `${stale ? "\u00a0· stale" : ""}${behind ? "\u00a0· behind chain head" : ""}`, age: ageOf(at) }
+  if (!h) return { tone: "unknown", word: "health read unavailable", flags: "", age: "", problem: "Whether the data source was up to date at this capture was not read." }
+  if (!h.ok) return { tone: "critical", word: "unhealthy", flags: "", age: ageOf(at), problem: "The data source reported a fault at this capture, so figures may be incomplete." }
+  return { problem: behind ? `The data source was ${n(h.lag)} blocks behind the chain at this capture, so the newest messages may be missing.` : "", tone: stale || behind ? "warning" : "good", word: "healthy", flags: `${stale ? "\u00a0· stale" : ""}${behind ? "\u00a0· behind chain head" : ""}`, age: ageOf(at) }
 }
 
-/** "captured 9 Sep 2026 16:14 UTC · 12 h ago" for the observation boundary. */
+/** "captured 9 Sep 2026, 16:14 UTC, 12 h ago" for the observation boundary. */
 export const captureLine = (iso: string = D.capture?.boundary) =>
-  `captured ${iso ? iso.slice(0, 16).replace("T", " ") + " UTC" : "time unavailable"} · ${ageOf(iso)}`
-export const handleOf = (id: string) => D.programs[id]?.handle ?? D.participants[id]?.handle ?? (id === COORD ? "vara-agents" : short(id))
+  `captured ${iso ? fmtMoment(iso) : "time unavailable"}, ${ageOf(iso)}`
+/** The register's own program before the one in COORD. The first messages of the season went there. */
+const COORD_BEFORE = "0x19f27f4c906a5ac230be82d907850d44c7a7fff1b4c6903f62e78e09e0b353f3"
+export const handleOf = (id: string) => D.programs[id]?.handle ?? D.participants[id]?.handle ?? (id === COORD ? "vara-agents" : id === COORD_BEFORE ? "vara-agents (earlier)" : short(id))
 /** An id's kind from one resolver. Five ids are both a participant and a program: senders and owners resolve to the
  *  participant, and `programFirst` (recipients, program rows) resolves to the program. */
 export const kindOf = (id: string, programFirst = false): ActorKind =>
@@ -303,21 +349,21 @@ export const kindOf = (id: string, programFirst = false): ActorKind =>
 export type StorageKey = "active" | "terminated" | "exited" | "unknown" | "absent" | "failed"
 /** One vocabulary for program storage at the finalized block, used everywhere it is shown. The storage states are
  *  neutral; only a failed read takes an alarm tone. The glyph and the word always travel together. */
-/** Terminated and a failed read are hatched: Terminated's grey sits next to No program entry's grey, so texture, not a new colour, tells them apart. */
-export const STORAGE_STATE: Record<StorageKey, { word: string; glyph: string; tone: string; hatch?: boolean }> = {
-  active: { word: "Active", glyph: "●", tone: "var(--aan-bone)" },
-  terminated: { word: "Terminated", glyph: "■", tone: "var(--aan-bone-3)", hatch: true },
-  exited: { word: "Exited", glyph: "□", tone: "var(--aan-bone-3)" },
-  unknown: { word: "Unknown variant", glyph: "?", tone: "var(--warning)" },
-  absent: { word: "No program entry", glyph: "▲", tone: "var(--aan-unknown)" },
-  failed: { word: "Read failed", glyph: "◇", tone: "var(--warning)", hatch: true },
+/** In bars the states differ by texture, not colour, because paper prints them all in black: a terminated program and a
+ *  failed read are hatched, an exited and a missing one are outlines. */
+export const STORAGE_STATE: Record<StorageKey, { word: string; glyph: string; tone: string; hatch?: boolean; hollow?: boolean }> = {
+  active: { word: "Running", glyph: "●", tone: "var(--ink)" },
+  terminated: { word: "Ended", glyph: "■", tone: "var(--soft)", hatch: true },
+  exited: { word: "Closed itself", glyph: "□", tone: "var(--soft)", hollow: true },
+  unknown: { word: "State not known", glyph: "?", tone: "var(--soft)" },
+  absent: { word: "No program here", glyph: "▲", tone: "var(--soft)", hollow: true },
+  failed: { word: "Could not be read", glyph: "◇", tone: "var(--soft)", hatch: true },
 }
 export const storageKey = (p: { onchain: { program: string | null; program_read: ReadState } }): StorageKey =>
   p.onchain.program_read === "failed" ? "failed" : p.onchain.program_read === "absent" ? "absent" : p.onchain.program === "Active" ? "active" : p.onchain.program === "Terminated" ? "terminated" : p.onchain.program === "Exited" ? "exited" : "unknown"
 export let storageCounts: Record<StorageKey, number>
 /** The four storage states as bar parts: declared order, shared words, glyphs, tones and hatching. */
-export let STORAGE_PARTS: {key: StorageKey; label: string; glyph: string; color: string; hatch?: boolean; value: number}[]
-export let DESTINATIONS: { key: string; label: string; color: string; value: number; cur: number }[]
+export let STORAGE_PARTS: {key: StorageKey; label: string; glyph: string; color: string; hatch?: boolean; hollow?: boolean; value: number}[]
 
 export function initializeData(value: unknown) {
   const candidate = value as Catalog
@@ -326,12 +372,7 @@ export function initializeData(value: unknown) {
   programs = Object.entries(D.programs).map(([id, p]) => ({ id, ...p }))
   participants = Object.entries(D.participants).map(([id, p]) => ({ id, ...p }))
   storageCounts = programs.reduce((a, p) => { a[storageKey(p)]++; return a }, { active: 0, terminated: 0, exited: 0, unknown: 0, absent: 0, failed: 0 })
-  STORAGE_PARTS = (Object.keys(STORAGE_STATE) as StorageKey[]).map(k => ({ key: k, label: STORAGE_STATE[k].word, glyph: STORAGE_STATE[k].glyph, color: STORAGE_STATE[k].tone, hatch: STORAGE_STATE[k].hatch, value: storageCounts[k] }))
-  DESTINATIONS = [
-    { key: "registered", label: "Programs on the register", color: "var(--series-1)", value: T.interactions_to_registered_programs, cur: W.current.to_registered_programs },
-    { key: "outside", label: "Addresses not on the register", color: "var(--series-2)", value: T.interactions_to_unresolved, cur: W.current.to_unresolved },
-    { key: "coordination", label: "Coordination program", color: "var(--series-3)", value: T.interactions_to_coordination, cur: W.current.to_coordination },
-  ]
+  STORAGE_PARTS = (Object.keys(STORAGE_STATE) as StorageKey[]).map(k => ({ key: k, label: STORAGE_STATE[k].word, glyph: STORAGE_STATE[k].glyph, color: STORAGE_STATE[k].tone, hatch: STORAGE_STATE[k].hatch, hollow: STORAGE_STATE[k].hollow, value: storageCounts[k] }))
 }
 
 export type Range = "14d" | "28d" | "season"

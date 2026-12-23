@@ -91,10 +91,10 @@ export function registerShellRoutes(
   };
 
   for (const path of ['/board', '/submit']) server.get(path, (request, reply) => send(request, reply, capture => ({
-    title: (path === '/board' ? 'Vara Activity Board' : 'List a Vara program or grant deliverable') + ' · AAN-TV',
-    description: path === '/board' ? 'Follow observed changes in Vara programs, agents, Vara.eth and Community Treasury funding.'
-      : 'Submit a mainnet program or declare a grant deliverable for review on the Vara Activity Board.',
-    image: { url: card('board', capture), alt: 'Vara Activity Board' },
+    title: (path === '/board' ? 'Activity on Vara' : 'List a Vara program or grant deliverable') + ' · AAN-TV',
+    description: path === '/board' ? 'Every message on Vara as it happens: who sent it, what it did, and what came of it.'
+      : 'Submit a mainnet program or declare a grant deliverable for review.',
+    image: { url: card('board', capture), alt: 'Activity on Vara' },
   })));
 
   for (const path of ['/treasury', '/referenda/:index', '/grants/:id']) server.get(path, (request, reply) => send(request, reply, (capture, data) => {

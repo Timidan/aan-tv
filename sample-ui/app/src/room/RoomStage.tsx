@@ -38,16 +38,21 @@ export function RoomStage({
   marks,
   photoSrc,
   label,
+  onPick,
 }: {
   readonly marks: readonly RoomMark[];
   readonly photoSrc: string;
   /** What the drawing is, for a reader who cannot see it. */
   readonly label: string;
+  /** Called with the mark under a click or a tap. */
+  readonly onPick?: (mark: RoomMark) => void;
 }) {
   const stageRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
   const theme = useTheme();
+  const pickRef = useRef(onPick);
+  useEffect(() => { pickRef.current = onPick; });
 
   useEffect(() => {
     const { dot: BONE, ground: GROUND } = PALETTE[theme];
@@ -291,6 +296,22 @@ export function RoomStage({
       tip.style.top = String(Math.max(tip.offsetHeight, at.y - 14)) + 'px';
     }
 
+    // A tap has no pointer move before it, so the click finds its own mark.
+    function onClick(event: MouseEvent) {
+      const box = canvas!.getBoundingClientRect();
+      let nearest = -1;
+      let nearestDistance = 16;
+      positions.forEach((at, index) => {
+        const distance = Math.hypot(at.x - (event.clientX - box.left), at.y - (event.clientY - box.top));
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = index;
+        }
+      });
+      const mark = marks[nearest];
+      if (mark !== undefined) pickRef.current?.(mark);
+    }
+
     function onPointerLeave() {
       hover = -1;
       schedule();
@@ -306,6 +327,7 @@ export function RoomStage({
       window.addEventListener('resize', onResize);
       canvas.addEventListener('pointermove', onPointerMove);
       canvas.addEventListener('pointerleave', onPointerLeave);
+      canvas.addEventListener('click', onClick);
       if (reduce) {
         schedule();
         return;
@@ -330,6 +352,7 @@ export function RoomStage({
       window.removeEventListener('scroll', onScroll);
       canvas.removeEventListener('pointermove', onPointerMove);
       canvas.removeEventListener('pointerleave', onPointerLeave);
+      canvas.removeEventListener('click', onClick);
       observer.disconnect();
       stage.removeAttribute('data-photo');
     };

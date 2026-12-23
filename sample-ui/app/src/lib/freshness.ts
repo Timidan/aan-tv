@@ -58,6 +58,10 @@ function subscribe(listener: () => void) {
   }
 }
 
+const onLine = (f: () => void) => { addEventListener("online", f); addEventListener("offline", f); return () => { removeEventListener("online", f); removeEventListener("offline", f) } }
+/** False while the reader's own connection is gone. */
+export const useOnline = () => useSyncExternalStore(onLine, () => navigator.onLine)
+
 export function useFreshness() {
   const s = useSyncExternalStore(subscribe, () => state, () => state)
   return {
@@ -71,12 +75,3 @@ export function useFreshness() {
 
 /** Re-render on the store's clock, for a label that shows an age. Reads the clock; never fetches. */
 export function useClock() { return useSyncExternalStore(subscribe, () => state.checkedAt, () => state.checkedAt) }
-
-/** "checked just now" for the first ten seconds, then seconds, then minutes: the age of our last request, not of the data. */
-export function since(at: number | null) {
-  if (at === null) return "not checked yet"
-  const secs = Math.max(0, Math.round((Date.now() - at) / 1000))
-  if (secs < 10) return "checked just now"
-  if (secs < 90) return `checked ${secs} s ago`
-  return `checked ${Math.round(secs / 60)} min ago`
-}

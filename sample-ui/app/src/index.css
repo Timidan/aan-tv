@@ -1,71 +1,66 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "./room/roll-call.css";
+@import "./look/look.css";
 
-/* AAN-TV tokens (brand/tokens.css) mapped onto the shadcn variables. Dark is the default; the light theme below redefines the tokens only. */
-@font-face { font-family: "League Gothic"; src: url("/brand/LeagueGothic.woff2") format("woff2"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Geist"; src: url("/brand/Geist-Variable.woff2") format("woff2-variations"); font-weight: 400 600; font-display: swap; }
-@font-face { font-family: "Geist Mono"; src: url("/brand/GeistMono-Variable.woff2") format("woff2-variations"); font-weight: 400 600; font-display: swap; }
-
+/* One look: black, white and grey, with the mark's yellow. The data is ink (--series-1), red (--critical) is something that
+   went wrong, and yellow (--lead) is what is live, picked or pointed at. The same holds in the dark, where the ink is white.
+   Theme key: <html data-theme="light|dark">. index.html sets it before first paint from localStorage "theme", else the
+   system setting. ?theme=light|dark overrides it for one load and is not stored (captures use this). */
+/* Until B612 has arrived: a font the device has, set to B612's measured width and height, so nothing moves when it does. */
+@font-face { font-family: "B612 stand-in"; font-weight: 400; src: local("Arial"), local("Liberation Sans"), local("Roboto"); size-adjust: 110%; ascent-override: 88.2%; descent-override: 22.7%; line-gap-override: 0%; }
+@font-face { font-family: "B612 stand-in"; font-weight: 700; src: local("Arial Bold"), local("Liberation Sans Bold"), local("Roboto Bold"); size-adjust: 103.4%; ascent-override: 93.9%; descent-override: 24.2%; line-gap-override: 0%; }
+/* the bar at the bottom of a phone never covers what the Tab key or a link brings into view */
+@media (width < 64rem) { html { scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom)); } }
 :root {
-  color-scheme: dark;
-  --aan-black: #0a0a0a; --aan-ground-2: #111111; --aan-rule: #242424; --aan-bone: #f2efe8; --aan-bone-2: #a9a49a;
-  /* brand/tokens.css lists bone-3 as #5F5B54; this sample lightens it to clear 4.5:1 on #111111 for small text. */
-  --aan-bone-3: #8c877f;
-  --aan-vermilion: #ff3d00; --aan-context: #d9b569; --aan-unknown: #8f8a82; --aan-proof: #78b7ff; --aan-correction: #ff6b4a;
-  /* data-viz palette, validated for the #111111 surface (dataviz skill, dark mode) */
-  --series-1: #3987e5; --series-2: #b85fae; --series-3: #199e70; --series-4: #c98500;
-  --ord-1: #6da7ec; --ord-2: #2a78d6; --ord-3: #184f95;
-  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
-  --grid: #2c2c2a; --axis: #383835; --muted-ink: #898781;
-  --rule-strong: #3a3a3a;
-  /* the generated actor marks: one neutral tile, its rim, its letter */
-  --mark-tile: #302f2d; --mark-rim: #8c877f; --mark-ink: #f2efe8; --mark-rim-hollow: #8c877f; --mark-ink-hollow: #f2efe8;
-  --font-display: "League Gothic", "Anton", Impact, sans-serif; --font-body: "Geist", system-ui, sans-serif; --font-mono: "Geist Mono", ui-monospace, Menlo, monospace;
-  --ease-out: cubic-bezier(.16,1,.3,1); --dur-resolve: 700ms; --dur-ignite: 420ms; --dur-strike: 260ms; --pad: clamp(16px, 2.4vw, 28px);
-
-  --background: var(--aan-black); --foreground: var(--aan-bone);
-  --card: var(--aan-ground-2); --card-foreground: var(--aan-bone);
-  --popover: #161616; --popover-foreground: var(--aan-bone);
-  --primary: var(--aan-bone); --primary-foreground: var(--aan-black);
-  --secondary: #1a1a1a; --secondary-foreground: var(--aan-bone);
-  --muted: #171717; --muted-foreground: var(--aan-bone-2);
-  --accent: #1c1c1c; --accent-foreground: var(--aan-bone);
-  --destructive: var(--critical);
-  --border: var(--aan-rule); --input: var(--aan-rule); --ring: var(--aan-bone-2);
-  --chart-1: var(--series-1); --chart-2: var(--series-2); --chart-3: var(--series-3); --chart-4: var(--series-4); --chart-5: var(--ord-1);
-  --radius: 0.125rem;
-}
-
-/* Paper theme: the brand's other allowed pair, strict black ink on bone (DESIGN.md, Palette). The role tokens keep their
-   names, so here "bone" is the ink and "black" the ground. Every text step and every line is #000: hierarchy comes from
-   size, weight and the mono face, not from grey. Only chart gridlines stay faint, and the data series (3:1 against the
-   card, at least 8 ΔE between neighbours under protan and deutan vision) and status colours keep their hues. Vermilion
-   is unchanged and stays a mark, never text. Nothing on it is screen-white: the sheet and the tooltip are paper tones.
-   index.html sets data-theme before first paint. */
-:root[data-theme="paper"] {
   color-scheme: light;
-  --aan-black: #f2efe8; --aan-ground-2: #f7f4ec; --aan-rule: #000; --aan-bone: #000; --aan-bone-2: #000; --aan-bone-3: #000;
-  --aan-context: #8a6414; --aan-unknown: #000; --aan-proof: #1d64c2; --aan-correction: #c23a1a;
-  --series-1: #2f74cf; --series-2: #a14f97; --series-3: #147f5a; --series-4: #9c6800;
-  --ord-1: #4f8ad8; --ord-2: #2a78d6; --ord-3: #184f95;
-  --good: #0b7d0b; --warning: #946000; --serious: #ad4d27; --critical: #b52828;
-  --grid: #dcd6cb; --axis: #000; --muted-ink: #000; --rule-strong: #000;
-  /* solid marks are black tiles with a bone letter (and a bone inner rim for an application); hollow ones are drawn in black */
-  --mark-tile: #000; --mark-rim: #f2efe8; --mark-ink: #f2efe8; --mark-rim-hollow: #000; --mark-ink-hollow: #000;
-  --popover: #f7f4ec; --secondary: #e9e5dc; --muted: #ebe7df; --accent: #e4dfd5;
-}
+  --ground: #f3f4f4; --sheet: #ffffff; --under: #eceeed; --rule: #e4e7e6; --cut: #bdc3c1; --ink: #141817; --soft: #525a57;
+  --edge-in: #808886; /* the outline of a field: 3 to 1 on a sheet */
+  --lead: #ffc400; --lead-edge: #e0ac00; --on-lead: #1c1a14; --drop: 21 30 28; --shine: 255 255 255;
+  /* states, each AA as text on the ground and on a sheet; a word always goes with them */
+  --good: #1d6b3a; --warning: #855000; --serious: #9a3f08; --critical: #b3261e; --proof: #2a4fa8; --context: #6b4a10;
+  /* charts: --series-1 is the data, --pale the part that is only its background. No dashboard needs a third; the rest are
+     here for charts of named kinds, in this order, checked for colour blindness and contrast on a sheet */
+  --series-1: #1d2422; --series-2: #d9662b; --series-3: #3b5fc0; --series-4: #b0447e; --series-5: #6f8f1f; --pale: #bcc2c0;
+  --bead: #ffffff; --metal: #d9dcd6;
+  --well: var(--under); --well-in: none;
+  --lie: 0 0 0 1px rgb(var(--drop) / .07), 0 1px 2px rgb(var(--drop) / .04);
+  --lift: 0 0 0 1px rgb(var(--drop) / .1), 0 8px 20px rgb(var(--drop) / .1);
+  --float: 0 0 0 1px rgb(var(--drop) / .08), 0 14px 36px rgb(var(--drop) / .18);
+  --round: 14px; --round-in: 9px;
+  --font: "B612", "B612 stand-in", Verdana, sans-serif; --edge: clamp(16px, 2.8vw, 40px); --page: 1360px;
+  --ease-out: cubic-bezier(.16,1,.3,1); --pad: var(--edge);
 
-/* Paper selections are inked: a tab or toggle group is a black outline, the chosen item a black block with bone text
-   (the filter chips already work this way through the bone token). */
-:root[data-theme="paper"] [data-slot="tabs-list"], :root[data-theme="paper"] [data-slot="toggle-group"] { background: transparent; box-shadow: inset 0 0 0 1px var(--aan-rule); }
-:root[data-theme="paper"] [data-slot="tabs-trigger"][data-state="active"], :root[data-theme="paper"] [data-slot="toggle-group-item"][data-state="on"] { background: var(--aan-bone); color: var(--aan-black); }
-:root[data-theme="paper"] [data-slot="tabs-trigger"] { color: var(--aan-bone); }
-/* A tab strip whose highlight is one sliding pill: the pill carries the active look, the trigger under it stays clear. */
-.tab-pill { background: var(--card); }
-:root[data-theme="paper"] .tab-pill { background: var(--aan-bone); }
-[data-slot="tabs-trigger"][data-state="active"]:has(.tab-pill), :root[data-theme="paper"] [data-slot="tabs-trigger"][data-state="active"]:has(.tab-pill) { background: transparent; }
-:root[data-theme="paper"] ::placeholder { opacity: 0.5; }
+  /* the names the pages were written with, pointing at the new paint */
+  --aan-black: var(--ground); --aan-ground-2: var(--sheet); --aan-rule: var(--rule); --rule-strong: var(--cut);
+  --aan-bone: var(--ink); --aan-bone-2: var(--soft); --aan-bone-3: var(--soft); --aan-vermilion: var(--critical);
+  --aan-context: var(--context); --aan-unknown: var(--soft); --aan-proof: var(--proof); --aan-correction: var(--critical);
+  --ord-1: var(--series-5); --ord-2: var(--series-1); --ord-3: var(--series-2);
+  --grid: var(--rule); --axis: var(--cut); --muted-ink: var(--soft);
+  --mark-tile: var(--ink); --mark-rim: var(--sheet); --mark-ink: var(--sheet); --mark-rim-hollow: var(--ink); --mark-ink-hollow: var(--ink);
+  --font-display: var(--font); --font-body: var(--font); --font-mono: var(--font);
+  --dur-resolve: 700ms; --dur-ignite: 420ms; --dur-strike: 260ms;
+  --background: var(--ground); --foreground: var(--ink);
+  --card: var(--sheet); --card-foreground: var(--ink); --popover: var(--sheet); --popover-foreground: var(--ink);
+  --primary: var(--ink); --primary-foreground: var(--sheet);
+  --secondary: var(--well); --secondary-foreground: var(--ink); --muted: var(--well); --muted-foreground: var(--soft);
+  --accent: rgb(var(--drop) / .16); --accent-foreground: var(--ink);
+  --destructive: var(--critical); --border: var(--rule); --input: var(--rule); --ring: var(--ink);
+  --chart-1: var(--series-1); --chart-2: var(--series-2); --chart-3: var(--series-3); --chart-4: var(--series-4); --chart-5: var(--series-5);
+  --radius: 9px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0a0c0b; --sheet: #141716; --under: #202423; --rule: #272b2a; --cut: #454b49; --ink: #ebefed; --soft: #a5adaa;
+  --edge-in: #6f7674;
+  --lead: #ffc61a; --drop: 0 0 0;
+  --good: #9fd48a; --warning: #f0bd77; --serious: #ffa877; --critical: #ff9384; --proof: #9db8ff; --context: #f0bd77;
+  --series-1: #e4e9e7; --series-2: #cf7437; --series-3: #6f8be0; --series-4: #cb669b; --series-5: #8a9f35; --pale: #565d5a;
+  --lie: 0 0 0 1px rgb(var(--shine) / .07); --lift: 0 0 0 1px rgb(var(--shine) / .14), 0 8px 20px rgb(0 0 0 / .4);
+  --float: 0 0 0 1px rgb(var(--shine) / .12), 0 14px 36px rgb(0 0 0 / .6);
+}
+/* a reader whose system asks for more contrast: second words as dark as the first, and every line plainly there */
+@media (prefers-contrast: more) { :root { --soft: var(--ink); --edge-in: var(--ink); --rule: #808886; --cut: #808886; --pale: #808886; } }
 
 @theme inline {
   --color-background: var(--background); --color-foreground: var(--foreground);
@@ -78,57 +73,70 @@
   --color-destructive: var(--destructive);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
   --color-chart-1: var(--chart-1); --color-chart-2: var(--chart-2); --color-chart-3: var(--chart-3); --color-chart-4: var(--chart-4); --color-chart-5: var(--chart-5);
-  --color-bone: var(--aan-bone); --color-bone-2: var(--aan-bone-2); --color-bone-3: var(--aan-bone-3);
-  --color-vermilion: var(--aan-vermilion); --color-context: var(--aan-context); --color-unknown: var(--aan-unknown); --color-proof: var(--aan-proof);
+  --color-ground: var(--ground); --color-ink: var(--ink); --color-soft: var(--soft); --color-sheet: var(--sheet); --color-under: var(--under); --color-cut: var(--cut); --color-lead: var(--lead); --color-on-lead: var(--on-lead);
+  --color-bone: var(--ink); --color-bone-2: var(--soft); --color-bone-3: var(--soft);
+  --color-vermilion: var(--critical); --color-context: var(--context); --color-unknown: var(--soft); --color-proof: var(--proof);
   --color-good: var(--good); --color-warning: var(--warning); --color-serious: var(--serious); --color-critical: var(--critical);
   --color-series-1: var(--series-1); --color-series-2: var(--series-2); --color-series-3: var(--series-3); --color-series-4: var(--series-4);
-  --radius-sm: calc(var(--radius) - 2px); --radius-md: var(--radius); --radius-lg: calc(var(--radius) + 2px); --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: "Geist", system-ui, sans-serif; --font-mono: "Geist Mono", ui-monospace, monospace; --font-display: "League Gothic", Impact, sans-serif;
+  --radius-sm: 6px; --radius-md: 9px; --radius-lg: 14px; --radius-xl: 14px;
+  --font-sans: var(--font); --font-mono: var(--font); --font-display: var(--font);
 }
 
 @layer base {
-  * { @apply border-border outline-ring/50; }
-  body { @apply bg-background text-foreground font-sans antialiased; font-size: 17px; }
+  * { @apply border-border; }
+  html { background: var(--ground); scrollbar-color: var(--cut) transparent; }
+  body { @apply text-foreground font-sans antialiased; font-size: 16px; line-height: 1.5; overflow-x: clip; }
+  h1, h2, h3 { font-weight: 700; letter-spacing: -.015em; text-wrap: balance; }
+  ::selection { background: var(--lead); color: var(--on-lead); }
+  ::placeholder { color: var(--soft); opacity: 1; }
   .num { font-variant-numeric: tabular-nums; }
-  .label { @apply font-mono text-[12px] text-bone-3; }
+  .label { font-size: 14px; color: var(--soft); }
+  .font-display { font-weight: 700; letter-spacing: -.02em; }
 }
 
-/* A row that may scroll sideways on a narrow screen keeps the gesture and loses the bar: the section nav is a row of
-   tabs, and a scrollbar under it reads as a second control. */
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-:focus-visible { outline: 2px solid var(--aan-bone); outline-offset: 2px; }
-/* Recharts makes the plot focusable so it can be walked with the arrow keys. A pointer click focuses it too, which
-   drew the keyboard ring around the whole chart; the ring is kept for keyboard focus only. */
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+/* a page or a part of it holds the keyboard after a move; the move itself shows where that is */
+:is(main, section, .fl-end):focus-visible { outline: none; }
+/* Recharts focuses the plot on a click too; the ring is for the keyboard only. */
 .recharts-surface:focus:not(:focus-visible), .recharts-wrapper:focus:not(:focus-visible) { outline: none; }
-.skip-link { position: absolute; left: -9999px; top: 0; z-index: 50; font-family: var(--font-mono); font-size: 13px; }
-.skip-link:focus { left: 8px; top: 8px; padding: 8px 12px; background: var(--aan-bone); color: var(--aan-black); }
-
-/* helpers the landing markup expects (from web/app/globals.css) */
+.skip-link { position: absolute; left: -9999px; top: 0; z-index: 60; }
+.skip-link:focus { left: 8px; top: 8px; padding: 10px 16px; background: var(--ink); color: var(--sheet); font-weight: 700; border-radius: var(--round-in, 5px); }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;user-select:none}
-.lookup{min-width:0;flex:1 1 320px}.lookup-row{display:flex;gap:8px;align-items:stretch;min-width:0}
-.lookup input[type='search']{flex:1 1 auto;min-width:0;font-family:var(--font-mono);font-size:13px;color:var(--aan-bone);background:var(--aan-ground-2);border:1px solid var(--aan-bone-3);border-radius:3px;padding:8px 10px}
-.lookup input[type='search']::placeholder{color:var(--aan-bone-3)}
-.btn{font:inherit;font-family:var(--font-mono);font-size:12px;transition:color 150ms var(--ease-out),border-color 150ms var(--ease-out);background:transparent;color:var(--aan-bone-2);border:1px solid var(--aan-rule);border-radius:2px;padding:5px 10px;line-height:16px;cursor:pointer}.btn:hover{color:var(--aan-bone);border-color:var(--rule-strong)}.btn:active{transform:translateY(1px)}.btn:disabled{opacity:.4;cursor:default}.btn:disabled:hover{color:var(--aan-bone-2);border-color:var(--aan-rule)}
-.nav-ic{width:14px;height:14px;vertical-align:-2px;margin-right:6px}
-/* a thumb, not a cursor: controls reach 36px on phones */
-@media (width < 48rem){.btn{padding-block:9px}}
-.rc-table{width:100%;border-collapse:collapse;font-size:15px}.rc-table th{font-family:var(--font-mono);font-size:12px;color:var(--aan-bone-3);text-align:left;font-weight:500;padding:0 12px 8px 0;border-bottom:1px solid var(--aan-rule)}.rc-table td{padding:10px 12px 10px 0;border-bottom:1px solid var(--aan-rule);vertical-align:top}.rc-table td.m{font-family:var(--font-mono);font-variant-numeric:tabular-nums;color:var(--aan-bone-2);white-space:nowrap}
 
-/* A wide table's scroller: a faint right edge while more columns sit to the right, covered once scrolled to the end. */
-.scroll-fade-x{background:linear-gradient(var(--card),var(--card)) right/24px 100% no-repeat local,linear-gradient(to left,color-mix(in srgb,var(--aan-bone) 14%,transparent),transparent) right/24px 100% no-repeat scroll}
+/* .btn is the paper key from src/look (see look.css). An old table that is not on paper yet brings its own. */
+.rc-table:not(:is(.lk-paper, .bg-card, .bg-sheet) .rc-table){background:var(--sheet);box-shadow:var(--lie);border-radius:3px}.rc-table:not(:is(.lk-paper, .bg-card, .bg-sheet) .rc-table) :is(th,td):first-child{padding-left:20px}.rc-table:not(:is(.lk-paper, .bg-card, .bg-sheet) .rc-table) thead th{padding-top:14px}
+.rc-table{width:100%;border-collapse:collapse;font-size:16px}.rc-table th{font-size:14px;color:var(--soft);text-align:left;font-weight:400;padding:0 16px 10px 0}.rc-table td{padding:12px 16px 12px 0;box-shadow:inset 0 1px 0 var(--rule);vertical-align:top}.rc-table td.m{font-variant-numeric:tabular-nums;white-space:nowrap}.rc-table tbody th{font-size:16px;font-weight:700;color:var(--ink);padding-top:12px;box-shadow:inset 0 1px 0 var(--rule);vertical-align:top}
+.scroll-fade-x{background:linear-gradient(var(--sheet),var(--sheet)) right/3px 100% no-repeat local,linear-gradient(var(--cut),var(--cut)) right/3px 100% no-repeat scroll}
+.tab-pill { background: var(--sheet); box-shadow: var(--lie); border-radius: 4px; }
+[data-slot="tabs-trigger"][data-state="active"]:has(.tab-pill) { background: transparent; box-shadow: none; }
 
-/* Cross-route morph (row → dossier): the named marks and handles travel, the rest of the page is a short cross-fade. */
+/* Phones read a wide table as a list: each row opens with its name, then every value beside its column's name. */
+@media (width < 48rem) {
+  .rc-stack thead { display: none; }
+  .rc-stack, .rc-stack tbody { display: block; }
+  .rc-stack tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; padding: 14px 0; box-shadow: inset 0 1px 0 var(--rule); }
+  .rc-stack tbody :is(th, td, td.m) { position: static; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; padding: 0; border: 0; box-shadow: none; text-align: right; white-space: normal; }
+  .rc-stack tbody th::after { content: none; }
+  .rc-stack tbody :is(tr > th, td[data-wide]) { grid-column: 1 / -1; }
+  .rc-stack tbody :is(tr > th, th:only-child) { display: block; text-align: left; }
+  .rc-stack td[data-l]::before { content: attr(data-l); font-size: 14px; color: var(--soft); text-align: left; }
+  .rc-stack td[data-wide]::before { flex: none; }
+  .rc-stack tbody td:empty { display: none; }
+  .rc-stack tbody td:not([data-l]) { display: block; text-align: left; }
+}
+
+/* Between routes the page cross-fades briefly and named parts travel. */
 ::view-transition-group(*) { animation-duration: 0.32s; animation-timing-function: cubic-bezier(.16, 1, .3, 1); }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.15s; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-image-pair(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
-/* Printed pages keep the capture stamp, the windows and the source labels; the chrome goes. */
 @media print {
-  .skip-link, nav[aria-label="Sections"], [role="search"], .rc-nav-end a, .rc-cue { display: none !important; }
+  .skip-link, .lk-top, .lk-side, .lk-bar, .lk-rail, [role="search"], .rc-cue { display: none !important; } .lk-shell { display: block !important; }
   a { color: inherit; text-decoration: none; }
-  body { background: #fff; color: #000; }
+  :root { --ground: #fff; --sheet: #fff; --ink: #000; --soft: #000; }
 }

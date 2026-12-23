@@ -3,20 +3,6 @@ import { Info } from "@/components/viz"
 import { Unavailable } from "@/Shell"
 import { SOURCE_LABEL, STORAGE_STATE, n, type Source } from "@/lib/data"
 
-export function Spark({ values, color = "var(--series-1)", height = 28, labels }: { values: number[]; color?: string; height?: number; labels?: string[] }) {
-  const mx = Math.max(...values, 1)
-  const w = values.length * 4
-  const read = values.map((v, i) => (labels?.[i] ? `${labels[i]}: ${v}` : String(v))).join(", ")
-  return (
-    <svg viewBox={`0 0 ${w} ${height}`} className="block h-7 w-full" preserveAspectRatio="none" role="img">
-      <title>{read}</title>
-      {values.map((v, i) => (
-        <rect key={i} x={i * 4} y={height - Math.max((v / mx) * height, v ? 1.5 : 0.8)} width={3} height={Math.max((v / mx) * height, v ? 1.5 : 0.8)} fill={v ? color : "var(--grid)"} rx={0.5} />
-      ))}
-    </svg>
-  )
-}
-
 /** "+3 · previous 0", "−2 · previous 5", "no change · previous 4": the change with the previous value printed; both 0
  *  reads "none recorded in either window". No colour, no glyph: more is not better here. */
 export const deltaText = (current: number, previous: number) => {
@@ -24,35 +10,37 @@ export const deltaText = (current: number, previous: number) => {
   const diff = current - previous
   return `${diff === 0 ? "no change" : `${diff > 0 ? "+" : "−"}${n(Math.abs(diff))}`}\u00a0· previous ${n(previous)}`
 }
-/** A reading that was taken and found no entry: the storage vocabulary's "no entry" glyph and words, never a number and never the Unavailable block. */
+/** A reading that was taken and found no entry: the storage vocabulary's glyph and words, never a number and never the Unavailable block. */
 export function Quiet({ children }: { children: React.ReactNode }) {
-  return <span className="inline-flex items-center gap-1.5 font-mono text-[13px] text-bone"><span aria-hidden style={{ color: STORAGE_STATE.absent.tone }}>{STORAGE_STATE.absent.glyph}</span>{children}</span>
+  return <span className="inline-flex items-center gap-2"><span aria-hidden style={{ color: STORAGE_STATE.absent.tone }}>{STORAGE_STATE.absent.glyph}</span>{children}</span>
 }
 
 /** The "?" beside a label: the source first, then the rule. One component draws every "?" on the site. */
 export function Why({ label, tip, source }: { label: string; tip: string; source?: Source }) {
-  return <Info label={label}>{source && <div className="mb-1 font-mono text-[11px] text-bone-2">{SOURCE_LABEL[source]}</div>}{tip}</Info>
+  return <Info label={label}>{source && <div className="mb-1 text-soft">{SOURCE_LABEL[source]}</div>}{tip}</Info>
 }
 
-/** A wide tile: the figure and one short line on the left, its drawing on the right at a readable size with a legend.
- *  Anything longer than a line belongs in the "?". */
-export function KpiWide({ label, value, sub, tip, source, legend, to, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tip?: string; source?: Source; legend?: React.ReactNode; to?: string; children: React.ReactNode }) {
-  const figure = <>
-    <div className="num mt-1 font-display text-[40px] leading-none text-bone">{value}</div>
-    {sub && <div className="mt-1 font-mono text-[11px] leading-snug text-bone-3">{sub}</div>}
-  </>
+/** One figure printed on the surface: its name, the number, one short line. `to` makes the number a link. */
+function Figure({ label, tip, source, to, children }: { label: string; tip?: string; source?: Source; to?: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-4 rounded-sm border border-border bg-card p-4 sm:grid-cols-[minmax(0,200px)_1fr]">
-      <div>
-        <div className="label flex items-start justify-between gap-2"><span>{label}</span>{tip && <Why label={label} tip={tip} source={source} />}</div>
-        {to ? <MLink to={to} {...press} className="-mx-2 block rounded-[2px] px-2 pb-1 transition-colors hover:bg-secondary">{figure}</MLink> : figure}
-      </div>
-      <div className="min-w-0 self-center">{children}{legend && <div className="mt-1.5 font-mono text-[11px] leading-snug text-bone-3">{legend}</div>}</div>
+    <div className="lk-figure">
+      <div className="lk-figure-name"><span>{label}</span>{tip && <Why label={label} tip={tip} source={source} />}</div>
+      {to ? <MLink to={to} {...press} className="lk-figure-link">{children}</MLink> : children}
     </div>
   )
 }
 
-export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkColor, tip, to, source, asOf }: {
+/** One figure with its drawing beside it and a legend under the drawing. Anything longer than a line belongs in the "?". */
+export function KpiWide({ label, value, sub, tip, source, legend, to, children }: { label: string; value: React.ReactNode; sub?: React.ReactNode; tip?: string; source?: Source; legend?: React.ReactNode; to?: string; children: React.ReactNode }) {
+  return (
+    <div className="grid content-start gap-x-8 gap-y-3 py-5 sm:grid-cols-[minmax(0,220px)_1fr]">
+      <Figure label={label} tip={tip} source={source} to={to}><b className="num">{value}</b>{sub && <small>{sub}</small>}</Figure>
+      <div className="min-w-0 self-center">{children}{legend && <div className="mt-2 text-[14px] leading-snug text-soft">{legend}</div>}</div>
+    </div>
+  )
+}
+
+export function Kpi({ label, value, quiet, format = n, sub, delta, tip, to, source, asOf }: {
   label: string
   /** null means we could not take the reading; it never renders as 0. */
   value: number | null
@@ -61,44 +49,18 @@ export function Kpi({ label, value, quiet, format = n, sub, delta, spark, sparkC
   format?: (v: number) => React.ReactNode
   sub?: string
   delta?: { current: number; previous: number }
-  spark?: number[]
-  sparkColor?: string
   tip?: string
   to?: string
   source?: Source
   asOf?: string
-  /** named at the top of the "?" tooltip; never a line of its own on the tile */
-  /** accepted for call-site compatibility; there is no entrance animation to stagger. */
-  i?: number
 }) {
-  const head = (
-    <div className="label flex items-start justify-between gap-2">
-      <span>{label}</span>
-      {tip && <Why label={label} tip={tip} source={source} />}
-    </div>
-  )
-  const body = quiet ? (
-    <div className="mt-2"><Quiet>{quiet}</Quiet></div>
-  ) : value === null ? (
-    <div className="mt-2"><Unavailable why={sub} /></div>
-  ) : (
-    <>
-      <div className="num mt-1 font-display text-[44px] leading-none text-bone">{format(value)}</div>
-      {asOf && <div className="mt-1 font-mono text-[12px] text-bone-3">{asOf}</div>}
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-        {/* the one rule for "·": it ends a line and never starts one, so it travels with the text before it */}
-        {delta && <span className="font-mono text-[12px] text-bone-2">{deltaText(delta.current, delta.previous)}{sub && <span className="text-bone-3" aria-hidden>{"\u00a0·"}</span>}</span>}
-        {sub && <span className="font-mono text-[12px] text-bone-2">{sub}</span>}
-      </div>
-      {spark && <div className="mt-2"><Spark values={spark} color={sparkColor} /></div>}
-    </>
-  )
-  const cls = "flex flex-col rounded-sm border border-border bg-card p-3.5"
-  // only the figure is the link, as in KpiWide, so the "?" beside the label explains instead of navigating
   return (
-    <div className={to ? `${cls} transition-colors hover:border-bone-3` : cls}>
-      {head}
-      {to ? <MLink to={to} {...press} className="-mx-2 block rounded-[2px] px-2 pb-1 transition-colors hover:bg-secondary">{body}</MLink> : body}
-    </div>
+    <Figure label={label} tip={tip} source={source} to={to}>
+      {quiet ? <Quiet>{quiet}</Quiet> : value === null ? <Unavailable why={sub} /> : <>
+        <b className="num">{format(value)}</b>
+        {asOf && <small>{asOf}</small>}
+        {(delta || sub) && <small>{delta && deltaText(delta.current, delta.previous)}{delta && sub && "\u00a0· "}{sub}</small>}
+      </>}
+    </Figure>
   )
 }

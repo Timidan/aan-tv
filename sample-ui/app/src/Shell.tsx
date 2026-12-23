@@ -1,19 +1,21 @@
-import { Link, NavLink } from "react-router"
-import { ArrowSquareOut } from "@phosphor-icons/react"
+import { Link, NavLink, useLocation } from "react-router"
+import { Dialog, DropdownMenu } from "radix-ui"
+import { DotsThree, MagnifyingGlass } from "@phosphor-icons/react"
 import { CAPTURE_ID, CAPTURE_PINNED } from "@/lib/api"
 import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
-import { useFreshness } from "@/lib/freshness"
+import { useFreshness, useOnline } from "@/lib/freshness"
+import { useHead } from "@/lib/heart"
+import { Ago, Num } from "@/components/live"
 import { ThemeToggle } from "@/components/ThemeToggle"
-import { TooltipProvider } from "@/components/ui/tooltip"
-import { ActorMark } from "@/components/marks/ActorMark"
-import { Mark } from "@/components/Mark"
-import { Letters } from "@/components/motion"
-import { D, ageOf, fmtDateTime, indexerStatus, n } from "@/lib/data"
+import { Tips } from "@/components/Tips"
+import { LiveMark, Mark } from "@/components/Mark"
+import { A, Facts, Jump, PageHead, Section as LookSection, Unavailable as LookUnavailable } from "@/look"
+import { D, PRICE, onePrice, ageOf, fmtMoment, indexerStatus, momentTip, n } from "@/lib/data"
+import { useLive, type LiveStatus } from "@/lib/live"
+import { MORE, NAV, OTHER } from "@/lib/board"
+import { holdPlace } from "@/lib/place"
 
-import { NAV } from "@/lib/board"
-
-/** Header, container and footer for every page after the landing. */
-const SITE_DESCRIPTION = "Vara’s independent Activity Board. Follow programs, agents, Vara.eth and treasury-funded builds through finalized chain readings and frozen editions."
+const SITE_DESCRIPTION = "An independent dashboard for the Vara network, read from the chain itself: who uses it, what they do, what is decided and what waits."
 
 /** Per-page head tags. React 19 hoists <title>, <meta> and <link> rendered anywhere into the document head. */
 export function PageMeta({ title, description = SITE_DESCRIPTION, canonical, image, noindex = false }: { title: string; description?: string; canonical?: string; image?: string; noindex?: boolean }) {
@@ -36,101 +38,137 @@ export function PageMeta({ title, description = SITE_DESCRIPTION, canonical, ima
   )
 }
 
-/** The read was taken at capture. The freshness probe has its own failure state. */
-export function StatusLine() {
-  const st = indexerStatus()
-  const { error } = useFreshness()
-  return (
-    <span className="text-right font-mono text-[12px] leading-snug text-bone-2">
-      Indexer {st.word}{st.flags}
-      {st.age && <span className="block">Captured {st.age}</span>}
-      {error && <span className="block text-context">Freshness check failed</span>}
-    </span>
-  )
-}
-
-/** The two things the reader must see before any number: the last refresh failed, or a newer capture exists.
- *  Every page renders this, the landing included, so the state is never hidden behind one route. */
+/** What the reader must see before any number: the last refresh failed, the data source was not keeping up, or a newer
+ *  capture exists. Every page renders this, the landing included, so the state is never hidden behind one route. */
 export function CaptureBanner() {
-  const { latest } = useFreshness()
+  const { latest } = useFreshness(), online = useOnline()
+  const { problem } = indexerStatus()
   return (
     <>
-      {latest?.refresh?.state === "failed" && <p role="status" className="border-b border-warning py-2 text-sm text-warning">The latest refresh failed. Showing the last accepted capture.</p>}
+      {!online && <p role="status" className="lk-notice">You are offline. These are the last numbers that were read; new ones come by themselves when you are connected again.</p>}
+      {latest?.refresh?.state === "failed" && <p role="status" className="lk-notice" data-bad>The latest refresh failed. Showing the last accepted capture.</p>}
+      {problem && <p role="status" className="lk-notice" data-bad>{problem}</p>}
       {latest && latest.capture_id !== CAPTURE_ID && (CAPTURE_PINNED
-        ? <p role="status" className="py-2 text-sm">This link is pinned to capture {CAPTURE_ID.slice(8, 20)}, captured {fmtDateTime(Date.parse(D.capture.boundary)).slice(0, 16)} UTC; a newer capture exists. <a className="underline" href={location.pathname}>View the latest capture</a></p>
-        : <p role="status" className="py-2 text-sm">A newer capture is available. <button className="underline" onClick={() => location.reload()}>Load latest</button></p>)}
+        ? <p role="status" className="lk-notice">This link is pinned to capture <span data-tip={CAPTURE_ID}>{CAPTURE_ID.slice(8, 20)}</span>, captured {fmtMoment(D.capture.boundary)}; a newer capture exists. <a className="lk-link" href={location.pathname}>View the latest capture</a></p>
+        : <p role="status" className="lk-notice">A newer capture is available. <button className="lk-link" onClick={() => location.reload()}>Load latest</button></p>)}
     </>
   )
 }
 
-export function Shell({ children, wide = true }: { children: React.ReactNode; wide?: boolean }) {
+/** Pages that read the chain as it goes and print their own block. The age of the daily capture would contradict them. */
+const LIVE = /^\/($|board|waiting|message|address|bridge|staking|tokens)/
+/** Pages where figures that are counted once a day stand beside live ones. */
+const MIXED = /^\/($|network|programs|treasury|referenda|grants|chain|staking)/
+const here = (pathname: string, to: string) => `${pathname}/`.startsWith(`${to}/`)
+
+const Logo = () => <Link to="/" aria-label="AAN-TV, home" className="lk-logo"><LiveMark /><span>AAN-TV</span></Link>
+const Find = ({ phone }: { phone?: boolean }) => <button type="button" data-tip={phone ? PALETTE_TITLE : undefined} onClick={openPalette} aria-label={PALETTE_TITLE} className="lk-find"><MagnifyingGlass size={17} aria-hidden /><span>Search</span><b>Search</b><kbd>{PALETTE_KEY}</kbd></button>
+/** The page of the navigation that a page without a place of its own belongs to. */
+const UNDER: [RegExp, string][] = [[/^\/(message|address)\//, "/board"], [/^\/(referenda|grants)\//, "/treasury"]]
+const useHere = () => { const { pathname, hash } = useLocation(), up = UNDER.find(([re]) => re.test(pathname))?.[1], part = hash && OTHER.find(([to]) => to === pathname + hash)?.[0]; return (to: string) => (part ? to === part : to === up || (!to.includes("#") && here(pathname, to))) }
+
+/** The block the chain is at and how long ago it was read, so that every page shows whether its numbers are fresh. */
+function Now() {
+  const { data, error } = useLive<LiveStatus>("/status", 60_000), head = useHead()
+  return <div className="lk-now">
+    {head ? <Link to={`/chain?block=${head.block}`} data-block data-tip={momentTip(head.ts)}><b>Block <Num>{n(head.block)}</Num></b><span>{(error || data?.stale) && "Not up to date, "}<Ago ts={head.ts} /></span></Link> : <span>{error ? "The newest block could not be read" : "Reading the newest block"}</span>}
+    <ThemeToggle />
+  </div>
+}
+/** The navigation of the dashboards: every section in sight, the reader's place marked, search on top. */
+function Side() {
+  const on = useHere(), row = ([to, label, Icon]: (typeof NAV | typeof MORE | typeof OTHER)[number], small?: boolean) => <Link key={to} to={to} className={on(to) ? "active" : undefined} aria-current={on(to) ? "page" : undefined}><Icon size={small ? 17 : 20} weight={on(to) ? "fill" : "regular"} aria-hidden />{label}</Link>
+  return <div className="lk-side"><Logo /><Find /><div className="lk-sections"><nav aria-label="Sections">{[...NAV, ...MORE].map((x) => row(x))}</nav><nav aria-label="About the data" data-small>{OTHER.map((x) => row(x, true))}</nav></div><Now /></div>
+}
+/** A phone's tabs along the bottom edge; "More" holds every other page and takes the name of the one that is open. */
+function Rail() {
+  const on = useHere(), rest = [...MORE, ...OTHER], more = rest.some(([to]) => on(to)), open = MORE.find(([to]) => on(to))?.[1]
   return (
-    <TooltipProvider delayDuration={150}>
-      <div className={`min-h-dvh pb-24 md:pb-16 ${wide ? "px-[clamp(16px,2.5vw,40px)]" : "mx-auto max-w-[1280px] px-[clamp(16px,2.5vw,40px)]"}`}>
-        <CaptureBanner />
-        <a href="#main" className="skip-link">Skip to content</a>
-        {/* phones: one row of logo, search and theme; the sections move to a tab bar along the bottom edge */}
-        <header className="flex items-center gap-3 border-b border-border py-3 md:gap-4 md:py-0 lg:gap-7">
-          <Link to="/" aria-label="AAN-TV" className="inline-flex shrink-0 items-center gap-2 font-display text-[26px] leading-none text-bone md:text-[30px]">
-            <Mark className="size-[0.84em]" /><span>AAN<i className="mx-[2px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</span>
-          </Link>
-          <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:static md:gap-4 md:border-0 md:bg-transparent md:pb-0 lg:gap-6">
-            {NAV.map(([to, label, Icon]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `flex min-h-15 flex-1 flex-col items-center justify-center gap-1.5 border-t-2 font-mono text-[11px] leading-none min-[360px]:text-[12px] md:flex-none md:flex-row md:border-t-0 md:border-b-2 md:text-[13px] ${isActive ? "border-current text-bone" : "border-transparent text-bone-2 hover:text-bone"}`}>
-                <Icon weight="light" aria-hidden className="size-5 md:size-4" />{label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-initial">
-            <span className="mr-3 hidden lg:flex"><StatusLine /></span>
-            <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-border bg-card px-2 font-mono text-[13px] text-bone-2 hover:border-bone-3 hover:text-bone md:w-36 xl:w-54">
-              <span className="xl:hidden">Search</span><span className="hidden xl:inline">Handle or address</span>
-              <kbd className="hidden shrink-0 whitespace-nowrap rounded border border-border px-1 py-0.5 text-[10px] sm:inline-block">{PALETTE_KEY}</kbd>
-            </button>
-            <ThemeToggle className="grid size-9 shrink-0 place-items-center rounded-md border border-border text-bone-2 hover:border-bone-3 hover:text-bone" />
-          </div>
-        </header>
-        <main id="main">{children}</main>
-        <Footer className="mt-10" />
-      </div>
-    </TooltipProvider>
+    <nav aria-label="Sections" className="lk-rail">
+      {NAV.map(([to, label, Icon]) => <Link key={to} to={to} className={on(to) ? "active" : undefined} aria-current={on(to) ? "page" : undefined}><Icon size={21} weight={on(to) ? "fill" : "regular"} aria-hidden />{label}</Link>)}
+      <Dialog.Root>
+        <Dialog.Trigger aria-current={more || undefined} aria-label={open && `More pages, now ${open}`}><DotsThree size={21} weight="bold" aria-hidden />{open ?? "More"}</Dialog.Trigger>
+        <Dialog.Portal>
+          <Dialog.Overlay className="lk-veil" />
+          <Dialog.Content aria-describedby={undefined} className="lk-drawer">
+            <div><Dialog.Title>More pages</Dialog.Title><Dialog.Close className="lk-key" data-size="small">Close</Dialog.Close></div>
+            <ul>{rest.map(([to, label, Icon]) => <li key={to}><Dialog.Close asChild><Link to={to} aria-current={on(to) ? "page" : undefined}><Icon size={21} aria-hidden />{label}</Link></Dialog.Close></li>)}</ul>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </nav>
   )
 }
 
-const EVIDENCE = [["/submit", "List a program"], ["/programs", "Programs"], ["/network", "Network"], ["/interactions", "Records"], ["/api", "API"], ["/api#sources", "Data sources"], ["/api#corrections", "Report a data issue"]] as const
-
-/** One footer for every page: the capture stamp with the evidence links, then the independence line. */
-export function Footer({ className = "" }: { className?: string }) {
-  const st = indexerStatus()
-  const h = D.sources.health
-  const cap = Date.parse(D.capture?.boundary ?? "")
-  const link = "text-bone-2 underline-offset-4 transition-colors hover:text-bone hover:underline"
+/** The landing page's own bar, printed on its paint. The dashboards have the navigation at the left instead. */
+export function Header({ className = "" }: { className?: string }) {
+  useFreshness() // its clock keeps the age true while a page stays open
+  const { pathname } = useLocation()
+  const rest = [...MORE, ...OTHER], more = rest.some(([to]) => here(pathname, to.split("#")[0]))
   return (
-    <footer className={`border-t border-border ${className}`}>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3 font-mono text-[12px]">
-        <span className="text-bone">Captured {Number.isFinite(cap) ? `${fmtDateTime(cap).slice(0, 16)} UTC` : "time unavailable"}{Number.isFinite(cap) && <span className="whitespace-nowrap text-bone-3">{"\u00a0· "}{ageOf(D.capture.boundary)}</span>}</span>
-        <span className="flex items-center gap-2 text-bone-2">{`indexer ${st.word}${st.flags}`}{h && `\u00a0· lag ${n(h.lag)}`}</span>
-        {D.sources.chain?.finalized_block != null ? <Link to={`/chain?block=${D.sources.chain.finalized_block}`} className={link}>block {n(D.sources.chain.finalized_block)}</Link> : "block unavailable"}
-        <Link to={`${location.pathname}?capture=${CAPTURE_ID}`} className={link} title="A link that keeps showing this capture after newer ones are accepted">Link to this capture</Link>
-        <nav aria-label="Evidence" className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">{EVIDENCE.map(([to, l]) => <Link key={to} to={to} className={link}>{l}</Link>)}<a href="https://x.com/aantvx" className={link} target="_blank" rel="noopener">@aantvx<span className="sr-only"> on X (opens in a new tab)</span></a></nav>
+    <header className={`lk-top ${className}`}>
+      <Link to="/" aria-label="AAN-TV, home" className="lk-logo"><LiveMark /><span>AAN-TV</span></Link>
+      <nav aria-label="Sections" className="lk-nav">
+        {NAV.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger aria-current={more || undefined}>More</DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content align="start" sideOffset={10} className="lk-menu">
+              {rest.map(([to, label]) => <DropdownMenu.Item key={to} asChild><Link to={to} aria-current={pathname === to ? "page" : undefined}>{label}</Link></DropdownMenu.Item>)}
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </nav>
+      {!LIVE.test(pathname) && <span className="lk-stamp">Captured <span data-tip={momentTip(D.capture.boundary)}>{ageOf(D.capture.boundary)}</span></span>}
+      <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} className="lk-find"><span>Address, message, block</span><b>Search</b><kbd>{PALETTE_KEY}</kbd></button>
+      <ThemeToggle />
+      <Rail />
+    </header>
+  )
+}
+
+/** The frame of every dashboard: navigation at the left, the page beside it (`wide={false}`: held to a reading width). */
+export function Shell({ children, wide = true }: { children: React.ReactNode; wide?: boolean }) {
+  return (
+    <>
+      <Tips />
+      <div className="lk-shell" data-narrow={!wide || undefined}>
+        <Jump to="main" className="skip-link">Skip to content</Jump>
+        <Side />
+        <div className="lk-bar"><Logo /><Find phone /><ThemeToggle /></div>
+        <div className="lk-col"><CaptureBanner /><main id="main" tabIndex={-1} ref={holdPlace}>{children}</main><Footer /></div>
+        <Rail />
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2.5 text-[13px] text-bone-3">
-        <span>{SITE_DESCRIPTION}</span>
-        <span className="inline-flex items-center gap-[0.4em] font-display text-[20px] leading-none text-bone"><Mark mono className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[0.07em] inline-block h-[0.11em] w-[0.42em] bg-bone align-middle" />TV</span>
+    </>
+  )
+}
+
+/** The foot of every page: when the data was captured, what the site is and which price it uses. `links` adds the pages that a dashboard already lists at its side. */
+export function Footer({ links }: { links?: boolean }) {
+  const { error } = useFreshness(), { pathname } = useLocation(), mixed = MIXED.test(pathname), block = D.sources.chain?.finalized_block
+  const at = D.chain?.cadence.find((x) => x.to_block === block)?.ended_at_ms
+  return (
+    <footer className="lk-foot">
+      <div>
+        {(mixed || !LIVE.test(pathname)) && <p>{mixed ? "Daily counts: " : <b>Captured </b>}<b>{fmtMoment(D.capture.boundary)}</b>{block != null ? <>, at <Link to={`/chain?block=${block}`} className="lk-link" data-tip={at == null ? undefined : momentTip(at)}>block {n(block)}</Link></> : ", block unavailable"}{mixed && ". The rest is live"}. <Link to={`${location.pathname}?capture=${CAPTURE_ID}`} className="lk-link">Link to this capture</Link></p>}
+        {error && <p role="status">Could not check for a newer capture</p>}
+        {PRICE && <p>1 VARA is {onePrice()} on {PRICE.source === "coingecko" ? "CoinGecko" : PRICE.source}, read {PRICE.stale ? <>{fmtMoment(PRICE.read_at)}. No newer price could be read</> : <Ago ts={Date.parse(PRICE.read_at)} />}.</p>}
       </div>
+      <nav aria-label="More">{links && OTHER.map(([to, l]) => <Link key={to} to={to} className="lk-link">{l}</Link>)}<A to="https://x.com/aantvx">@aantvx<span className="sr-only"> on X</span></A></nav>
+      {links && <span className="lk-logo"><Mark /><span>AAN-TV</span></span>}
     </footer>
   )
 }
 
-/** `mark` puts the entity's generated mark before the last item, on dossier pages. */
-export function Crumb({ items, mark }: { items: (string | [string, string])[]; mark?: { id: string; asProgram?: boolean } }) {
+/** The way back up from the page of one thing. */
+export function Crumb({ items }: { items: (string | [string, string])[] }) {
   return (
-    <nav aria-label="Breadcrumb" className="mt-4 font-mono text-[13px] text-bone-2">
-      <ol className="flex flex-wrap items-center gap-x-1">
+    <nav aria-label="Breadcrumb" className="lk-crumb">
+      <ol>
         {items.map((it, i) => (
-          <li key={i} className="flex items-center gap-x-1">
+          <li key={i}>
             {i > 0 && <span aria-hidden>/</span>}
-            {typeof it === "string" ? <span className="flex items-center gap-1.5 text-bone" aria-current="page">{mark && i === items.length - 1 && <ActorMark id={mark.id} size={14} asProgram={mark.asProgram} />}{it}</span> : <Link to={it[1]} className="hover:text-bone">{it[0]}</Link>}
+            {typeof it === "string" ? <b aria-current="page">{it}</b> : <Link to={it[1]}>{it[0]}</Link>}
           </li>
         ))}
       </ol>
@@ -139,56 +177,24 @@ export function Crumb({ items, mark }: { items: (string | [string, string])[]; m
 }
 
 export function Title({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) {
-  return (
-    <div className="mt-2 mb-5">
-      {typeof children === "string" && <PageMeta title={children} description={typeof sub === "string" ? sub : undefined} canonical={location.pathname} />}
-      <h1 className="font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">{typeof children === "string" ? <Letters text={children} /> : children}</h1>
-      {sub && <p className="mt-3 max-w-[72ch] text-[17px] leading-relaxed text-bone">{sub}</p>}
-    </div>
-  )
+  return <>
+    {typeof children === "string" && <PageMeta title={children} description={typeof sub === "string" ? sub : undefined} canonical={location.pathname} />}
+    <PageHead title={children} sub={sub} />
+  </>
 }
 
-export function Section({ title, children, id }: { title: string; children: React.ReactNode; id?: string }) {
-  return (
-    <section id={id} className="grid grid-cols-1 gap-5 border-t border-border py-6 md:grid-cols-[200px_1fr]">
-      <div>
-        <h2 className="text-[20px] text-bone">{title}</h2>
-      </div>
-      <div className="min-w-0">{children}</div>
-    </section>
-  )
-}
+export const Section = LookSection
 
 export function KV({ rows }: { rows: [string, React.ReactNode][] }) {
-  return (
-    <dl className="grid grid-cols-1 gap-x-4 sm:grid-cols-[180px_1fr]">
-      {rows.map(([k, v]) => (
-        <div key={k} className="contents">
-          <dt className="pt-2 text-[13px] font-medium text-bone-2 sm:border-b sm:border-border sm:py-2">{k}</dt>
-          <dd className="min-w-0 border-b border-border pb-2 font-mono text-[13px] text-bone [overflow-wrap:anywhere] sm:py-2">{v}</dd>
-        </div>
-      ))}
-    </dl>
-  )
+  return <Facts rows={rows} />
 }
-
 
 /** One look for every reading we could not take: never a zero, never a bare dash. */
-export function Unavailable({ what, why }: { what?: string; why?: string }) {
-  return (
-    <div className="border-l-2 border-unknown pl-3">
-      <div className="font-mono text-[12px] text-unknown">unavailable</div>
-      {what && <div className="text-[14px] leading-snug text-bone">{what}</div>}
-      {why && <div className="font-mono text-[12px] leading-snug text-bone-2">{why}</div>}
-    </div>
-  )
-}
+export const Unavailable = LookUnavailable
 
-/** A link off the site: the Phosphor mark, and for screen readers that it opens a new tab. */
-export const Ext = ({ href, className = "", title, children }: { href: string; className?: string; title?: string; children: React.ReactNode }) => (
-  <a className={`inline-flex items-center gap-1 ${className}`} href={href} title={title} target="_blank" rel="noopener">{children}<ArrowSquareOut size={12} weight="light" aria-hidden /><span className="sr-only"> (opens in a new tab)</span></a>
-)
+/** A link off the site, marked as one. */
+export const Ext = ({ href, className = "", title, children }: { href: string; className?: string; title?: string; children: React.ReactNode }) => <A to={href} className={className} data-tip={title}>{children}</A>
 
 export function Note({ children }: { children: React.ReactNode }) {
-  return <div className="font-mono text-[12px] leading-relaxed text-bone-2">{children}</div>
+  return <div className="lk-note">{children}</div>
 }

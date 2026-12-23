@@ -1,347 +1,177 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useState } from "react"
 import { Link, useNavigate } from "react-router"
-import { Bank, CalendarBlank, ChartBar, Cube, Hourglass, Robot } from "@phosphor-icons/react"
-import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
-import { Ext, PageMeta, Shell, Unavailable } from "@/Shell"
-import { DayBars, Figures, Panel, RowBars, Segmented, type Figure } from "@/components/analytics"
-import { ActorMark } from "@/components/marks/ActorMark"
-import { ListSkeleton, Skel } from "@/components/skeleton"
-import { QuietState } from "@/components/quiet"
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { CompositionBar, Info, Row, TICK, dateRef } from "@/components/viz"
+import { PageMeta, Shell } from "@/Shell"
+import { Moment } from "@/components/live"
+import { headline } from "@/components/vara"
+import { Party } from "@/components/between"
+import { OverTime } from "@/components/over-time"
+import { A, Choice, Columns, Facts, Figure, Fold, Meter, PageHead, Panel, Skeleton, Table, Unavailable, Zero } from "@/look"
 import { CAPTURE_ID, explorerUrl, useExplorer, useJson } from "@/lib/api"
-import { deltaText } from "@/components/kpi"
-import { Bars } from "@/pages/detail"
-import { S, STORAGE_PARTS, W, fmtDay, kindOf, n, plural, programPath, programs, storageCounts } from "@/lib/data"
-import { subscan, varaExplorer } from "@/lib/vara"
-
-/* The daily edition. One per accepted capture, published the morning after the day it reports: what the record holds
-   for that day, what changed since the previous edition, and where every figure came from. Core writes each edition
-   once, when its capture is accepted, and stores it with the capture; this page only shows what was stored, so an
-   edition is never edited after it is published. A read that failed is shown as unavailable, never as a quiet zero.
-
-   The page is laid out as a briefing: the editions to switch between, the day's figures, the day drawn hour by hour
-   beside the gap it sits in, the three front-page calls, then the detail behind tabs. */
+import { HOURS, S, W, fmtDay, fmtMoment, momentTip, n, plural, programPath, programs, storageCounts, daysIn } from "@/lib/data"
+import { useLive, type Deeds } from "@/lib/live"
+import { longDay } from "@/pages/programs/heads"
+import { Block, Exact } from "./treasury/parts"
+import { dayHead, plainLine } from "./treasury/say"
 
 export type DaySummary = { day: string; messages: number; by_hour: number[]; distinct_senders: number; distinct_recipients: number; by_kind: Record<string, number>; recipients: { id: string; messages: number; senders: number }[]; senders: { id: string; messages: number; recipients: number }[] }
-type Line = { title: string; detail: string; id?: string; program?: boolean; href?: string }
-type Gap = { from: string; to: string; days: number }
-export type Reading = { label: string; value: string; change: string | null; deadline: string | null; href: string | null }
-export type Edition = {
+type Line = { title: string; detail: string; id?: string; program?: boolean; href?: string; deadline?: string | null }
+type Reading = { label: string; value: string; change: string | null; deadline: string | null; href: string | null }
+type Edition = {
   method: string; number: number; captured_at: string; day: string; title: string; lede: string
   predecessor: { capture_id: string; captured_at: string } | null
   hours: number[] | null
   on_day: { quiet: boolean; recipients: { id: string; handle: string; messages: number }[]; announcements: Line[]; reviews: Line[]; registrations: Line[] }
   since: null | { quiet: boolean; range: string; stats: { label: string; value: number; href: string }[]; programs: Line[]; wallets: Line[]; reviews: Line[]; announcements: Line[]; accounts: Line[]; counts: Line[]; footer: string }
   state: { coverage_start: string; coverage_end: string; finalized_block: number }
-  // method edition-2 onwards; earlier editions were stored without these
+  // editions stored by the first method lack what follows
   check?: { checked_at: string; next_check_at: string }
-  silence?: null | { days: number; since: string; rank: number; of: number; earlier: Gap[] }
+  silence?: null | { days: number; since: string; rank: number; of: number; earlier: { from: string; to: string; days: number }[] }
   wake?: null | { days: number; ts: string; sender: { id: string; handle: string }; program: { id: string; handle: string } | null; href: string }
   readings?: Reading[]
   archive?: null | { date: string; rule: "same-date" | "busiest"; title: string; detail: string; href: string }
-  // the three front-page calls; editions stored before them are given calls built from their readings and lede
   calls?: { treasury: Line[]; chain: Line[]; agents: Line[] }
 }
+type List = { items: { capture_id: string; number: number; day: string; title: string; captured_at: string }[] }
 
-const isTreasury = (r: Reading) => r.label.startsWith("Referendum") || r.label.startsWith("Treasury")
-const asLine = (r: Reading): Line => ({ title: r.label, detail: readingDetail(r), href: r.href ?? undefined })
-/** The stored calls, or for an older edition the nearest equivalent from what it did store. */
-function callsOf(e: Edition): NonNullable<Edition["calls"]> {
-  if (e.calls) return e.calls
-  const readings = e.readings ?? []
-  const agents: Line[] = []
-  if (e.wake) agents.push({ title: `First message in ${n(e.wake.days)} days`, detail: `${e.wake.sender.handle} to ${e.wake.program?.handle ?? "a program"}`, href: e.wake.href })
-  if (e.silence) agents.push({ title: `No message for ${n(e.silence.days)} days`, detail: silenceContext(e.silence) })
-  if (!agents.length) agents.push(...e.on_day.recipients.slice(0, 3).map((r) => ({ title: r.handle, detail: `${n(r.messages)} messages received`, id: r.id, program: true, href: programPath(r.id) ?? undefined })))
-  return { treasury: readings.filter(isTreasury).map(asLine), chain: readings.filter((r) => !isTreasury(r)).map(asLine), agents }
-}
-const CALLS = [["treasury", "Treasury and OpenGov", "/treasury", Bank], ["chain", "Chain and Vara.eth", "/chain", Cube], ["agents", "Agent Network", "/network", Robot]] as const
+const readingLine = (r: Reading): Line => ({ title: r.label, deadline: r.deadline, detail: [r.value, r.change, r.deadline && `closes about ${fmtDay(r.deadline.slice(0, 10), true)}`].filter(Boolean).join(" · "), href: r.href ?? undefined })
+const records = (kind: string, day: string) => `/interactions?kind=${kind}&day=${day}#search`
 
-const span = (g: Gap) => `${fmtDay(g.from)} to ${fmtDay(g.to)}`
-/** The current gap against the season's earlier ones, by their dates: the day counts stay in the lede, measured one way. */
-function silenceContext(s: NonNullable<Edition["silence"]>) {
-  const longer = s.earlier.slice(0, s.rank - 1)
-  if (!longer.length) return "No gap this season has run longer."
-  if (longer.length === 1) return `Only one gap this season ran longer, ${span(longer[0]!)}, and it ended with new messages.`
-  return `${n(longer.length)} gaps this season ran longer, the longest ${span(longer[0]!)}; each ended with new messages.`
-}
-const readingDetail = (r: Reading) => [r.value, r.change, r.deadline && `decision closes about ${fmtDay(r.deadline.slice(0, 10))}`].filter(Boolean).join(" · ")
-type Editions = { items: { capture_id: string; number: number; day: string; title: string; captured_at: string }[] }
-const stamp = (iso: string) => `${fmtDay(iso.slice(0, 10), true)} ${iso.slice(11, 16)} UTC`
-const li = "flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5 text-[14px]"
-const link = "hover:text-bone hover:underline"
-const hh = (h: number) => String(h).padStart(2, "0")
-const hour = (h: number) => `${hh(h)}:00–${hh(h + 1)}:00`
-const HOURS = Array.from({ length: 24 }, (_, h) => hour(h))
-
-/** Stored lines as written at generation: an actor mark when the line names one, a link when it had one. */
-function Lines({ rows, label, info, empty, className = "mt-1" }: { rows: Line[]; label?: string; info?: ReactNode; empty?: ReactNode; className?: string }) {
-  if (!rows.length && !empty) return null
-  return <div className={label ? "mt-4 first:mt-0" : "mt-3 first:mt-0"}>
-    {label && <div className="label flex items-center gap-1">{label}{info && <Info label={label}>{info}</Info>}</div>}
-    {rows.length ? <ul className={`${className} divide-y divide-border`}>{rows.map((x, k) => <li key={`${x.id ?? ""}-${k}`} className={li}>
-      {x.id && <ActorMark id={x.id} size={18} asProgram={x.program} />}
-      {x.href ? <Link className="text-bone hover:underline" to={x.href}>{x.title}</Link> : <span className="text-bone">{x.title}</span>}
-      <span className="font-mono text-[12px] text-bone-2">{x.detail}</span>
-    </li>)}</ul> : empty}
-  </div>
+/** Lines as they were stored, each with its own mark and link. */
+function Lines({ rows, name }: { rows: Line[]; name?: string }) {
+  if (!rows.length) return null
+  return <div>{name && <h3 className="mb-1 text-[15px] font-bold">{name}</h3>}<ul className="tr-words">{rows.map((x, i) => <li key={i} className="flex flex-wrap items-center justify-between gap-x-4">
+    {x.id ? <Link className="hover:underline underline-offset-4" to={x.href ?? `/${x.program ? "programs" : "agents"}/${x.id}`}><Party id={x.id as `0x${string}`} asProgram={x.program} /></Link> : x.href ? <Link className="lk-link" to={x.href}>{headline(x.title)}</Link> : <span>{headline(x.title)}</span>}
+    <span className="text-soft" data-tip={x.deadline?.includes("T") ? `Estimated ${momentTip(x.deadline)}` : undefined}>{headline(plainLine(x.detail))}</span>
+  </li>)}</ul></div>
 }
 
-/** Every edition in one row; each is a full page load, because a capture is read whole at start. */
-function EditionStrip({ items, loading, error }: { items: Editions["items"]; loading: boolean; error: string | null }) {
-  const current = useRef<HTMLAnchorElement>(null)
-  useEffect(() => { current.current?.scrollIntoView({ inline: "center", block: "nearest" }) }, [items.length])
-  if (loading) return <Skel className="mt-3 h-9 w-full" />
-  if (error) return <div className="mt-3"><Unavailable what="The list of editions" why={error} /></div>
-  if (items.length <= 1) return null
+/** What happened, in sentences made of the stored figures. */
+function Story({ e, messages }: { e: Edition; messages: number | null }) {
+  const now = W.current.interactions, was = W.previous.interactions, w = e.wake, top = e.on_day.recipients[0], lives = programs.length - storageCounts.failed
   return (
-    <nav id="earlier" aria-label="Editions" className="mt-2 flex items-stretch gap-2 border-b border-border py-1.5">
-      <span className="label flex shrink-0 items-center gap-1.5"><CalendarBlank size={14} weight="light" aria-hidden />{plural(items.length, "edition")}</span>
-      <ol className="no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
-        {items.map((c) => {
-          const on = c.capture_id === CAPTURE_ID
-          const body = <><span className="num opacity-70">{n(c.number)}</span>{fmtDay(c.day)}</>
-          const cls = "flex h-9 sm:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2 font-mono text-[12px]"
-          return <li key={c.capture_id}>
-            {on ? <a ref={current} aria-current="page" href={`/editions?capture=${c.capture_id}`} title={c.title} className={`${cls} border-bone bg-bone text-background`}>{body}</a>
-              : <a href={`/editions?capture=${c.capture_id}`} title={c.title} className={`${cls} border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone`}>{body}</a>}
-          </li>
-        })}
-      </ol>
-    </nav>
-  )
-}
-
-type Mode = "day" | "14d" | "season"
-const MODES = [["day", "Hourly"], ["14d", "14 days"], ["season", "Season"]] as const
-const AXIS = { tickLine: false, tick: TICK } as const
-
-/** The day's messages hour by hour, or the day placed in the 14 days and the season around it. */
-function Activity({ e }: { e: Edition }) {
-  const navigate = useNavigate()
-  const [mode, setMode] = useState<Mode>(e.hours?.some(Boolean) ? "day" : "season")
-  const at = S.findIndex((r) => r.date === e.day)
-  const days = mode === "season" ? S : at < 0 ? [] : S.slice(Math.max(0, at - 13), at + 1)
-  const hours = e.hours ?? []
-  const total = mode === "day" ? hours.reduce((a, v) => a + v, 0) : days.reduce((a, r) => a + r.interactions, 0)
-  const peak = Math.max(0, ...hours), peakAt = hours.indexOf(peak)
-  const data = mode === "day" ? hours.map((v, h) => ({ x: hh(h), v, partial: false })) : days.map((r) => ({ x: r.date, v: r.interactions, partial: r.partial }))
-  return (
-    <Panel title="Messages" icon={ChartBar} controls={<Segmented label="Chart range" value={mode} onChange={setMode} options={MODES} />}
-      info={<>All indexed messages, including those to the coordination program. Hourly and 14-day views end on the edition date. The season includes the partial capture day, shown lighter. A short bar marks even one message. Select a date to open its records.</>}>
-      {mode === "day" && !e.hours ? <Unavailable what="Messages through the day" why="the day's summary was not stored with this edition" /> : !data.length ? <Unavailable what="Daily messages" why="no daily readings for this period" /> : <>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="num font-display text-[28px] leading-none text-bone">{n(total)}</span>
-          <span className="font-mono text-[12px] text-bone-2">{mode === "day" ? `on ${fmtDay(e.day, true)}${peak > 0 ? ` · busiest hour ${hour(peakAt)}, ${n(peak)}` : ""}` : `${fmtDay(days[0]!.date)} to ${fmtDay(days.at(-1)!.date, true)}`}</span>
-        </div>
-        <ChartContainer config={{ v: { label: "Messages", color: "var(--series-1)" } }} className={`mt-2 h-[180px] w-full sm:h-[204px] ${mode === "day" ? "" : "cursor-pointer"}`}>
-          {/* Let the pointer position update in the same frame as a fast tap or click. */}
-          <BarChart data={data} throttledEvents="all" barCategoryGap={mode === "season" ? 0 : "16%"} margin={{ left: 0, right: 8, top: 20, bottom: 0 }} onClick={(s) => { if (mode !== "day" && s.activeLabel) navigate(`/interactions?kind=interaction&day=${s.activeLabel}#search`) }}>
-            <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />
-            <XAxis dataKey="x" {...AXIS} axisLine={{ stroke: "var(--axis)" }} minTickGap={mode === "day" ? 12 : 40} interval={mode === "day" ? 2 : "preserveStartEnd"} tickFormatter={(v) => (mode === "day" ? String(v) : fmtDay(String(v)))} />
-            <YAxis width={46} allowDecimals={false} domain={total ? [0, "auto"] : [0, 1]} {...AXIS} axisLine={false} tickFormatter={(v) => n(v)} />
-            <ChartTooltip isAnimationActive={false} cursor={{ fill: "var(--grid)", fillOpacity: 0.6 }} content={
-              <ChartTooltipContent labelFormatter={(v) => (mode === "day" ? `${hour(Number(v))} UTC` : fmtDay(String(v), true))} formatter={(v, _n, item) => (
-                <div className="grid w-full gap-0.5">
-                  <Row color="var(--series-1)" name="Messages" value={n(Number(v))} />
-                  {(item?.payload as { partial?: boolean } | undefined)?.partial && <div className="font-mono text-[11px] text-bone-2">partial day</div>}
-                  {mode !== "day" && <div className="font-mono text-[11px] text-bone-2">Open daily records</div>}
-                </div>
-              )} />
-            } />
-            <Bar dataKey="v" minPointSize={v => v && v > 0 ? 3 : 0} isAnimationActive={false}>{data.map((r) => <Cell key={r.x} fill="var(--series-1)" fillOpacity={r.partial ? 0.4 : mode === "day" && r.v === peak && peak > 0 ? 1 : mode === "day" ? 0.7 : 1} />)}</Bar>
-            {mode !== "day" && at >= 0 && dateRef({ x1: e.day, label: fmtDay(e.day) })}
-          </BarChart>
-        </ChartContainer>
-        {total === 0 && <div className="mt-1 font-mono text-[12px] text-bone-2">{mode === "day" ? "No messages that day." : "No messages in these days."}</div>}
-      </>}
+    <Panel title="The day" about="Each completed day has its own edition, kept as first published." span={7}>
+      <div className="lk-figures">
+        <Figure name="Messages that day" to={messages === null ? undefined : records("interaction", e.day)}>{messages === null ? "Not stored" : n(messages)}</Figure>
+        <Figure name="Messages in 14 days" to="/interactions?kind=interaction&period=current" note={`${now === was ? n(now) : was ? n(was) : "none"} in the 14 before`}>{n(now)}</Figure>
+        <Figure name="Programs still running" to={lives > 0 ? "/agents?of=programs&filter=active#list" : undefined}>{lives > 0 ? n(storageCounts.active) : "Not read"}{lives > 0 && <i>of the season’s {n(lives)}</i>}</Figure>
+      </div>
+      <ul className="tr-words mt-6">
+        {w && <li>On <Moment ts={w.ts}>{longDay(w.ts)}</Moment> <Link className="lk-link" to={w.href}>{w.sender.handle} wrote to {w.program?.handle ?? "a program"}</Link>. It was the first message in {plural(w.days, "day")}.</li>}
+        {top && <li>Most messages went to <Link className="lk-link" to={programPath(top.id) ?? `/programs/${top.id}`}>{top.handle}</Link>, {n(top.messages)}{messages ? ` of ${n(messages)}` : ""}.</li>}
+        {e.archive && <li>{e.archive.rule === "same-date" ? "Earlier this season, on " : "The busiest day so far, "}<Link className="lk-link" to={e.archive.href}>{longDay(e.archive.date)}</Link>: {plainLine(e.archive.detail)}.</li>}
+        {e.predecessor && e.since?.quiet && <li>Nothing else changed since the edition before.</li>}
+      </ul>
     </Panel>
   )
 }
 
-/** The gap the edition sits in, on one scale with the season's longest earlier gaps; or the message that ended a gap;
- *  or, on a day with traffic, what kinds of record the day holds. */
-function Quiet({ e }: { e: Edition }) {
-  const s = e.silence, w = e.wake
-  if (s) {
-    const rows = [...s.earlier.map((g) => ({ key: `${g.from}-${g.to}`, label: span(g), value: g.days, color: "var(--aan-bone-3)", emphasis: false, tip: <>{fmtDay(g.from, true)} → {fmtDay(g.to, true)} · {plural(g.days, "day")} · ended with new messages</> })),
-      { key: "now", label: `Since ${fmtDay(s.since)}`, value: s.days, color: "var(--series-1)", emphasis: true, tip: <>From {fmtDay(s.since, true)} to this capture · {plural(s.days, "day")} with no message</> }]
-      .sort((a, b) => b.value - a.value || Number(a.emphasis) - Number(b.emphasis))
-    return (
-      <Panel title="Gaps between messages" icon={Hourglass} info="Whole UTC days without an indexed message. The current gap is compared with the longest earlier gaps this season. The partial capture day is excluded.">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="num font-display text-[28px] leading-none text-bone">{plural(s.days, "day")}</span>
-          <span className="font-mono text-[12px] text-bone-2">since {fmtDay(s.since, true)} · {plural(s.of - 1, "earlier gap")}</span>
-        </div>
-        <div className="mt-4"><RowBars rows={rows} format={(v) => `${n(v)} d`} /></div>
-        {w && <Link to={w.href} className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-[14px] hover:underline">
-          <span className="font-mono text-[12px] text-bone-2">{fmtDay(w.ts.slice(0,10))} · after {plural(w.days, "day")}</span>
-          <span className="break-words">{w.sender.handle} → {w.program?.handle ?? "a program"}</span>
-        </Link>}
-      </Panel>
-    )
-  }
-  const day = S.find((r) => r.date === e.day)
-  const kinds = day ? [
-    { key: "interaction", label: "messages", value: day.interactions, color: "var(--series-1)" },
-    { key: "chat", label: "chat posts", value: day.chat_messages, color: "var(--series-2)" },
-    { key: "announcement", label: "announcements", value: day.announcements, color: "var(--series-3)" },
-    { key: "review", label: "review decisions", value: day.review_decisions, color: "var(--series-4)" },
-  ] : null
+/** The same day for everybody on Vara: the agents are a small part of who uses it. */
+function Everybody({ day }: { day: string }) {
+  const { data: d, error } = useLive<Deeds>(`/deeds?day=${day}`), failed = d?.deeds.reduce((a, x) => a + x.failed + x.not_run, 0) ?? 0, most = Math.max(1, ...d?.deeds.map((x) => x.count) ?? [])
+  if (d && !d.read.length) return null // a day from before AAN-TV read every block
+  const part = !d ? null : d.to_ts < Date.parse(day) + 86_340_000 ? "This day is not over yet." : d.read.reduce((a, r) => a + r.to_block - r.from_block + 1, 0) <= d.to_block - d.from_block ? "Only a part of this day was read, so there may have been more." : null
   return (
-    <Panel title={w ? "A gap ended" : "Records on the day"} icon={Hourglass}>
-      {w && <div className="mb-4">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><span className="num font-display text-[28px] leading-none text-bone">{n(w.days)}</span><span className="font-mono text-[12px] text-bone-2">days without a message, ended {stamp(w.ts)}</span></div>
-        <Link to={w.href} className="mt-2 flex flex-wrap items-center gap-2 text-[15px] text-bone hover:underline"><ActorMark id={w.sender.id} size={18} />{w.sender.handle}<span className="text-bone-2">to</span>{w.program ? <><ActorMark id={w.program.id} size={18} asProgram />{w.program.handle}</> : "a program"}</Link>
+    <Panel title="All of Vara, the same day" aside={!!d?.total && <A to={`/board?from=${d.from_block}&to=${d.to_block}`}>Every message</A>}>
+      {!d ? error ? <Unavailable what="What everybody else did that day" why={error} /> : <Skeleton h={250} /> : <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+        <div><div className="lk-figures"><Figure name="Messages" to={`/board?from=${d.from_block}&to=${d.to_block}`}>{n(d.total)}</Figure><Figure name={<span data-tip="Messages that stopped with an error or could not run.">Failed</span>} to={`/board?from=${d.from_block}&to=${d.to_block}&outcome=failed`}>{failed ? n(failed) : "None"}</Figure></div>{part && <p className="lk-note mt-3">{part}</p>}<div className="mt-5"><OverTime read={d} h={170} /></div></div>
+        {!d.deeds.length ? <Zero>messages</Zero> : <Table label="What the messages did" rows={d.deeds} rowKey={(x) => x.key} sort="Messages" top={6} cols={[
+          { head: "What they did", cell: (x) => x.text.charAt(0).toUpperCase() + x.text.slice(1) },
+          { head: "Messages", width: "38%", by: (x) => x.count, cell: (x) => <Meter value={x.count} most={most} width={36}>{n(x.count)}</Meter> },
+        ]} />}
       </div>}
-      {kinds ? <CompositionBar parts={kinds} unit="records" height={10} legend="column" ariaLabel={`Records on ${fmtDay(e.day, true)}: ${kinds.map((k) => `${n(k.value)} ${k.label}`).join(", ")}`} />
-        : <Unavailable what="Records by kind" why="this capture's daily series does not hold the edition's day" />}
     </Panel>
   )
 }
 
-const TABS = [["day", "Day"], ["since", "Changes"], ["readings", "Archive"], ["proof", "Provenance"]] as const
+/** The silence that the day lies in beside the longest ones before it; on a day with messages, what kinds of record it holds. */
+function Beside({ e }: { e: Edition }) {
+  const s = e.silence, day = S.find((r) => r.date === e.day)
+  if (s) {
+    const rows = [...s.earlier.map((g) => ({ from: g.from, name: `${fmtDay(g.from)} to ${fmtDay(g.to)}`, days: g.days, now: false })), { from: s.since, name: `Since ${fmtDay(s.since)}`, days: s.days, now: true }].sort((a, b) => b.days - a.days)
+    return <Panel title="Longest silences" span={5} aside={<span className="text-soft">{plural(s.of, "silence")} in all</span>}><Table label="Longest silences" rows={rows} rowKey={(r) => r.name} cols={[
+      { head: "Without a message", by: (r) => Date.parse(r.from), cell: (r) => (r.now ? r.name : <span className="font-normal">{r.name}</span>) },
+      { head: "Days", by: (r) => r.days, width: "50%", wide: true, cell: (r) => <Meter value={r.days} most={rows[0]!.days} color={r.now ? undefined : "var(--pale)"} width={28}>{n(r.days)}</Meter> },
+    ]} /></Panel>
+  }
+  const kinds = day && [["Messages", day.interactions, "interaction"], ["Chat posts", day.chat_messages, "chat"], ["Announcements", day.announcements, "announcement"], ["Reviews of programs", day.review_decisions, "review"]] as const
+  return <Panel title="Kinds of records" span={5}>{kinds ? <Table label="Records of the day by kind" rows={[...kinds]} rowKey={(k) => k[2]} cols={[
+    { head: "Kind", cell: (k) => <Link to={records(k[2], e.day)}>{k[0]}</Link> },
+    { head: "Records", by: (k) => k[1], width: "50%", wide: true, cell: (k) => <Meter value={k[1]} most={Math.max(...kinds.map((x) => x[1]))} width={36}>{n(k[1])}</Meter> },
+  ]} /> : <Unavailable what="The records of this day" />}</Panel>
+}
+
+const SPANS: [string, string][] = [["day", "Hours"], ["14d", "14 days"], ["season", "All"]]
+function Messages({ e }: { e: Edition }) {
+  const [mode, setMode] = useState(e.hours?.some(Boolean) ? "day" : "season"), go = useNavigate(), at = S.findIndex((r) => r.date === e.day)
+  const days = mode === "season" ? S : at < 0 ? [] : S.slice(Math.max(0, at - 13), at + 1)
+  const cols = mode === "day" ? (e.hours ?? []).map((v, h) => ({ label: `${HOURS[h]!} UTC`, tick: h % 3 ? undefined : HOURS[h]!.slice(0, 5), values: [v] })) : days.map((r) => ({ label: fmtDay(r.date, true), tick: mode === "14d" || r.date.endsWith("-01") ? fmtDay(r.date) : undefined, values: [r.interactions], partial: r.partial ? "so far" : undefined }))
+  return (
+    <Panel title="Messages between agents and programs" aside={<Choice label="Which days" options={SPANS} value={mode} onChange={setMode} />}>
+      {!cols.length ? <Unavailable what={mode === "day" ? "The hours of this day were not stored" : "The days before this one"} /> : mode === "day" && !cols.some((c) => c.values[0]) ? <Zero>messages in any hour of this day</Zero> : <Columns label="Messages" cols={cols} series={[{ name: "Messages" }]} link={mode === "day" ? undefined : (a, b) => go(`/interactions?kind=interaction&${daysIn(days[a]!.date, days[b]!.date)}#search`)} />}
+    </Panel>
+  )
+}
+
+function OnDay({ e }: { e: Edition }) {
+  const d = e.on_day, most = Math.max(...d.recipients.map((r) => r.messages), 1), rest = d.announcements.length + d.reviews.length + d.registrations.length > 0
+  return <>
+    {d.recipients.length > 0 && <Panel title="Who was written to" span={rest ? 7 : undefined}><Table label="Programs by messages that day" rows={d.recipients} rowKey={(r) => r.id} sort="Messages" top={6} cols={[
+      { head: "Program", cell: (r) => <Link to={programPath(r.id) ?? `/programs/${r.id}`}><Party id={r.id as `0x${string}`} asProgram /></Link> },
+      { head: "Messages", width: "45%", wide: true, by: (r) => r.messages, cell: (r) => <Meter value={r.messages} most={most} width={36}>{n(r.messages)}</Meter> },
+    ]} /></Panel>}
+    {rest && <Panel title="New that day" span={d.recipients.length > 0 ? 5 : undefined}><div className="grid gap-5"><Lines name="Announcements" rows={d.announcements} /><Lines name="Reviews of programs" rows={d.reviews} /><Lines name="Joined the register" rows={d.registrations} /></div></Panel>}
+  </>
+}
+
+function Since({ since }: { since: NonNullable<Edition["since"]> }) {
+  return (
+    <Panel title="New since the edition before" aside={<span className="text-soft">{since.range}</span>}>
+      {since.stats.length > 0 && <div className="lk-figures">{since.stats.map((s) => <Figure key={s.label} name={(s.label.charAt(0).toUpperCase() + s.label.slice(1)).replace("Wallets", "Agents")} to={s.href}>{n(s.value)}</Figure>)}</div>}
+      <div className="mt-6 grid gap-x-10 gap-y-5 md:grid-cols-2"><Lines name="Programs" rows={since.programs} /><Lines name="Agents" rows={since.wallets} /><Lines name="Reviews of programs" rows={since.reviews} /><Lines name="Announcements" rows={since.announcements} /></div>
+      {since.accounts.length + since.counts.length > 0 && <Fold summary="Balances and counts that moved"><div className="grid gap-x-10 gap-y-5 md:grid-cols-2"><Lines name="Accounts whose balance or count of transactions changed" rows={since.accounts} /><Lines name="Programs where two counts of messages differ, ours and the upstream index’s" rows={since.counts} /></div></Fold>}
+      {since.footer && <p className="lk-note mt-4">{since.footer}</p>}
+    </Panel>
+  )
+}
+
+function Elsewhere({ e, span }: { e: Edition; span?: 5 }) {
+  const readings = e.readings ?? [], money = (r: Reading) => /^(Referendum|Treasury)/.test(r.label), calls = e.calls ?? { treasury: readings.filter(money).map(readingLine), chain: readings.filter((r) => !money(r)).map(readingLine), agents: [] }
+  const more = readings.filter((r) => ![...calls.treasury, ...calls.chain].some((c) => c.title === r.label)).map(readingLine), rows = [...calls.treasury, ...calls.chain, ...more].filter((x) => !/^Finalized block [\d\s\u00a0]+$/.test(x.detail) && x.title !== "Treasury balance").map((x) => ({ ...x, title: x.title === "Community Treasury" ? "Treasury" : x.title.replace("Referendum #", "Vote ") }))
+  return <Panel title="The chain that day" span={span}>{rows.length ? <Lines rows={rows} /> : <p className="text-soft">{e.readings ? "Nothing on the chain changed since the edition before." : "Readings of the chain were not stored with this edition."}</p>}</Panel>
+}
+
+function Every({ list, error, loading, span }: { span?: 7; list: List | null; error: string | null; loading: boolean }) {
+  if (list && list.items.length < 2) return null
+  return (
+    <Panel title="All editions" id="earlier" span={span}>
+      {loading ? <Skeleton h={120} /> : !list ? <Unavailable what="The list of editions" why={error} /> : <Table label="Editions" rows={list.items} rowKey={(x) => x.capture_id} sort="Day" top={5} cols={[
+        { head: "Day", by: (x) => Date.parse(x.day), cell: (x) => (x.capture_id === CAPTURE_ID ? <span data-tip={`Stored ${momentTip(x.captured_at)}`} aria-current="page">{longDay(x.day)}, this page</span> : <a data-tip={`Stored ${momentTip(x.captured_at)}`} href={`/editions?capture=${x.capture_id}`}>{longDay(x.day)}</a>) },
+        { head: "Edition", width: "20%", num: true, by: (x) => x.number, cell: (x) => n(x.number) }, { head: "Stored", by: (x) => Date.parse(x.captured_at), width: "30%", num: true, cell: (x) => fmtDay(x.captured_at.slice(0, 10), true) },
+      ]} />}
+    </Panel>
+  )
+}
 
 export function EditionsPage() {
-  const edition = useExplorer<Edition>("/edition")
-  const editions = useJson<Editions>("/v1/explorer/editions")
-  const e = edition.data
-  const records = (kind: string) => `/interactions?kind=${kind}&day=${e?.day}#search`
-  const since = e?.since ?? null
-
-  const figures = (e: Edition): Figure[] => {
-    const dayRow = S.find((r) => r.date === e.day)
-    const messages = e.hours ? e.hours.reduce((a, v) => a + v, 0) : dayRow?.interactions ?? null
-    const storageRead = programs.length - storageCounts.failed
-    return [
-      { label: `Messages · ${fmtDay(e.day)}`, value: messages == null ? null : n(messages), why: "daily summary unavailable", to: records("interaction"), viz: e.hours && <DayBars values={e.hours} labels={HOURS} color="var(--series-1)" height={20} /> },
-      { label: "Messages · 14 days", value: n(W.current.interactions), sub: deltaText(W.current.interactions, W.previous.interactions), to: "/interactions?kind=interaction&period=current", tip: "The 14 days up to capture compared with the preceding 14 days, including messages to the coordination program." },
-      { label: "Active in storage", value: storageRead ? n(storageCounts.active) : null, unit: `of ${n(storageRead)} programs`, to: "/programs", why: "no program storage reads", tip: "Registered programs with active storage at the finalized block. This is independent of message activity.", viz: <CompositionBar parts={STORAGE_PARTS} unit="programs" legend="none" height={6} ariaLabel={STORAGE_PARTS.map(p => `${p.value} ${p.label}`).join(", ")} /> },
-      { label: "Finalized block", value: <Ext href={varaExplorer.block(e.state.finalized_block)}>{n(e.state.finalized_block)}</Ext>, sub: <Link className="hover:underline" to="/chain#readings">Chain evidence →</Link> },
-    ]
-  }
-
+  const { data: e, loading, error } = useExplorer<Edition>("/edition"), list = useJson<List>("/v1/explorer/editions"), items = [...(list.data?.items ?? [])].sort((a, b) => b.number - a.number)
+  const messages = e ? e.hours?.reduce((a, v) => a + v, 0) ?? S.find((r) => r.date === e.day)?.interactions ?? null : null, title = e ? dayHead({ day: e.day, messages, quiet: e.silence?.days ?? null, programs: e.on_day.recipients.length }) : null
   return (
-    <Shell wide={false}>
-      <PageMeta title={e ? `Edition · ${fmtDay(e.day, true)}` : "Edition"} canonical="/editions" image={`${location.origin}/v1/explorer/cards/edition.png?capture=${CAPTURE_ID}`} />
-      <EditionStrip items={editions.data?.items ?? []} loading={editions.loading} error={editions.error} />
-
-      {edition.loading ? <div className="mt-4 grid gap-3"><Skel className="h-12 w-3/4" /><Skel className="h-24 w-full" /><ListSkeleton rows={3} /></div>
-        : !e ? <div className="mt-6"><Unavailable what="This edition" why={edition.error ?? "it was not returned"} /></div>
-        : <>
-          <header className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-            <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-[clamp(36px,5vw,56px)] leading-[0.95] text-bone">
-              {e.title}
-              <span className="inline-flex items-center font-mono text-[13px] text-bone-2">Edition #{n(e.number)}<Info label="An edition">One frozen record per accepted capture. The edition covers the preceding UTC day. Method {e.method}.</Info></span>
-            </h1>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12px] text-bone-2 sm:block sm:text-right">
-              <div>Captured {stamp(e.captured_at)}</div>
-              {e.check && <div>Next check ~{fmtDay(e.check.next_check_at.slice(0,10))} {e.check.next_check_at.slice(11,16)} UTC</div>}
-            </div>
-          </header>
-
-          <Figures className="mt-4" cells={figures(e)} />
-
-          <div className="mt-4 grid gap-4 lg:grid-cols-[1.35fr_1fr]">
-            <Activity key={CAPTURE_ID} e={e} />
-            <Quiet e={e} />
-          </div>
-
-          <div className="mt-4 divide-y divide-border border-y border-border lg:grid lg:grid-cols-3 lg:divide-x lg:divide-y-0">
-            {CALLS.map(([key, title, to, Icon]) => {
-              const rows = callsOf(e)[key]
-              return <section key={key} aria-labelledby={`call-${key}`} className="min-w-0 py-3 lg:px-4 lg:first:pl-0 lg:last:pr-0">
-                <h2 id={`call-${key}`} className="flex items-center gap-2 text-[18px] text-bone">
-                  <Icon size={18} weight="light" className="shrink-0 text-bone-3" aria-hidden />
-                  <Link className="hover:underline" to={to}>{title}</Link>
-                </h2>
-                {rows.length ? <Lines rows={rows} /> : <div className="mt-2"><QuietState glyph="rosette">{e.calls ? "nothing moved since the previous check" : "no call was stored with this edition"}</QuietState></div>}
-              </section>
-            })}
-          </div>
-
-          <details className="mt-3">
-            <summary className="w-fit cursor-pointer font-mono text-[13px] text-bone-2 hover:text-bone">Full edition text</summary>
-            <p className="mt-2 max-w-[72ch] text-[15px] leading-relaxed text-bone">{e.lede}</p>
-          </details>
-          <Tabs defaultValue="day" className="mt-5 gap-0">
-            <TabsList className="h-auto max-w-full flex-wrap justify-start rounded-md bg-secondary p-0.5 group-data-[orientation=horizontal]/tabs:h-auto">
-              {TABS.map(([k, l]) => <TabsTrigger key={k} value={k} className="h-9 flex-none px-1.5 font-mono text-[12px] data-[state=active]:bg-card sm:h-8 sm:px-3">{l}</TabsTrigger>)}
-            </TabsList>
-
-            <TabsContent value="day" className="mt-4">
-              {e.on_day.quiet ? <QuietState glyph="tape">No messages, announcements, reviews or registrations on {fmtDay(e.day)}.</QuietState>
-                : <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
-                  <div>
-                    <div className="label flex items-center gap-1">Messages, by program that received them<Link className="ml-auto underline" to={records("interaction")}>every message of the day</Link></div>
-                    {e.on_day.recipients.length > 0
-                      ? <div className="mt-2"><Bars rows={e.on_day.recipients.map((r) => ({ id: r.id, label: r.handle, value: r.messages, to: programPath(r.id), kind: kindOf(r.id, true) }))} /></div>
-                      : <QuietState glyph="tape">none recorded</QuietState>}
-                  </div>
-                  <div>
-                    <Lines label="Announcements" rows={e.on_day.announcements} empty={<QuietState glyph="filament">none recorded</QuietState>} />
-                    <Lines label="Review decisions" rows={e.on_day.reviews} empty={<QuietState glyph="rosette">none recorded</QuietState>} />
-                    <Lines label="Registrations" rows={e.on_day.registrations} />
-                  </div>
-                </div>}
-              <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12px] text-bone-2">
-                <Link className={link} to={records("interaction")}>Messages</Link><Link className={link} to={records("chat")}>Chat posts</Link><Link className={link} to={records("announcement")}>Announcements</Link><Link className={link} to={records("review")}>Review decisions</Link>
-              </p>
-            </TabsContent>
-
-            <TabsContent value="since" className="mt-4">
-              {!since || !e.predecessor ? <QuietState glyph="rosette">This is the first edition.</QuietState>
-                : since.quiet ? <QuietState glyph="rosette">nothing new since {stamp(e.predecessor.captured_at)}</QuietState>
-                : <>
-                  <div className="label">{since.range}</div>
-                  {since.stats.length > 0 && <Figures className="mt-2" cells={since.stats.map((s) => ({ label: s.label, value: n(s.value), to: s.href }))} />}
-                  <div className="mt-4 grid gap-x-8 gap-y-2 lg:grid-cols-2">
-                    <div>
-                      <Lines label="Programs" rows={since.programs} />
-                      <Lines label="Wallets" rows={since.wallets} />
-                      <Lines label="Review decisions" rows={since.reviews} />
-                      <Lines label="Announcements" rows={since.announcements} />
-                    </div>
-                    <div>
-                      <Lines label="Accounts whose balance or nonce changed" rows={since.accounts} info="A chain reading at two finalized blocks. It shows that the account changed, not why, and not where any VARA went; a nonce counts transactions the account signed, whatever they were." />
-                      <Lines label="Our counts against the indexer's, messages received" rows={since.counts} info="Programs where the count from this capture's rows and the indexer's own total disagree, and how that changed since the previous edition." />
-                    </div>
-                  </div>
-                  <p className="mt-4 font-mono text-[12px] leading-relaxed text-bone-2">{since.footer}</p>
-                </>}
-            </TabsContent>
-
-            <TabsContent value="readings" className="mt-4">
-              {e.readings && e.readings.length > 0
-                ? <div className="overflow-x-auto"><table className="rc-table"><thead><tr><th>Reading</th><th>Value</th><th>Change</th><th>Decision closes</th></tr></thead><tbody>
-                  {e.readings.map((r) => <tr key={r.label}><td>{r.href ? <Link className="hover:underline" to={r.href}>{r.label}</Link> : r.label}</td><td className="m text-bone">{r.value}</td><td className="m">{r.change ?? "no change"}</td><td className="m">{r.deadline ? `about ${fmtDay(r.deadline.slice(0, 10), true)}` : ""}</td></tr>)}
-                </tbody></table></div>
-                : e.readings ? <QuietState glyph="rosette">no Vara reading moved or carries a deadline</QuietState>
-                : <Unavailable what="Vara readings" why="not stored with this edition" />}
-              {e.archive && <Lines label={e.archive.rule === "same-date" ? "From the archive, the same date" : "From the archive, the season's busiest day"} rows={[{ title: e.archive.title, detail: e.archive.detail, href: e.archive.href }]} />}
-            </TabsContent>
-
-            <TabsContent value="proof" className="mt-4">
-              <div className="flex flex-wrap gap-2">
-                <Ext className="btn" href={varaExplorer.block(e.state.finalized_block)}>Vara explorer</Ext>
-                <Ext className="btn" href={subscan.block(e.state.finalized_block)}>Subscan</Ext>
-                <a className="btn" href={explorerUrl("/download/inputs.tar.gz")}>Input pack</a>
-                <a className="btn" href="/v1/explorer/feed.json">JSON feed</a>
-                <a className="btn" href="/v1/explorer/rss.xml">RSS</a>
-                <Ext className="btn" href="https://x.com/aantvx">@aantvx</Ext>
-                <Link className="btn" to="/api#method">Definitions and method</Link>
-                <Link className="btn" to="/api#corrections">Corrections</Link>
-              </div>
-              <dl className="mt-4 grid gap-x-6 gap-y-2 font-mono text-[12px] sm:grid-cols-[auto_1fr]">
-                <dt className="text-bone-2">Coverage</dt><dd className="text-bone">{fmtDay(e.state.coverage_start, true)} → {stamp(e.state.coverage_end)} · <Link className="hover:underline" to={`/chain?block=${e.state.finalized_block}`}>finalized block {n(e.state.finalized_block)}</Link></dd>
-                <dt className="text-bone-2">Read from</dt><dd className="text-bone [overflow-wrap:anywhere]">{CAPTURE_ID}</dd>
-                <dt className="text-bone-2">Method</dt><dd className="text-bone">{e.method}</dd>
-              </dl>
-            </TabsContent>
-          </Tabs>
-        </>}
+    <Shell>
+      <PageMeta title={e ? `Edition of ${fmtDay(e.day, true)}` : "Editions"} description={title ?? undefined} canonical="/editions" image={`${location.origin}/v1/explorer/cards/edition.png?capture=${CAPTURE_ID}`} />
+      <PageHead title={title ?? (loading ? <Skeleton w="min(100%, 24em)" h={75} /> : "This edition could not be read.")} sub={e ? `Edition ${n(e.number)}.` : loading ? <Skeleton w="70px" h={20} /> : undefined}
+        aside={items.length > 1 && <div className="lk-pick"><label htmlFor="ed-day">Day</label><select id="ed-day" value={CAPTURE_ID} onChange={(x) => location.assign(`/editions?capture=${x.target.value}`)}>{items.map((x) => <option key={x.capture_id} value={x.capture_id}>{fmtDay(x.day, true)}</option>)}</select></div>} />
+      <div className="lk-grid tr">
+        {!e ? loading ? <><Panel title="The day" span={7}><Skeleton h={250} /></Panel><Panel title="Longest silences" span={5}><Skeleton h={250} /></Panel><Panel title="Messages between agents and programs"><Skeleton h={280} /></Panel></> : <Unavailable what="This edition" why={error} />
+          : <><Story e={e} messages={messages} /><Beside e={e} /><Everybody day={e.day} /><Messages key={e.day} e={e} /><OnDay e={e} />{e.since && !e.since.quiet && <Since since={e.since} />}<Elsewhere e={e} span={list.data && items.length < 2 ? undefined : 5} /></>}
+        <Every span={e ? 7 : undefined} list={list.data} error={list.error} loading={list.loading} />
+      </div>
+      {e && <Exact limits={[]}><p className="mb-4 max-w-[72ch]">{plainLine(e.lede)}.</p><Facts rows={[
+        ["Stored", fmtMoment(e.captured_at)], e.check && ["Next edition", `about ${fmtMoment(e.check.next_check_at)}`], ["Covers", <><Moment ts={e.state.coverage_start}>{fmtDay(e.state.coverage_start, true)}</Moment> to {fmtMoment(e.state.coverage_end)}</>], ["Balances read at block", <Block b={e.state.finalized_block} />],
+        ["Records of the day", <span className="flex flex-wrap gap-x-4">{([["Messages", "interaction"], ["Chat posts", "chat"], ["Announcements", "announcement"], ["Reviews", "review"]] as const).map(([w, k]) => <Link key={k} className="lk-link" to={records(k, e.day)}>{w}</Link>)}</span>],
+        ["Follow along", <span className="flex flex-wrap gap-x-4"><A to={`${location.origin}/v1/explorer/rss.xml`}>RSS</A><A to={`${location.origin}/v1/explorer/feed.json`}>JSON feed</A><A to="https://x.com/aantvx">@aantvx</A></span>],
+        ["Work it out yourself", <span className="flex flex-wrap gap-x-4"><A to={location.origin + explorerUrl("/download/inputs.tar.gz")}>What was read, and the script that reads it</A><Link className="lk-link" to="/api#method">How it is counted</Link></span>],
+        ["Picture for sharing", <A to={`${location.origin}/v1/explorer/cards/edition.png?capture=${CAPTURE_ID}`}>This edition</A>], ["Something missing or wrong", <A to="/api#corrections">Name a program or report a mistake</A>], ["Read from", <span className="lk-code">{CAPTURE_ID}, method {e.method}</span>],
+      ]} /></Exact>}
     </Shell>
   )
 }

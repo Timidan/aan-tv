@@ -14,11 +14,14 @@ import { captureChainRange } from '../chain/capture.js';
 import { writePulse } from './pulse.js';
 import { readWatchlist } from './listings.js';
 import { backfillEditions } from './editions.js';
+import { startIngest } from '../live/ingest.js';
+import { startStateReaders } from '../live/state/index.js';
+import { openLiveStore } from '../live/store.js';
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   root: { type:'string', default: '../var/explorer' }, raw: {type:'string'}, derived: {type:'string'},
-  origin: {type:'string', default:'http://127.0.0.1:5174'}, 'web-root': {type:'string'}, port: {type:'string',default:'3111'}, 'intake-port': {type:'string',default:'3112'}, host: {type:'string',default:'127.0.0.1'}, 'trust-proxy': {type:'string'},
-  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, block:{type:'string'}, blocks:{type:'string'}, rpc:{type:'string'}, 'eth-rpc':{type:'string'},
+  origin: {type:'string', default:'http://127.0.0.1:5174'}, 'web-root': {type:'string'}, port: {type:'string'}, 'intake-port': {type:'string',default:'3112'}, host: {type:'string',default:'127.0.0.1'}, 'trust-proxy': {type:'string'},
+  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, block:{type:'string'}, blocks:{type:'string'}, rpc:{type:'string'}, 'eth-rpc':{type:'string'}, days:{type:'string',default:'30'},
 } });
 const root = resolve(values.root);
 const database = join(root,'evidence.sqlite');
@@ -83,7 +86,7 @@ if (command === 'import') {
   const db=await openEvidenceWriter(database);db.close();
   const secretPath=join(root,'intake-secret');
   try {await writeFile(secretPath,randomBytes(32),{flag:'wx',mode:0o600});} catch(e) {if ((e as NodeJS.ErrnoException).code!=='EEXIST') throw e;}
-  const port=Number(values.port), intakePort=Number(values['intake-port']);
+  const port=Number(values.port??'3111'), intakePort=Number(values['intake-port']);
   if (![port,intakePort].every(n=>Number.isInteger(n)&&n>0&&n<65536)) throw new Error('Invalid port');
   const server=await createReadServer({database_path:database,publication_root:values['publication-root']??join(root,'publications'),operational_status_path:join(root,'refresh-status.json'),corrections_path:join(root,'corrections.json'),trusted_public_key:values['trusted-keys']?await loadTrustedPublicKeys(values['trusted-keys']):[],public_base_url:values.origin,...(values['web-root']?{web_root:/^https?:\/\//.test(values['web-root'])?values['web-root']:resolve(values['web-root'])}:{}),cors_origin:values.origin});
   const intake=await createIntakeServer({spool_root:join(root,'intake'),rate_limit_secret:await readFile(secretPath),...(values['trust-proxy']?{trust_proxy:values['trust-proxy'].split(',')}:{}),cors_origin:values.origin});
@@ -93,4 +96,21 @@ if (command === 'import') {
   } catch(e) {await server.close();await intake.close();throw e;}
   console.log(`Explorer API ${port}; correction intake ${intakePort}; ${database}`);
   for (const signal of ['SIGINT','SIGTERM'] as const) process.once(signal,()=>{void Promise.all([server.close(),intake.close()]).then(()=>process.exit(0));});
-} else throw new Error('Usage: tsx src/explorer/main.ts import|refresh|pulse|index-records|editions|chain|serve|backup [--root PATH] [--web-root DIR|URL] [--host ADDR] [--trust-proxy CIDR,...] [--raw PATH --derived PATH] [--out PATH] [--rpc URL] [--eth-rpc URL] [--max-blocks N] [--block N | --blocks N,...]');
+} else if (command === 'live') {
+  const port = Number(values.port ?? '3113'), days = Number(values.days);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid port');
+  if (!Number.isInteger(days) || days < 1 || days > 365) throw new Error('--days must be 1..365');
+  const path = join(root, 'live', 'live.sqlite'), log = (line: string) => { console.log('live: ' + line); };
+  let db: ReturnType<typeof openLiveStore>;
+  try { db = openLiveStore(path); } catch (error) { console.error((error as Error).message); process.exit(1); }
+  const server = await createReadServer({ live_database_path: path, publication_root: join(root, 'publications'), operational_status_path: join(root, 'refresh-status.json'), trusted_public_key: [], public_base_url: values.origin, cors_origin: values.origin, ...(values['trust-proxy'] ? { trust_proxy: values['trust-proxy'].split(',') } : {}) });
+  await server.listen({ host: values.host, port });
+  console.log(`Live API ${port}; ${path}`);
+  const stopIngest = startIngest(db, { rpc: values.rpc ?? 'https://archive-rpc.vara.network', days, log });
+  const stopReaders = startStateReaders(db, { log });
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => {
+    stopIngest(); stopReaders();
+    setTimeout(() => process.exit(0), 5_000).unref(); // a slow stream does not hold up a restart
+    server.close().then(() => { db.close(); process.exit(0); }, () => process.exit(1));
+  });
+} else throw new Error('Usage: tsx src/explorer/main.ts import|refresh|pulse|index-records|editions|chain|serve|live|backup [--root PATH] [--web-root DIR|URL] [--host ADDR] [--trust-proxy CIDR,...] [--raw PATH --derived PATH] [--out PATH] [--rpc URL] [--eth-rpc URL] [--max-blocks N] [--block N | --blocks N,...] [--port N] [--days N]');

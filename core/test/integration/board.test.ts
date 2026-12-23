@@ -87,7 +87,7 @@ test('board, Wire, pulse and syndication share evidence without changing the edi
     expect(broadcast.cards.board).toContain('board.png?capture=' + current);
     for (const route of ['/board', '/submit']) {
       const page = await api.inject(route);
-      expect(page.body).toContain(route === '/board' ? 'Vara Activity Board' : 'List a Vara program');
+      expect(page.body).toContain(route === '/board' ? 'Activity on Vara' : 'List a Vara program');
       expect(page.body).toContain('board.png?capture=' + current);
     }
     expect(await get('edition')).toEqual(JSON.parse(frozen));

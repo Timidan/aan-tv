@@ -1,0 +1,40 @@
+/* Staking, the bridge, what waits and the chain: only what the shared parts do not have. */
+.wt-side { text-align: right; white-space: nowrap; }
+.wt-reading { margin-top: 16px; }
+.lk-pick.wt-find { flex: 1 1 340px; max-width: 560px; position: relative; }
+.wt-find > small { position: absolute; top: calc(100% + 6px); left: 0; z-index: 4; padding: 8px 12px; border-radius: var(--round-in); background: var(--sheet); box-shadow: var(--float); font-size: 14px; font-weight: 400; color: var(--critical); }
+
+/* the ways a thing can stand, each a filter for the table under it */
+.wt-states { display: grid; flex: 1; align-content: space-between; gap: 4px; margin: 0 -10px -8px; }
+.wt-states button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 10px; border-radius: var(--round-in); text-align: left; font: inherit; font-size: 15px; line-height: 1.4; cursor: pointer; }
+@media (hover: hover) { .wt-states button:hover { background: var(--under); } } .wt-states button[aria-pressed="true"] { background: var(--under); box-shadow: inset 0 0 0 2px var(--ink); }
+.wt-actors { grid-template-columns: 1fr 1fr; column-gap: 12px; } .wt-actors button { grid-template-columns: 5.5rem minmax(0, 1fr) 2.75rem; align-items: center; } .wt-actors .num { text-align: right; }
+@media (width < 48rem) { .wt-actors button { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; } .wt-actors .ch-meter { display: none; } }
+.wt-states small { grid-column: 1 / -1; font-size: 14px; color: var(--soft); } .wt-states .num { font-weight: 700; }
+
+/* the steps of a transfer, in order, the one it stands at named */
+.wt-steps { display: grid; } .wt-steps li { position: relative; display: grid; gap: 2px; padding: 0 0 22px 44px; font-size: 15px; line-height: 1.45; } .wt-steps li:last-child { padding-bottom: 0; }
+.wt-steps li::before { content: ""; position: absolute; left: 13px; top: 30px; bottom: -2px; width: 2px; background: var(--cut); } .wt-steps li:last-child::before { display: none; } .wt-steps li[data-done]::before { background: var(--ink); }
+.wt-steps i { position: absolute; left: 0; top: -2px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 14px; font-weight: 700; box-shadow: inset 0 0 0 2px var(--cut); color: var(--soft); }
+.wt-steps li[data-done] i { background: var(--ink); color: var(--sheet); box-shadow: none; } .wt-steps li[aria-current] i { box-shadow: inset 0 0 0 2px var(--ink); color: var(--ink); }
+.wt-steps b { font-size: 16px; } .wt-steps span { color: var(--soft); }
+
+.wt-under { display: grid; gap: 12px; } .wt-under > p { max-width: 80ch; } .wt-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.wt-prose { max-width: 84ch; font-size: 15px; line-height: 1.55; } .wt-prose + * { margin-top: 14px; }
+@media (width < 48rem) { :is(.wt-find, .wt-find + .lk-pick:last-child, .lk-pick:first-child:has(+ .wt-find)) { grid-column: 1 / -1; max-width: none !important; } .lk-filters.wt-look { grid-template-columns: minmax(0, 1fr) auto; } .wt-look .wt-find { grid-column: auto; } .wt-side { text-align: left; } }
+#validators .lk-more { align-items: center; }
+@media (width >= 48rem) { :is(#validators, #waits) .lk-table { table-layout: fixed; } :is(#validators, #waits) td:last-child { white-space: normal; } }
+@media (48rem <= width < 72rem) {
+  #waits { th:nth-child(1) { width: 29.5% !important; } th:nth-child(2) { width: 21% !important; } th:nth-child(3) { width: 21.5% !important; } th:nth-child(n+4) { width: 14% !important; } }
+  .wt-figures b { font-size: 22px !important; }
+  #validators { th:nth-child(1) { width: 33% !important; } th:nth-child(3) { width: 18% !important; } th:nth-child(6) { width: 19% !important; } td:nth-child(6) b, td:nth-child(6) { text-wrap: balance; } .ch-meter { justify-content: flex-end; } .ch-meter > i { display: none; } }
+  #validators .lk-more { span:has(> .truncate) { height: auto; } .truncate { white-space: normal; text-wrap: balance; } .truncate + span { display: none; } }
+}
+@media (width < 48rem) { #validators td[data-wide] > :is(.ch-spark, .ch-meter) { flex: 0 0 56%; } #validators .ch-spark { gap: 2px; } }
+@media (48rem <= width < 80rem) { #transfer .lk-facts > div { grid-template-columns: 7.5rem minmax(0, 1fr); } }
+.wt-what, .wt-when { display: inline-grid; text-align: inherit; } .wt-what small, .wt-when small { font-size: 14px; font-weight: 400; color: var(--soft); }
+.wt-feeds { display: grid; gap: 18px; } .wt-feeds li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; font-size: 15px; } .wt-feeds small { display: block; font-size: 14px; color: var(--soft); }
+.wt-list { max-height: 420px; overflow-y: auto; padding-right: 12px; } .wt-list .lk-link { text-decoration: none; }
+@media (width < 72rem) { #follow { order: 1; } }
+.wt-folds { display: grid; gap: 14px; margin-top: 18px; }
+.lk-rows.wt-now { flex: 1; align-content: start; } .wt-now > li { padding-block: 13px !important; } .wt-now > li > :is(.num, a) { font-size: 17px !important; font-weight: 700; color: var(--ink) !important; } .wt-now i { font-style: normal; font-weight: 400; font-size: 14px; color: var(--soft); }

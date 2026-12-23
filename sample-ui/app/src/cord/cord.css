@@ -1,0 +1,40 @@
+/* The panel in a page. Colours come from the tokens in index.css. */
+.cord-hold { container: cord / inline-size; }
+.cord-panel { position: relative; }
+.cord-panel canvas { display: block; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.cord-sockets { position: absolute; inset: 0; pointer-events: none; }
+.cord-sockets button { position: absolute; border-radius: 14px; padding: 0; background: none; border: 0; color: var(--ink); font: inherit; text-align: left; transition: top .3s var(--ease-out), left .3s var(--ease-out), height .3s var(--ease-out); }
+.cord-name { position: absolute; display: grid; line-height: 1.25; pointer-events: auto; cursor: pointer; overflow-wrap: anywhere; animation: cord-in .3s ease-out; }
+.cord-name b { font-size: 16px; } .cord-name span { font-size: 14px; color: var(--soft); }
+.cord-name:hover b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+[aria-pressed="true"] > .cord-name b { justify-self: start; background: var(--lead); color: var(--on-lead); box-shadow: 0 0 0 4px var(--lead); border-radius: 1px; box-decoration-break: clone; } [data-form="cross"] [data-side="left"][aria-pressed="true"] > .cord-name b { justify-self: end; }
+[data-form="cross"] [data-side="left"] .cord-name { left: 0; top: 50%; transform: translateY(-50%); text-align: right; }
+[data-form="cross"] [data-side="right"] .cord-name { right: 0; top: 50%; transform: translateY(-50%); }
+@keyframes cord-in { from { opacity: 0; } }
+.cord-hint { position: absolute; text-align: center; pointer-events: none; }
+.cord-slip { position: absolute; left: 0; top: 0; z-index: 3; width: 312px; padding: 14px 18px 16px; background: var(--sheet); border-radius: var(--round); display: grid; pointer-events: none; opacity: 0; box-shadow: var(--float); overflow-wrap: anywhere; line-height: 1.4; }
+.cord-slip[data-on="true"] { opacity: 1; }
+.cord-slip i { font-style: normal; font-weight: 400; }
+.cord-slip-time { font-size: 21px; line-height: 1.3; }
+.cord-slip-who { font-weight: 700; }
+.cord-scrub { position: absolute; left: 0; bottom: 4px; width: 100%; opacity: 0; pointer-events: none; accent-color: var(--lead); }
+.cord-scrub:focus-visible { opacity: 1; } .cord-panel:has(.cord-scrub:focus-visible) .cord-hint { visibility: hidden; }
+.cord-none { padding: 40px 0; font-size: 19px; }
+/* a narrow panel: the name over the loop, on a patch of the ground so that no cord is in front of it */
+@container cord (width < 700px) {
+  .cord-name { display: block; } .cord-name b, .cord-name span { background: var(--ground); box-shadow: 0 0 0 2px var(--ground); box-decoration-break: clone; -webkit-box-decoration-break: clone; } .cord-name b::after { content: "\a"; white-space: pre; }
+  .cord-panel [data-side="left"] .cord-name { left: 0; top: auto; bottom: calc(100% + 1px); transform: none; text-align: left; }
+  .cord-panel [data-side="right"] .cord-name { right: 0; top: auto; bottom: calc(100% + 1px); transform: none; text-align: right; }
+  .cord-name b { font-size: 15px; }
+  .cord-slip { width: 100%; padding: 10px 14px 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .cord-sockets button { transition: none; } .cord-name { animation: none; } }
+
+/* the reel, and the reader's hand on it: a clip of yellow wire round the turns it holds */
+.cord-reel { position: relative; touch-action: pan-y; cursor: pointer; flex: none; }
+.cord-reel[data-lying] { touch-action: pan-y; }
+.cord-reel canvas { display: block; }
+.cord-reel button { position: absolute; padding: 0; background: rgb(var(--shine) / .16); border: 5px solid var(--lead); border-radius: 9px; cursor: grab; touch-action: none; box-shadow: 0 2px 0 var(--lead-edge), 0 6px 9px rgb(var(--drop) / .4), inset 0 2px 2px rgb(var(--drop) / .35); transition: top .16s var(--ease-out), left .16s var(--ease-out), height .22s var(--ease-out), width .22s var(--ease-out), box-shadow .16s; }
+.cord-reel button::after { content: ""; position: absolute; inset: -9px; }
+.cord-reel button[data-held] { cursor: grabbing; transition: none; box-shadow: 0 2px 0 var(--lead-edge), 0 14px 18px rgb(var(--drop) / .5), inset 0 2px 2px rgb(var(--drop) / .35); }
+@media (prefers-reduced-motion: reduce) { .cord-reel button { transition: none; } }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router"
-import { Graph } from "@phosphor-icons/react"
-import { TITLE, TITLE_ICON } from "@/components/charts"
+import { ArrowRight } from "@phosphor-icons/react"
+import { TITLE } from "@/components/charts"
 import { Info } from "@/components/viz"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { KIND_WORD } from "@/components/marks/GlyphMark"
@@ -71,16 +71,16 @@ export function CallGraph() {
   const lit = (e: Edge) => !focus || e.c === focus || e.p === focus
 
   const nodeCls = (id: string) =>
-    `flex h-6 w-full items-center gap-1.5 rounded-[2px] px-1 font-mono text-[12px] ${focus === id ? "text-bone" : "text-bone-2"} ${pinned === id ? "bg-secondary" : ""} hover:text-bone`
+    `flex h-6 w-full items-center gap-1.5 rounded-[3px] px-1 text-[14px] ${focus === id ? "text-ink" : "text-soft"} ${pinned === id ? "bg-secondary" : ""} hover:text-ink`
 
   return (
     <div onKeyDown={(e) => { if (e.key === "Escape") setPinned(null) }}>
-      <h2 className={`${TITLE} flex items-center gap-1`}><Graph {...TITLE_ICON} />Who messaged which program<Info label="Who messaged which program">{`${n(callsOnView)} of ${n(totalCalls)} season messages on view. Stroke width ∝ log10(messages + 1), at least 1px. Select a name to isolate its edges; Escape clears.`}</Info></h2>
+      <h2 className={`${TITLE} flex items-center gap-1`}>Who messaged which program<Info label="Who messaged which program">{`${n(callsOnView)} of ${n(totalCalls)} season messages on view. Stroke width ∝ log10(messages + 1), at least 1px. Select a name to isolate its edges; Escape clears.`}</Info></h2>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <label className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[12px] text-bone-2">
+        <label className="flex min-w-0 flex-wrap items-center gap-2 text-[14px] text-soft">
           <span className="label">Programs shown</span>
           <select value={view} onChange={(e) => { setView(e.target.value); setPinned(null) }}
-            className="h-9 min-w-0 max-w-full rounded-md md:h-7 md:max-w-[260px] border border-border bg-card px-2 font-mono text-[12px] text-bone">
+            className="lk-well !w-auto max-w-full md:max-w-[300px]">
             <option value="current">Called in the current 14 d ({inCurrent.length})</option>
             <option value="previous">Called in the previous 14 d ({inPrevious.length})</option>
             <option value="az">A–Z, page {page + 1} of {maxPage}</option>
@@ -91,12 +91,12 @@ export function CallGraph() {
         </label>
         {view === "az" && (
           <span className="flex items-center gap-1">
-            <button type="button" className="btn font-mono" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous page</button>
-            <button type="button" className="btn font-mono" disabled={page + 1 >= maxPage} onClick={() => setPage((p) => Math.min(maxPage - 1, p + 1))}>Next page</button>
+            <button type="button" className="btn" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous page</button>
+            <button type="button" className="btn" disabled={page + 1 >= maxPage} onClick={() => setPage((p) => Math.min(maxPage - 1, p + 1))}>Next page</button>
           </span>
         )}
       </div>
-      <div className="mt-1.5 font-mono text-[11px] leading-relaxed text-bone-3">
+      <div className="mt-1.5 text-[14px] leading-relaxed text-soft">
         {onView.length} of {called.length} programs · {callers.length} {callers.length === 1 ? "sender" : "senders"}
         {onView.length === 0 && " No program received a message in this window."}
       </div>
@@ -127,14 +127,14 @@ export function CallGraph() {
               {onView.map((p) => (
                 <li key={p.id} className="flex items-center" style={{ height: ROW }}>
                   <button type="button" onClick={() => setPinned((f) => (f === p.id ? null : p.id))} onMouseEnter={() => setHover(p.id)} onMouseLeave={() => setHover(null)}
-                    aria-pressed={pinned === p.id} className={nodeCls(p.id)} title={`${p.handle} · ${n(p.interactions_in.all)} messages recorded`}>
+                    aria-pressed={pinned === p.id} className={`${nodeCls(p.id)} min-w-0 flex-1`} title={`${p.handle} · ${n(p.interactions_in.all)} messages recorded`}>
                     <i className="size-2 shrink-0 rounded-full" style={{ background: "var(--series-3)" }} aria-hidden />
                     <Mark id={p.id} asProgram />
                     <Name s={p.handle} />
                     <span className="sr-only">, {KIND_WORD.application}</span>
-                    <span className="num shrink-0 text-bone-3">{n(p.interactions_in.all)}</span>
+                    <span className="num shrink-0 text-soft">{n(p.interactions_in.all)}</span>
                   </button>
-                  <Link to={`/programs/${slug(p.handle)}`} className="shrink-0 px-1 font-mono text-[11px] text-bone-3 hover:text-bone" aria-label={`${p.handle} dossier`}>↗</Link>
+                  <Link to={`/programs/${slug(p.handle)}`} className="grid size-6 shrink-0 place-items-center text-soft hover:text-ink" aria-label={`Open ${p.handle}`}><ArrowRight size={12} aria-hidden /></Link>
                 </li>
               ))}
             </ul>
@@ -142,28 +142,28 @@ export function CallGraph() {
         </div>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-bone-3">
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-soft">
         <span><i className="mr-1 inline-block size-2 rounded-full align-middle" style={{ background: "var(--series-1)" }} />sender address</span>
         <span><i className="mr-1 inline-block size-2 rounded-full align-middle" style={{ background: "var(--series-3)" }} />program</span>
       </div>
 
       <details className="mt-2">
-        <summary className="cursor-pointer font-mono text-[12px] text-bone-2 hover:text-bone">The same pairs as a table ({shown.length})</summary>
-        <div className="mt-2 max-h-[320px] overflow-auto rounded-sm border border-border">
-          <table className="w-full border-collapse font-mono text-[12px]">
+        <summary className="cursor-pointer text-[14px] text-soft hover:text-ink">The same pairs as a table ({shown.length})</summary>
+        <div className="mt-2 max-h-[320px] overflow-auto">
+          <table className="w-full border-collapse text-[14px]">
             <thead>
               <tr>
-                <th scope="col" className="label sticky top-0 border-b border-border bg-card px-2 py-1.5 text-left font-normal">Sender</th>
-                <th scope="col" className="label sticky top-0 border-b border-border bg-card px-2 py-1.5 text-left font-normal">Recipient</th>
-                <th scope="col" className="label sticky top-0 border-b border-border bg-card px-2 py-1.5 text-right font-normal">Messages</th>
+                <th scope="col" className="sticky top-0 bg-sheet px-3 py-2 text-left font-normal text-soft">Sender</th>
+                <th scope="col" className="sticky top-0 bg-sheet px-3 py-2 text-left font-normal text-soft">Recipient</th>
+                <th scope="col" className="sticky top-0 bg-sheet px-3 py-2 text-right font-normal text-soft">Messages</th>
               </tr>
             </thead>
             <tbody>
               {[...shown].sort((a, b) => callerName(a.c).localeCompare(callerName(b.c)) || handleOf(a.p).localeCompare(handleOf(b.p))).map((e, k) => (
                 <tr key={k}>
-                  <td className="border-b border-border px-2 py-1 text-bone-2">{callerName(e.c)}</td>
-                  <td className="border-b border-border px-2 py-1 text-bone-2">{handleOf(e.p)}</td>
-                  <td className="num border-b border-border px-2 py-1 text-right text-bone">{n(e.calls)}</td>
+                  <td className="px-3 py-2 shadow-[inset_0_1px_0_var(--rule)]">{callerName(e.c)}</td>
+                  <td className="px-3 py-2 shadow-[inset_0_1px_0_var(--rule)]">{handleOf(e.p)}</td>
+                  <td className="num px-3 py-2 text-right shadow-[inset_0_1px_0_var(--rule)]">{n(e.calls)}</td>
                 </tr>
               ))}
             </tbody>

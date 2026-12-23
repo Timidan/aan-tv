@@ -9,9 +9,19 @@ import { registerEditorialRoutes } from './routes/editorial.js';
 import type { TrustedPublicKeys } from '../publications/index.js';
 import { registerExplorerRoutes } from '../explorer/routes.js';
 import { registerChainRoutes } from '../chain/routes.js';
+import { registerMessageRoutes } from '../live/messages-routes.js';
+import { registerDeeds } from '../live/deeds.js';
+import { registerPairs } from '../live/pairs.js';
+import { registerStateRoutes } from '../live/state-routes.js';
+import { openLiveReader } from '../live/store.js';
+import { registerStream } from '../live/stream.js';
 
 export interface ReadServerOptions {
   database_path?: string;
+  /** The live index: with it, everything under /v1/live is served. */
+  live_database_path?: string;
+  /** Proxies whose X-Forwarded-For is believed. */
+  trust_proxy?: string[];
   publication_root: string;
   operational_status_path: string;
   corrections_path?: string;
@@ -47,6 +57,7 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   const server = Fastify({
     logger: false,
     bodyLimit: options.body_limit_bytes ?? 16 * 1024,
+    trustProxy: options.trust_proxy ?? false,
   });
   server.addHook('onResponse', async (request, reply) => {
     process.stdout.write(JSON.stringify({ method: request.method, route: request.routeOptions.url ?? 'unmatched', status: reply.statusCode, duration_ms: Number(reply.elapsedTime.toFixed(3)) }) + '\n');
@@ -94,6 +105,15 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   if (options.database_path) {
     const explorerDatabase = await registerExplorerRoutes(server, options.database_path, { public_base_url: publicBaseUrl, ...(options.web_root ? { web_root: options.web_root } : {}), ...(options.corrections_path ? { corrections_path: options.corrections_path } : {}) });
     registerChainRoutes(server, explorerDatabase);
+  }
+  if (options.live_database_path) {
+    const live = openLiveReader(options.live_database_path);
+    server.addHook('onClose', async () => { live.close(); });
+    registerMessageRoutes(server, live);
+    registerPairs(server, live);
+    registerDeeds(server, live);
+    registerStream(server, live);
+    registerStateRoutes(server, live, publicBaseUrl);
   }
 
   server.setNotFoundHandler((request, reply) => {

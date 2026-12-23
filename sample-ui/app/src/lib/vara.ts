@@ -1,32 +1,28 @@
 /* Public explorers for what AAN-TV records, and the one reading of raw payload bytes the message page needs. */
 
-/** Subscan for blocks, extrinsics and accounts; Gear IDEA for messages and programs (Subscan has no Gear pages). */
+/** Subscan for blocks, extrinsics and accounts (it has no Gear pages). */
 export const subscan = {
   block: (n: number | string) => `https://vara.subscan.io/block/${n}`,
   extrinsic: (block: number | string, index: number) => `https://vara.subscan.io/extrinsic/${block}-${index}`,
   account: (id: string) => `https://vara.subscan.io/account/${id}`,
 }
-const NODE = "?node=wss%3A%2F%2Frpc.vara.network"
-export const idea = {
-  message: (id: string) => `https://idea.gear-tech.io/messages/${id}${NODE}`,
-  program: (id: string) => `https://idea.gear-tech.io/programs/${id}${NODE}`,
-}
-/** Vara's own explorer for blocks, extrinsics, accounts and referenda (verified against explorer.vara.network);
- *  program and message IDs open in Gear IDEA because explorer.vara.network exposes list pages only for those. */
+/** Vara's own explorer. Programs and messages sit under /vara; Gear IDEA's index stopped on 12 September. */
 const VE = "https://explorer.vara.network"
 export const varaExplorer = {
   block: (n: number | string) => `${VE}/block/${n}`,
   extrinsic: (block: number | string, index: number) => `${VE}/extrinsic/${block}-${index}`,
   account: (id: string) => `${VE}/account/${id}`,
-  program: (id: string) => idea.program(id),
-  message: (id: string) => idea.message(id),
+  program: (id: string) => `${VE}/vara/programs/${id}`,
+  message: (id: string) => `${VE}/vara/messages/${id}`,
   referendum: (index: number | string) => `${VE}/referenda/${index}`,
+  /** Finds whatever an id names: a message, a program, an account, a block or a transaction. */
+  search: (id: string) => `${VE}/vara/search?q=${encodeURIComponent(id)}`,
 }
 export const subsquare = { referendum: (index: number | string) => `https://vara.subsquare.io/referenda/${index}` }
 /** HexKit, a separate tool by the same author, opens the same message or program in its Vara investigation tools. */
 export const HEXKIT_NOTE = "HexKit is a separate tool by the same author"
 export const hexkit = {
-  /** A block-extrinsic reference ("36630504-1") or a message id; HexKit looks message ids up in Gear IDEA, whose index lags. */
+  /** A block-extrinsic reference ("36630504-1") or a message id; HexKit looks message ids up in Gear IDEA, whose index stopped. */
   message: (ref: string) => `https://www.hexkit.app/vara/transactions?tool=message&id=${encodeURIComponent(ref)}`,
   program: (id: string) => `https://www.hexkit.app/vara/transactions?tool=program&program=${id}`,
 }

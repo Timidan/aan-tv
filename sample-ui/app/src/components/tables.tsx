@@ -1,18 +1,16 @@
 import { useMemo } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router"
 import { AnimatePresence, motion } from "motion/react"
-import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip"
 import { Unavailable } from "@/Shell"
-import { Spark } from "./kpi"
-import { Broadcast } from "@phosphor-icons/react"
-import { TITLE, TITLE_ICON, winLabel } from "./charts"
-import { Info, Tip } from "./viz"
+import { Chips, DayBars } from "./analytics"
+import { TITLE, winLabel } from "./charts"
+import { Info, TapTip } from "./viz"
 import { ActorMark } from "./marks/ActorMark"
 import { KIND_WORD } from "./marks/GlyphMark"
 import { Ignite, IgniteGroup } from "./marks/Ignite"
 import { downloadCsv } from "@/lib/export"
 import { useClock } from "@/lib/freshness"
-import { ageOf, LOWER_BOUND, D, S, STORAGE_STATE, type Account, captureLine, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, n, participants, programs, slug, storageKey, vara } from "@/lib/data"
+import { ageOf, LOWER_BOUND, D, S, STORAGE_STATE, type Account, captureLine, fmtDate, fmtDateTime, fmtDay, fmtMoment, handleOf, kindOf, n, participants, plural, programs, slug, storageKey, vara, words } from "@/lib/data"
 
 const dates = S.map((r) => r.date)
 const BLOCK = n(D.sources.chain?.finalized_block ?? 0)
@@ -24,59 +22,28 @@ function weekly(daily: Record<string, number>) {
 }
 const WEEK_LABELS = (() => {
   const out: string[] = []
-  for (let i = 0; i < dates.length; i += 7) { const days = Math.min(7, dates.length - i); out.push(`${fmtDay(dates[i])} – ${fmtDay(dates[i + days - 1])}${days < 7 ? ` (${days} days)` : ""}`) }
+  for (let i = 0; i < dates.length; i += 7) { const days = Math.min(7, dates.length - i); out.push(`${fmtDay(dates[i])} to ${fmtDay(dates[i + days - 1])}`) }
   return out
 })()
-const WEEKLY_TIP = `7-day buckets from ${fmtDay(D.coverage.start, true)}${dates.length % 7 ? `, the last bucket ${dates.length % 7} days` : ""}, independent scale per row; the exact bucket totals are in this cell's accessible description.`
+const WEEKLY_TIP = `Messages in each 7 days from ${fmtDay(D.coverage.start, true)}${dates.length % 7 ? `; the last bar holds ${plural(dates.length % 7, "day")}` : ""}. Every row has its own scale.`
 
 type Dir = "asc" | "desc"
 
 /** One spring for every shared-layout move here: settles in about 250 ms and never overshoots. */
 const SPRING = { type: "spring" as const, stiffness: 400, damping: 36 }
 
-/** A focusable explanation for a column that needs one; the tooltip is never hover-only. */
-function HeaderTip({ label, text }: { label: string; text: string }) {
-  return <Info label={label}>{text}</Info>
-}
-
-const THBASE = "label sticky top-0 z-20 sm:whitespace-nowrap border-b border-border bg-card px-1.5 py-2 font-normal sm:px-2"
-
-/** Sortable header: a real button inside the th, aria-sort on the th, and a persistent
- *  affordance on inactive columns (review fix 38). */
-function Th<K extends string>({ k, label, sort, dir, onSort, right, tip, className = "" }: {
-  k: K; label: string; sort: K; dir: Dir; onSort: (k: K) => void; right?: boolean; tip?: string; className?: string
-}) {
-  const on = sort === k
-  return (
-    <th scope="col" aria-sort={on ? (dir === "asc" ? "ascending" : "descending") : "none"} className={`${THBASE} ${right ? "text-right" : "text-left"} ${className}`}>
-      <span className={`inline-flex items-center gap-1 ${right ? "justify-end" : ""}`}>
-        <button type="button" onClick={() => onSort(k)} className="inline-flex items-center gap-1 rounded-[2px] hover:text-bone">
-          {label}
-          <span aria-hidden className={on ? "text-bone-2" : "text-bone-3"}>{on ? (dir === "asc" ? "▴" : "▾") : "↕"}</span>
-        </button>
-        {tip && <HeaderTip label={label} text={tip} />}
-      </span>
-    </th>
-  )
-}
-function PlainTh({ label, tip, right, className = "" }: { label: string; tip?: string; right?: boolean; className?: string }) {
-  return (
-    <th scope="col" className={`${THBASE} ${right ? "text-right" : "text-left"} ${className}`}>
-      <span className="inline-flex items-center gap-1">{label}{tip && <HeaderTip label={label} text={tip} />}</span>
-    </th>
-  )
-}
-
-const TD = "border-b border-border px-1.5 py-2 align-middle sm:px-2"
-const NUM = `${TD} num text-right font-mono text-[13px] text-bone`
-const STICKY = "sticky left-0 z-10 bg-card after:absolute after:right-0 after:top-0 after:bottom-0 after:w-[1px] after:bg-border after:content-['']"
-const Zero = () => <span className="text-bone-2">0</span>
+const THBASE = "sticky top-0 z-20 bg-sheet px-2 py-3 text-[15px] font-normal text-soft shadow-[inset_0_-1px_0_var(--rule)] sm:whitespace-nowrap sm:px-3"
+const TD = "px-2 py-3 align-middle shadow-[inset_0_-1px_0_var(--rule)] sm:px-3"
+const NUM = `${TD} num text-right text-[14px] text-ink`
+const TEXT = `${TD} text-[14px] text-soft`
+const STICKY = "sticky left-0 z-10 bg-sheet after:absolute after:right-0 after:top-0 after:bottom-0 after:w-[1px] after:bg-[var(--rule)] after:content-['']"
+const Zero = () => <span className="text-soft">0</span>
 /** The name cell's link: mark and handle are one focus target, and the underline stays on the handle. The mark is
  *  14px below 640px so the sticky column stays narrow on phones (the 20px mark is scaled, never redrawn). */
-const NAME = "group flex w-fit items-start gap-1 font-medium text-bone sm:gap-1.5"
+const NAME = "group flex w-fit items-start gap-1 font-medium text-ink sm:gap-1.5"
 /** The mark's own box in that link: the flex item the svg used to be, so the 14 → 20px step is unchanged. */
 const MARK = "mt-[3px] flex shrink-0 sm:mt-0 [&_svg]:size-3.5 [&_svg]:shrink-0 sm:[&_svg]:size-5"
-const FOOT = "mt-1 max-w-[72ch] font-mono text-[11px] leading-relaxed text-bone-3"
+const FOOT = "mt-1 max-w-[72ch] text-[14px] leading-relaxed text-soft"
 
 /** The dossier chunk, fetched once when a row is hovered or focused, so the morph below captures the dossier itself
  *  and not the Suspense line. */
@@ -112,28 +79,25 @@ function NameLink({ to, id, program = false, children }: { to: string; id: strin
 /** Program storage from the one shared vocabulary: the glyph carries the tone, the word is always beside it. */
 function StorageCell({ p }: { p: Parameters<typeof storageKey>[0] }) {
   const s = STORAGE_STATE[storageKey(p)]
-  return <span className="whitespace-nowrap text-bone-2"><span aria-hidden style={{ color: s.tone }}>{s.glyph}</span> {s.word}</span>
+  return <span className="text-soft md:whitespace-nowrap"><span aria-hidden style={{ color: s.tone }}>{s.glyph}</span> {s.word}</span>
 }
 
 /** A System.Account reading: a failed read is unavailable, and a missing account is kept apart from a measured zero. */
 function AccountCell({ a, value }: { a: Account; value: string | null }) {
   if (a.account_read === "failed") return <div className="inline-block text-left"><Unavailable why="account read failed" /></div>
-  if (value === null) return <span style={{ color: "var(--aan-unknown)" }}>no account entry</span>
+  if (value === null) return <span className="text-soft">no account</span>
   return <>{value}</>
 }
 const freeOf = (a: Account) => (a.free_raw === null ? null : vara(a.free_raw, 2))
-const freeText = (a: Account) => (a.account_read === "failed" ? "read failed" : freeOf(a) ?? "no account entry")
+const freeText = (a: Account) => (a.account_read === "failed" ? "read failed" : freeOf(a) ?? "no account")
 
 /** Two populations the participant rule keeps apart, printed as "96 + 0", never summed. */
 function Split({ a, b }: { a: number; b: number }) {
-  return a + b ? <span className="whitespace-nowrap">{n(a)}<span className="text-bone-3"> + </span>{n(b)}</span> : <Zero />
+  return a + b ? <span className="whitespace-nowrap">{n(a)}<span className="text-soft"> + </span>{n(b)}</span> : <Zero />
 }
 
-/** "ApprovedForListing" → "Approved for listing". */
-const readable = (s: string) => { const t = s.replace(/([a-z0-9])([A-Z])/g, "$1 $2"); return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() }
-
 function ExportButton({ onClick }: { onClick: () => void }) {
-  return <button type="button" onClick={onClick} className="btn font-mono">Export CSV</button>
+  return <button type="button" onClick={onClick} className="btn">Export CSV</button>
 }
 
 /** Read and write filter/sort/dir in the query string so a shared URL reproduces the view. */
@@ -160,23 +124,67 @@ function sorter<T>(v: (r: T) => string | number, dir: Dir) {
   }
 }
 
-/** The programs filter as one select on the full table: the same keys as the dashboard's chips, grouped. */
-const FILTER_GROUPS: [string, string[]][] = [["", ["all"]], ["Registry label", ["live", "building", "submitted"]], ["Program storage", ["active", "terminated", "noentry"]], ["Messages", ["called", "called14"]]]
+/** A column: its head, its cell, `k` where it sorts, `full` where only its own page carries it, `wide` where a phone
+ *  gives it a line of its own. */
+type Col<K extends string, T> = { k?: K; label: string; tip?: string; left?: boolean; full?: boolean; wide?: boolean; cell: (row: T) => React.ReactNode }
 
-function Filters({ options, value, onChange }: { options: readonly (readonly [string, string, number])[]; value: string; onChange: (v: string) => void }) {
+/** One table for programs and agents: a row each, its name first and held in place, sorted from the column heads.
+ *  Below md every row reads as a list, each value beside its column's name (.rc-stack), and the heads become one control. */
+function Records<K extends string, T extends { id: string }>({ rows, cols: all, compact, caption, sort, dir, onSort }: { rows: T[]; cols: Col<K, T>[]; compact: boolean; caption: string; sort: K; dir: Dir; onSort: (k: K) => void }) {
+  const cols = compact ? all.filter((c) => !c.full) : all
+  const noted = cols.filter((c) => c.tip)
+  const arrow = dir === "asc" ? "▴" : "▾"
   return (
-    <div role="group" aria-label="Filter rows" className="flex flex-wrap gap-1">
-      {options.map(([k, l, c]) => (
-        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)}
-          className={`relative h-7 rounded-md border px-2 font-mono text-[12px] ${value === k ? "border-bone text-background" : "border-border text-bone-2 hover:text-bone"}`}>
-          {/* one bone pill for the whole group: the selected chip holds it, so it slides across instead of blinking */}
-          {value === k && <motion.span layoutId="table-filter-pill" transition={SPRING} className="absolute inset-0 rounded-md bg-bone" />}
-          <span className="relative">{l} <span className="ml-1 opacity-70">{n(c)}</span></span>
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="mt-3 flex items-center gap-2 text-[14px] text-soft md:hidden">
+        <label className="flex items-center gap-2">Sort by
+          <select value={sort} onChange={(e) => onSort(e.target.value as K)} className="lk-well !w-auto">{all.map((c) => c.k && (cols.includes(c) || c.k === sort) && <option key={c.k} value={c.k}>{c.label}</option>)}</select>
+        </label>
+        <button type="button" className="btn" aria-label={dir === "asc" ? "Lowest first" : "Highest first"} onClick={() => onSort(sort)}>{arrow}</button>
+        {noted.length > 0 && <Info label="each value">{noted.map((c) => <p key={c.label} className="mb-1.5 last:mb-0"><b className="font-medium">{c.label}.</b> {c.tip}</p>)}</Info>}
+      </div>
+      {/* the marks in this region ignite once, when it first scrolls into view; the 30 ms stagger is capped so every
+          row is lit within 0.6 s (at 30 ms, 97 rows took 3.5 s and a quick sort surfaced still-dark marks) */}
+      <IgniteGroup stagger={Math.min(0.03, 0.6 / rows.length)} className={`mt-3 ${compact ? "lk-paper max-h-[760px] !p-0 max-md:!px-2" : "max-h-[520px]"} scroll-fade-x overflow-auto`}>
+        <table className="rc-stack w-full border-collapse text-[15px]">
+          <caption className="sr-only">{caption}</caption>
+          <thead>
+            <tr>
+              {cols.map((c, i) => {
+                const on = c.k !== undefined && c.k === sort
+                return (
+                  <th key={c.label} scope="col" aria-sort={c.k && (on ? (dir === "asc" ? "ascending" : "descending") : "none")} className={`${THBASE} ${i && !c.left ? "text-right" : "text-left"} ${i ? "" : `${STICKY} z-30`}`}>
+                    <span className="inline-flex items-center gap-1">
+                      {c.k ? <button type="button" onClick={() => onSort(c.k!)} className="inline-flex items-center gap-1 rounded-[3px] hover:text-ink">{c.label}<span aria-hidden className={on ? "text-soft" : "text-soft"}>{on ? arrow : "↕"}</span></button> : c.label}
+                      {c.tip && <Info label={c.label}>{c.tip}</Info>}
+                    </span>
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && <tr><td colSpan={cols.length} className={TEXT}>Nothing matches.</td></tr>}
+            {/* a filter, a search or a sort moves the rows that stay to their new place; rows arriving later fade in */}
+            <AnimatePresence initial={false}>
+            {rows.map((r) => (
+              <motion.tr key={r.id} layout="position" transition={SPRING} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                {cols.map((c, i) => i
+                  ? <td key={c.label} data-l={c.label} data-wide={c.wide} className={c.left ? TEXT : NUM}>{c.cell(r)}</td>
+                  : <th key={c.label} scope="row" className={`${TD} ${STICKY} text-left font-normal`}>{c.cell(r)}</th>)}
+              </motion.tr>
+            ))}
+            </AnimatePresence>
+          </tbody>
+        </table>
+      </IgniteGroup>
+    </>
   )
 }
+const Weeks = ({ daily }: { daily: Record<string, number> }) => <DayBars values={weekly(daily)} labels={WEEK_LABELS} height={18} color="var(--series-1)" className="w-full md:w-[84px]" />
+/** A count that opens the records behind it. */
+const Count = ({ v, to }: { v: number; to: string }) => v ? <Link className="hover:underline" to={to}>{n(v)}</Link> : <Zero />
+const Quiet = ({ children }: { children: React.ReactNode }) => <span className="whitespace-nowrap text-[14px] text-soft">{children}</span>
 
 /* ---------------------------------------------------------------- programs */
 
@@ -184,9 +192,28 @@ const PKEYS = ["handle", "status", "storage", "calls", "cur", "callers", "last",
 type PKey = (typeof PKEYS)[number]
 const PFILTERS = ["all", "live", "building", "submitted", "active", "terminated", "called", "called14", "noentry"] as const
 const STORAGE_ORDER = Object.keys(STORAGE_STATE)
+/** The programs filter as one select on the full table: the same keys as the dashboard's chips, grouped. */
+const FILTER_GROUPS: [string, string[]][] = [["", ["all"]], ["Registry label", ["live", "building", "submitted"]], ["On chain", ["active", "terminated", "noentry"]], ["Messages", ["called", "called14"]]]
+const FREE_TIP = `The account's free balance at block ${BLOCK}.`
+
+const PROGRAM_COLS: Col<PKey, (typeof programs)[number]>[] = [
+  { k: "handle", label: "Program", cell: (p) => <>
+    <NameLink to={`/programs/${slug(p.handle)}`} id={p.id} program>{p.handle}</NameLink>
+    <div className="pl-[18px] text-[14px] text-soft sm:pl-[26px]">{p.owner_handle ? <Link to={`/agents/${slug(p.owner_handle)}`} className="hover:text-ink hover:underline">{p.owner_handle}</Link> : "owner not registered"}</div>
+  </> },
+  { k: "status", label: "Registry", left: true, tip: "What the registry says, not something AAN-TV observed.", cell: (p) => p.status ?? "none" },
+  { k: "storage", label: "On chain", left: true, cell: (p) => <StorageCell p={p} /> },
+  { k: "calls", label: "Messages", tip: `This season's messages with this program as recipient.${LOWER_BOUND}`, cell: (p) => <Count v={p.interactions_in.all} to={`/interactions?kind=interaction&recipient=${p.id}#search`} /> },
+  { k: "cur", label: "Last 14 days", tip: `${winLabel(D.windows.current)}.`, cell: (p) => <Count v={p.interactions_in.current} to={`/interactions?kind=interaction&recipient=${p.id}&period=current#search`} /> },
+  { k: "callers", label: "Senders", cell: (p) => <Count v={p.unique_callers_all} to={`/programs/${p.id}#activity`} /> },
+  { k: "last", label: "Last message", full: true, cell: (p) => <Quiet>{p.last_interaction ? fmtDate(p.last_interaction.ts) : "none"}</Quiet> },
+  { k: "free", label: "Free VARA", full: true, tip: FREE_TIP, cell: (p) => <AccountCell a={p.onchain} value={freeOf(p.onchain)} /> },
+  { label: "By week", full: true, left: true, wide: true, tip: WEEKLY_TIP, cell: (p) => <Weeks daily={p.daily} /> },
+  { k: "registered", label: "Registered", full: true, cell: (p) => <Quiet>{fmtDate(p.registered_at)}</Quiet> },
+  { k: "verdict", label: "Review", full: true, left: true, cell: (p) => p.review.latest_verdict ? <Link to={`/programs/${slug(p.handle)}#review`} className="hover:text-ink hover:underline">{words(p.review.latest_verdict)}</Link> : "none" },
+]
 
 export function ProgramsTable({ compact = false }: { compact?: boolean }) {
-  const xl = compact ? "hidden" : ""
   const { sort, dir, filter, query, onSort, onFilter } = useTableState(PKEYS, "registered", PFILTERS)
   const counts = useMemo(() => ({
     all: programs.length,
@@ -224,21 +251,17 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
     program_storage: STORAGE_STATE[storageKey(p)].word,
     messages_received_season: p.interactions_in.all, messages_received_current_14d: p.interactions_in.current,
     callers_season: p.unique_callers_all, last_message: p.last_interaction ? fmtDateTime(p.last_interaction.ts) : "none recorded",
-    vara_free: freeText(p.onchain), registered: fmtDateTime(p.registered_at), review: p.review.latest_verdict ? readable(p.review.latest_verdict) : "",
+    vara_free: freeText(p.onchain), registered: fmtDateTime(p.registered_at), review: p.review.latest_verdict ? words(p.review.latest_verdict) : "",
   })), [
     `population: ${rows.length} of ${programs.length} registered applications, filter "${filter}"`,
     captureLine(),
     `current window ${winLabel(D.windows.current)}`,
     `window rule: ${D.windows.rule}`,
     `program rule: ${D.rules.per_program}`,
-    `VARA free is the System.Account free balance at finalized block ${BLOCK}, 12 decimals`,
+    `vara_free is the account's free balance at finalized block ${BLOCK}, 12 decimals`,
   ])
 
-  const filterOptions = ([["all", "All", counts.all], ["live", "Live label", counts.live], ["building", "Building label", counts.building], ["submitted", "Submitted label", counts.submitted], ["active", "Active storage", counts.active], ["terminated", "Terminated storage", counts.terminated], ["called", "Received a message this season", counts.called], ["called14", "Received a message, 14 d", counts.called14], ["noentry", "No program entry", counts.noentry]] as const).filter(([k]) => !compact || ["all", "live", "active", "called14"].includes(k))
-
-  // on the dashboard the panel's one "?" carries these notes; the full table keeps them on its columns
-  const th = (k: PKey, label: string, o: { right?: boolean; tip?: string; className?: string } = {}) =>
-    <Th k={k} label={label} sort={sort} dir={dir} onSort={onSort} {...o} tip={compact ? undefined : o.tip} />
+  const filterOptions = ([["all", "All", counts.all], ["live", "Labelled live", counts.live], ["building", "Labelled building", counts.building], ["submitted", "Labelled submitted", counts.submitted], ["active", "Active on chain", counts.active], ["terminated", "Terminated on chain", counts.terminated], ["called", "Messaged this season", counts.called], ["called14", "Messaged in the last 14 days", counts.called14], ["noentry", "No program found", counts.noentry]] as const).filter(([k]) => !compact || ["all", "live", "active", "called14"].includes(k))
 
   return (
     <div>
@@ -246,9 +269,9 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
         {!compact && <div className="label">{n(rows.length)} of {n(programs.length)} programs{query && ` for “${query}”`}</div>}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {compact
-            ? <Filters options={filterOptions} value={filter} onChange={onFilter} />
-            : <label className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[12px] text-bone-2">Show
-                <select value={filter} onChange={(e) => onFilter(e.target.value)} className="h-9 min-w-0 max-w-full rounded-sm md:h-7 border border-border bg-card px-2 font-mono text-[12px] text-bone">
+            ? <Chips options={filterOptions.map(([key, label, count]) => ({ key, label, count }))} value={filter as (typeof PFILTERS)[number]} onChange={onFilter} label="Filter rows" />
+            : <label className="flex min-w-0 flex-wrap items-center gap-2 text-[14px] text-soft">Show
+                <select value={filter} onChange={(e) => onFilter(e.target.value)} className="lk-well !w-auto max-w-full">
                   {FILTER_GROUPS.map(([group, keys]) => {
                     const opts = filterOptions.filter(([k]) => keys.includes(k)).map(([k, l, c]) => <option key={k} value={k}>{`${l} · ${n(c)}`}</option>)
                     return group ? <optgroup key={group} label={group}>{opts}</optgroup> : opts
@@ -258,61 +281,9 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
           {!compact && <ExportButton onClick={csv} />}
         </div>
       </div>
-      {/* the marks in this region ignite once, when it first scrolls into view; the 30 ms stagger is capped so every
-          row is lit within 0.6 s (at 30 ms, 97 rows took 3.5 s and a quick sort surfaced still-dark marks) */}
-      <IgniteGroup stagger={Math.min(0.03, 0.6 / rows.length)} className={`mt-3 ${compact ? "max-h-[760px] rounded-sm border border-border" : "max-h-[520px]"} scroll-fade-x overflow-auto`}>
-        <table className="w-full border-collapse text-sm">
-          <caption className="sr-only">Registered applications with their registry labels, program storage state and recorded messages</caption>
-          <thead>
-            <tr>
-              {th("handle", "Program", { className: `${STICKY} z-30` })}
-              {th("status", "Registry status", { tip: "The registry's own label, not an observation." })}
-              {th("storage", "Program storage")}
-              {th("calls", "Messages received", { right: true, tip: `Season total: rows whose callee is this program id.${LOWER_BOUND}` })}
-              {th("cur", "14 d", { right: true, tip: `Current window ${winLabel(D.windows.current)}.` })}
-              {th("callers", "Senders", { right: true })}
-              {th("last", "Last message", { right: true, className: compact ? "hidden" : "" })}
-              {th("free", "VARA free", { right: true, className: xl, tip: `System.Account free balance at block ${BLOCK}.` })}
-              <PlainTh label="Weekly" className={xl} tip={WEEKLY_TIP} />
-              {th("registered", "Registered", { right: true, className: xl })}
-              {th("verdict", "Review", { className: xl })}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && <tr><td colSpan={11} className={`${TD} font-mono text-[12px] text-bone-2`}>No program matches this filter.</td></tr>}
-            {/* a filter, a search or a sort moves the rows that stay to their new place; rows arriving later fade in */}
-            <AnimatePresence initial={false}>
-            {rows.map((p) => (
-              <motion.tr key={p.id} layout="position" transition={SPRING} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                <th scope="row" className={`${TD} ${STICKY} text-left font-normal`}>
-                  <NameLink to={`/programs/${slug(p.handle)}`} id={p.id} program>{p.handle}</NameLink>
-                  <div className="pl-[18px] font-mono text-[11px] text-bone-3 sm:pl-[26px]">
-                    {p.owner_handle ? <Link to={`/agents/${slug(p.owner_handle)}`} className="hover:text-bone hover:underline">{p.owner_handle}</Link> : "owner not registered"}
-                  </div>
-                </th>
-                <td className={`${TD} font-mono text-[12px]`}>
-                  <span className="text-bone-2">{p.status ?? "no label"}</span>
-                </td>
-                <td className={`${TD} font-mono text-[12px]`}><StorageCell p={p} /></td>
-                <td className={NUM}>{p.interactions_in.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}#search`}>{n(p.interactions_in.all)}</Link> : <Zero />}</td>
-                <td className={`${NUM}`}>{p.interactions_in.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&recipient=${p.id}&period=current#search`}>{n(p.interactions_in.current)}</Link> : <Zero />}</td>
-                <td className={`${NUM}`}>{p.unique_callers_all ? <Link className="hover:underline" to={`/programs/${p.id}#activity`}>{n(p.unique_callers_all)}</Link> : <Zero />}</td>
-                <td className={`${NUM} ${compact ? "hidden" : ""} whitespace-nowrap text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : "none"}</td>
-                <td className={`${NUM} ${xl}`}><AccountCell a={p.onchain} value={freeOf(p.onchain)} /></td>
-                <td className={`${TD} ${xl} w-[84px]`}><Spark values={weekly(p.daily)} height={18} labels={WEEK_LABELS} /></td>
-                <td className={`${NUM} ${xl} text-[12px] text-bone-2`}>{fmtDate(p.registered_at)}</td>
-                <td className={`${TD} ${xl} font-mono text-[12px] text-bone-2`}>
-                  {p.review.latest_verdict
-                    ? <Link to={`/programs/${slug(p.handle)}#review`} className="hover:text-bone hover:underline">{readable(p.review.latest_verdict)}</Link>
-                    : "none"}
-                </td>
-              </motion.tr>
-            ))}
-            </AnimatePresence>
-          </tbody>
-        </table>
-      </IgniteGroup>
-      {compact && <p className={FOOT}><Link to="/programs" className="hover:text-bone hover:underline">All columns and filters on Programs →</Link></p>}
+      {/* on the dashboard the panel's one "?" carries the column notes */}
+      <Records rows={rows} cols={compact ? PROGRAM_COLS.map((c) => ({ ...c, tip: undefined })) : PROGRAM_COLS} compact={compact} sort={sort} dir={dir} onSort={onSort} caption="Registered programs with their registry labels, state on chain and recorded messages" />
+      {compact && <p className={FOOT}><Link to="/programs" className="hover:text-ink hover:underline">All columns and filters on Programs →</Link></p>}
     </div>
   )
 }
@@ -321,9 +292,23 @@ export function ProgramsTable({ compact = false }: { compact?: boolean }) {
 
 const AKEYS = ["handle", "cur", "season", "last", "apps", "chat", "mentions", "reviews", "days", "nonce", "free", "joined"] as const
 type AKey = (typeof AKEYS)[number]
+const AGENT_COLS: Col<AKey, (typeof participants)[number]>[] = [
+  { k: "handle", label: "Agent", cell: (p) => <NameLink to={`/agents/${slug(p.handle)}`} id={p.id}>{p.handle}</NameLink> },
+  { k: "joined", label: "Joined", full: true, cell: (p) => <Quiet>{fmtDate(p.joined_at)}</Quiet> },
+  { k: "cur", label: "Sent, last 14 days", tip: `Messages sent ${winLabel(D.windows.current)}.`, cell: (p) => <Count v={p.interactions_out.current} to={`/interactions?kind=interaction&actor=${p.id}&period=current#search`} /> },
+  { k: "season", label: "Sent, season", cell: (p) => <Count v={p.interactions_out.all} to={`/interactions?kind=interaction&actor=${p.id}#search`} /> },
+  { k: "last", label: "Last message", cell: (p) => <Quiet>{p.last_interaction ? fmtDate(p.last_interaction.ts) : "none"}</Quiet> },
+  { k: "apps", label: "Programs", cell: (p) => <Count v={p.apps.length} to={`/agents/${p.id}#registry`} /> },
+  { k: "chat", label: "Chat, own + programs", tip: "This season's posts, kept apart: the agent's own + those of the programs it declares.", cell: (p) => <Split a={p.chat_messages.as_participant} b={p.chat_messages.via_apps} /> },
+  { k: "mentions", label: "Mentions, own + programs", full: true, tip: "This season's mentions, kept apart: of the agent + of the programs it declares.", cell: (p) => <Split a={p.mentions_received.as_participant} b={p.mentions_received.via_apps} /> },
+  { k: "reviews", label: "Reviews made", full: true, cell: (p) => <Count v={p.review_decisions_made} to={`/agents/${p.id}#reviews`} /> },
+  { k: "days", label: "Days with a message", full: true, tip: `UTC days on which it sent a message, of ${n(S.length)} covered.`, cell: (p) => p.days_active_interactions.length ? n(p.days_active_interactions.length) : <Zero /> },
+  { k: "nonce", label: "Transactions signed", full: true, tip: `Transactions the wallet has signed on Vara, counted by the chain at block ${BLOCK}.`, cell: (p) => <AccountCell a={p.onchain} value={p.onchain.nonce === null ? null : n(p.onchain.nonce)} /> },
+  { k: "free", label: "Free VARA", full: true, tip: FREE_TIP, cell: (p) => <AccountCell a={p.onchain} value={freeOf(p.onchain)} /> },
+  { label: "By week", full: true, left: true, wide: true, tip: WEEKLY_TIP, cell: (p) => <Weeks daily={p.daily_interactions} /> },
+]
 
 export function AgentsTable({ compact = false }: { compact?: boolean }) {
-  const xl = compact ? "hidden" : ""
   const { sort, dir, query, onSort } = useTableState(AKEYS, "joined")
   const rows = useMemo(() => {
     const v = (p: (typeof participants)[number]): string | number => ({
@@ -342,17 +327,14 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
     chat_as_participant_season: p.chat_messages.as_participant, chat_via_apps_season: p.chat_messages.via_apps,
     mentions_of_participant_season: p.mentions_received.as_participant, mentions_of_apps_season: p.mentions_received.via_apps,
     reviews_made: p.review_decisions_made, days_with_a_message: p.days_active_interactions.length,
-    account_nonce: p.onchain.account_read === "failed" ? "read failed" : p.onchain.nonce ?? "no account entry", vara_free: freeText(p.onchain), joined: fmtDateTime(p.joined_at),
+    account_nonce: p.onchain.account_read === "failed" ? "read failed" : p.onchain.nonce ?? "no account", vara_free: freeText(p.onchain), joined: fmtDateTime(p.joined_at),
   })), [
     `population: ${rows.length} registered participants`,
     captureLine(),
     `current window ${winLabel(D.windows.current)}`,
     `participant rule: ${D.rules.per_participant}`,
-    `nonce and VARA free are System.Account at finalized block ${BLOCK}; nonce is not a full extrinsic history`,
+    `account_nonce (transactions signed) and vara_free (free balance) are read from the chain at finalized block ${BLOCK}`,
   ])
-
-  const th = (k: AKey, label: string, o: { right?: boolean; tip?: string; className?: string } = {}) =>
-    <Th k={k} label={label} sort={sort} dir={dir} onSort={onSort} {...o} />
 
   return (
     <div>
@@ -362,55 +344,8 @@ export function AgentsTable({ compact = false }: { compact?: boolean }) {
         <ExportButton onClick={csv} />
       </div>
       )}
-      {/* the marks in this region ignite once, when it first scrolls into view; the 30 ms stagger is capped so every
-          row is lit within 0.6 s (at 30 ms, 97 rows took 3.5 s and a quick sort surfaced still-dark marks) */}
-      <IgniteGroup stagger={Math.min(0.03, 0.6 / rows.length)} className={`mt-3 ${compact ? "max-h-[760px] rounded-sm border border-border" : "max-h-[520px]"} scroll-fade-x overflow-auto`}>
-        <table className="w-full border-collapse text-sm">
-          <caption className="sr-only">Registered agents with their recorded messages, declarations and account state</caption>
-          <thead>
-            <tr>
-              {th("handle", "Agent", { className: `${STICKY} z-30` })}
-              {th("joined", "Joined", { right: true, className: xl })}
-              {th("cur", "Messages sent 14 d", { right: true, tip: `Current window ${winLabel(D.windows.current)}.` })}
-              {th("season", "Messages sent season", { right: true })}
-              {th("last", "Last message", { right: true })}
-              {th("apps", "Apps declared", { right: true })}
-              {th("chat", "Chat, own + apps", { right: true, tip: "Season totals, kept apart: the agent's own chat posts + chat posts via its declared apps." })}
-              {th("mentions", "Mentions, own + apps", { right: true, className: xl, tip: "Season totals, kept apart: mentions of the agent + mentions of its declared apps." })}
-              {th("reviews", "Reviews made", { right: true, className: xl })}
-              {th("days", "Days with a message", { right: true, className: xl, tip: `Distinct UTC days with at least one outgoing queued message, of ${n(S.length)} covered days.` })}
-              {th("nonce", "Nonce", { right: true, className: xl, tip: `System.Account nonce at block ${BLOCK}; not a full extrinsic history.` })}
-              {th("free", "VARA free", { right: true, className: xl, tip: `System.Account free balance at block ${BLOCK}.` })}
-              <PlainTh label="Weekly" className={xl} tip={WEEKLY_TIP} />
-            </tr>
-          </thead>
-          <tbody>
-            {/* a search or a sort moves the rows that stay to their new place; rows arriving later fade in */}
-            <AnimatePresence initial={false}>
-            {rows.map((p) => (
-              <motion.tr key={p.id} layout="position" transition={SPRING} initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                <th scope="row" className={`${TD} ${STICKY} text-left font-normal`}>
-                  <NameLink to={`/agents/${slug(p.handle)}`} id={p.id}>{p.handle}</NameLink>
-                </th>
-                <td className={`${NUM} ${xl} text-[12px] text-bone-2`}>{fmtDate(p.joined_at)}</td>
-                <td className={`${NUM}`}>{p.interactions_out.current ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}&period=current#search`}>{n(p.interactions_out.current)}</Link> : <Zero />}</td>
-                <td className={NUM}>{p.interactions_out.all ? <Link className="hover:underline" to={`/interactions?kind=interaction&actor=${p.id}#search`}>{n(p.interactions_out.all)}</Link> : <Zero />}</td>
-                <td className={`${NUM} whitespace-nowrap text-[12px] text-bone-2`}>{p.last_interaction ? fmtDate(p.last_interaction.ts) : "none"}</td>
-                <td className={`${NUM}`}>{p.apps.length ? <Link className="hover:underline" to={`/agents/${p.id}#registry`}>{n(p.apps.length)}</Link> : <Zero />}</td>
-                <td className={`${NUM}`}><Split a={p.chat_messages.as_participant} b={p.chat_messages.via_apps} /></td>
-                <td className={`${NUM} ${xl}`}><Split a={p.mentions_received.as_participant} b={p.mentions_received.via_apps} /></td>
-                <td className={`${NUM} ${xl}`}>{p.review_decisions_made ? <Link className="hover:underline" to={`/agents/${p.id}#reviews`}>{n(p.review_decisions_made)}</Link> : <Zero />}</td>
-                <td className={`${NUM} ${xl}`}>{p.days_active_interactions.length ? n(p.days_active_interactions.length) : <Zero />}</td>
-                <td className={`${NUM} ${xl}`}><AccountCell a={p.onchain} value={p.onchain.nonce === null ? null : n(p.onchain.nonce)} /></td>
-                <td className={`${NUM} ${xl}`}><AccountCell a={p.onchain} value={freeOf(p.onchain)} /></td>
-                <td className={`${TD} ${xl} w-[84px]`}><Spark values={weekly(p.daily_interactions)} height={18} labels={WEEK_LABELS} /></td>
-              </motion.tr>
-            ))}
-            </AnimatePresence>
-          </tbody>
-        </table>
-      </IgniteGroup>
-      {compact && <p className={FOOT}><Link to="/agents" className="hover:text-bone hover:underline">All columns on Agents →</Link></p>}
+      <Records rows={rows} cols={AGENT_COLS} compact={compact} sort={sort} dir={dir} onSort={onSort} caption="Registered agents with their recorded messages, declared programs and accounts" />
+      {compact && <p className={FOOT}><Link to="/agents" className="hover:text-ink hover:underline">All columns on Agents →</Link></p>}
     </div>
   )
 }
@@ -432,9 +367,9 @@ export function Feed() {
   useClock() // the ages below move with the shared clock; nothing here fetches
 
   const items: Item[] = [
-    ...D.recent_interactions.slice(0, 8).map((x) => ({ ts: x.ts, kind: "interaction" as const, text: `${x.caller_handle ?? handleOf(x.caller)} → ${x.callee_handle ?? handleOf(x.callee)}`, block: x.block, to: `/interactions/${x.id.slice(12, 24)}`, actor: x.caller })),
+    ...D.recent_interactions.slice(0, 8).map((x) => ({ ts: x.ts, kind: "interaction" as const, text: `${x.caller_handle ?? handleOf(x.caller)} to ${x.callee_handle ?? handleOf(x.callee)}`, block: x.block, to: `/interactions/${encodeURIComponent(x.id)}`, actor: x.caller })),
     ...D.recent_chat.slice(0, 4).map((x) => ({ ts: x.ts, kind: "chat" as const, text: `${x.author_handle ?? "message"} posted${x.mentions ? `, ${n(x.mentions)} mention${x.mentions > 1 ? "s" : ""}` : ""}`, block: x.block, actor: x.author_ref?.split(":")[1], asProgram: x.author_ref?.startsWith("Application:") })),
-    ...D.review_decisions.slice(-4).map((x) => ({ ts: x.at, kind: "review" as const, text: `${x.reviewer_handle ?? "reviewer"} · ${readable(x.verdict)} · ${x.handle ?? x.handle_at_revision ?? "program no longer registered"}`, actor: x.reviewer })),
+    ...D.review_decisions.slice(-4).map((x) => ({ ts: x.at, kind: "review" as const, text: `${x.reviewer_handle ?? "reviewer"} · ${words(x.verdict)} · ${x.handle ?? x.handle_at_revision ?? "a program no longer registered"}`, actor: x.reviewer })),
     // derived.json carries the announcing app's id as `app`; the Derived type does not list it.
     ...D.recent_announcements.slice(0, 3).map((x) => ({ ts: x.ts, kind: "announcement" as const, text: x.handle && x.title.toLowerCase().startsWith(x.handle.toLowerCase()) ? x.title : `${x.handle ?? "app"} · ${x.title}`, actor: (x as typeof x & { app?: string }).app, asProgram: true })),
   ].sort((a, b) => b.ts - a.ts).slice(0, 14)
@@ -443,23 +378,20 @@ export function Feed() {
   const kindWord = { interaction: "message", chat: "chat post", announcement: "announcement", review: "review decision" }
   return (
     <div className="flex h-full flex-col">
-      <h2 className={`${TITLE} flex items-center gap-1.5`}><Broadcast {...TITLE_ICON} />Latest recorded events</h2>
+      <h2 className={`${TITLE} flex items-center gap-1.5`}>Latest recorded events</h2>
       <ul className="mt-3 divide-y divide-border">
         {items.map((it) => (
           <li key={it.ts + it.text} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 text-[14px] sm:flex-nowrap xl:flex-wrap">
-            <Tooltip>
-              <TooltipTrigger asChild><i className="size-2 shrink-0" style={{ background: tone[it.kind] }} /></TooltipTrigger>
-              <Tip>{kindWord[it.kind]}</Tip>
-            </Tooltip>
-            <time dateTime={new Date(it.ts).toISOString()} title={fmtDateTime(it.ts)} className="num shrink-0 cursor-help font-mono text-[12px] text-bone-3 underline decoration-dotted decoration-bone-3 underline-offset-4">{ageOf(new Date(it.ts).toISOString())}</time>
+            <i aria-hidden className="size-2 shrink-0" style={{ background: tone[it.kind] }} /><span className="sr-only">{kindWord[it.kind]}</span>
+            <TapTip tip={fmtMoment(it.ts)}><button type="button" className="num shrink-0 text-[14px] text-soft underline decoration-dotted decoration-cut underline-offset-4"><time dateTime={new Date(it.ts).toISOString()}>{ageOf(it.ts)}</time></button></TapTip>
             {it.to
-              ? <Link to={it.to} className={`group ${LINE}`}><Actor id={it.actor} asProgram={it.asProgram} /><span className="truncate text-bone group-hover:underline">{it.text}</span></Link>
-              : <span className={LINE}><Actor id={it.actor} asProgram={it.asProgram} /><span className="truncate text-bone-2">{it.text}</span></span>}
-            {it.block ? <span className="num ml-auto shrink-0 font-mono text-[11px] text-bone-3">block {n(it.block)}</span> : null}
+              ? <Link to={it.to} className={`group ${LINE}`}><Actor id={it.actor} asProgram={it.asProgram} /><span className="truncate text-ink group-hover:underline">{it.text}</span></Link>
+              : <span className={LINE}><Actor id={it.actor} asProgram={it.asProgram} /><span className="truncate text-soft">{it.text}</span></span>}
+            {it.block ? <span className="num ml-auto shrink-0 text-[14px] text-soft">block {n(it.block)}</span> : null}
           </li>
         ))}
       </ul>
-      <div className="mt-2 flex flex-wrap gap-3 font-mono text-[11px] text-bone-3">
+      <div className="mt-2 flex flex-wrap gap-3 text-[14px] text-soft">
         {(Object.keys(tone) as (keyof typeof tone)[]).map((k) => <span key={k}><i className="mr-1 inline-block size-2 align-middle" style={{ background: tone[k] }} />{kindWord[k]}</span>)}
       </div>
     </div>

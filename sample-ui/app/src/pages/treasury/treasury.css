@@ -1,0 +1,26 @@
+/* Amounts of VARA on one scale: the name, the bar, the amount. On a phone the bar takes a line of its own. */
+.tr-scale { display: grid; font-size: 15px; line-height: 1.4; }
+.tr-scale > li { display: grid; grid-template-columns: minmax(0, 13fr) minmax(0, 27fr) 168px; gap: 4px 24px; align-items: center; padding: 11px 0; box-shadow: 0 -1px 0 var(--rule); }
+.tr-scale > li:first-child { padding-top: 0; box-shadow: none; } .tr-scale > li:last-child { padding-bottom: 0; }
+.tr-scale > li > :last-child { text-align: right; } .tr-scale a { font-weight: 700; } .tr-scale a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tr-scale small, .tr-sum small, .tr-steps small { display: block; font-size: 14px; color: var(--soft); }
+.tr-scale .ch-meter > i { height: 14px; }
+@media (width < 48rem) { .tr-scale > li { grid-template-columns: minmax(0, 1fr) auto; } .tr-scale > li > .ch-meter { grid-column: 1 / -1; grid-row: 2; } }
+.tr-need { display: grid; gap: 10px; } .tr-need .ch-meter > i { height: 18px; } .tr-need > p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: 15px; } .tr-need > small { font-size: 14px; color: var(--soft); }
+.tr-steps > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 9px 0; font-size: 15px; line-height: 1.4; box-shadow: 0 -1px 0 var(--rule); } .tr-steps > li:first-child { box-shadow: none; }
+.tr-steps > li > :last-child { text-align: right; } .tr-steps > li[data-ahead] { color: var(--soft); } .tr-steps > li[data-now] { font-weight: 700; }
+.tr-words > li { padding: 9px 0; font-size: 15px; line-height: 1.5; box-shadow: 0 -1px 0 var(--rule); } .tr-words > li:first-child { padding-top: 0; box-shadow: none; }
+@media (width < 48rem) { .lk-filters > .lk-pick:first-child:nth-last-child(odd) { grid-column: 1 / -1; } }
+@media (width < 48rem) { .tr td[data-wide] > .ch-meter { flex: 0 0 66%; } }
+
+/* One piece per wallet, including its numbered accounts. */
+.tr-voters { display: flex; gap: 2px; height: 44px; margin: 12px 0; }
+.tr-voters > i { flex-basis: 0; min-width: 2px; background: var(--pale); cursor: pointer; } .tr-voters b { display: block; height: 100%; background: var(--series-1); }
+.tr-voters > i[data-none]:not([data-on]) { background: none; border: 1px dashed var(--cut); }
+.tr-voters > i[data-on] { background: var(--lead); } .tr-voters > i[data-on] b { visibility: hidden; }
+:root[data-theme="light"] .tr-voters > i[data-on] { outline: 1px solid var(--ink); }
+@media (width < 48rem) { #voters td[data-wide] { flex-wrap: wrap; } #voters .ch-meter { flex: 1 1 90px; } #voters .tr-steps > li { display: flex; flex-wrap: wrap; justify-content: space-between; } }
+
+/* what would be left */
+.tr-left { font-size: 17px; margin-bottom: 12px; } .tr-left b { font-size: 30px; line-height: 1.2; margin-right: 4px; } .tr-left > span:last-child { margin-left: 10px; color: var(--soft); font-size: 15px; }
+.tr-asks > li > span:first-child:not(.tr-has) { display: flex; align-items: center; gap: 12px; } .tr-asks > li:first-child { padding-top: 11px; } .tr-asks > li[data-out] > :not(:first-child) { opacity: .45; }

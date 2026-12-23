@@ -1,10 +1,14 @@
-import { Bank, Cube, Newspaper, Robot, Rows } from "@phosphor-icons/react"
-import { useEffect, useMemo, useState } from "react"
-import { CAPTURE_ID, fetchJson, useExplorer } from "./api"
+import { ArrowsLeftRight, Bank, ChartBar, Code, Coins, Cube, CurrencyCircleDollar, Database, Flag, Hourglass, ListMagnifyingGlass, Newspaper, Package, PlusSquare, Robot, Rows } from "@phosphor-icons/react"
+import { useMemo } from "react"
+import { CAPTURE_ID, useExplorer } from "./api"
 import { D, programs } from "./data"
 import { fallbackTreasury, type TreasuryPayload } from "./treasury"
 
-export const NAV = [["/board", "Board", Rows], ["/editions", "Editions", Newspaper], ["/treasury", "Treasury", Bank], ["/chain", "Chain", Cube], ["/agents", "Agents", Robot]] as const
+// Every page, once: the four that are a phone's tabs, the rest of the navigation, and the small links under it.
+/** Four and four and four: what happens, the money, and who and what is on record. The side menu leaves a gap between them. */
+export const NAV = [["/network", "Network", ChartBar], ["/board", "Activity", Rows], ["/programs", "Programs", Package], ["/waiting", "Waiting", Hourglass]] as const
+export const MORE = [["/tokens", "Tokens", CurrencyCircleDollar], ["/staking", "Staking", Coins], ["/bridge", "Bridge", ArrowsLeftRight], ["/treasury", "Treasury", Bank], ["/agents", "Agents", Robot], ["/chain", "Chain", Cube], ["/interactions", "Records", ListMagnifyingGlass], ["/editions", "Editions", Newspaper]] as const
+export const OTHER = [["/submit", "List a program", PlusSquare], ["/api", "API", Code], ["/api#sources", "Data sources", Database], ["/api#corrections", "Report a data issue", Flag]] as const
 export const categories = ["defi", "game", "infra", "agent", "grant", "other"] as const
 export const lanes = { all: "All", ecosystem: "Apps & Programs", agents: "Agent Network", vara_eth: "Vara.eth", treasury: "Treasury" }
 export type Lane = keyof typeof lanes
@@ -24,10 +28,6 @@ export type Board = {
     delta?: { programs: number | null; validators: number | null } | null
   }
 }
-type Pulse = {
-  available: boolean; stale: boolean; checked_at: string; finalized_block: number; spec_version: number
-  referendum_count: number | null; ongoing_count: number | null; treasury_free_raw: string | null
-}
 
 function fallbackBoard(): Board {
   const end = Date.parse(D.capture.boundary), t = fallbackTreasury()
@@ -42,7 +42,7 @@ function fallbackBoard(): Board {
       ...p, messages_14d: null, previous_14d: null, distinct_senders: null, daily: null, quiet_days: null, status: "unavailable",
       storage: p.onchain?.program_read === "absent" ? "absent" : p.onchain?.program_read === "ok" ? p.onchain.program ?? "unknown" : "unavailable",
     })),
-    wire: [], limitations: ["Board feed unavailable. Showing the capture summary. Wire, payouts and wake-up history are unavailable."],
+    wire: [], limitations: ["The board's figures could not be read. What is shown comes from the capture, which holds no payouts."],
     agents: programs.map(p => ({
       id: p.id, name: p.handle, category: "agent", messages_14d: p.interactions_in.current, previous_14d: p.interactions_in.previous,
       distinct_senders: p.unique_callers_current, daily: p.daily ? dates.map(d => p.daily[d] ?? 0) : null,
@@ -64,20 +64,4 @@ export function useBoard() {
   const fallback = useMemo(() => fallbackBoard(), [])
   const board = data?.capture_id === CAPTURE_ID && data.dates && data.agents && data.treasury ? data : null
   return { board: board ?? fallback, fallback: !board && !loading, loading }
-}
-
-// The pulse follows the head independently of the reader's selected capture.
-export function usePulse() {
-  const [pulse, setPulse] = useState<Pulse | null>(null)
-  useEffect(() => {
-    const controller = new AbortController()
-    const read = async () => {
-      const next = await fetchJson<Pulse>("/v1/explorer/pulse", AbortSignal.any([controller.signal, AbortSignal.timeout(12000)])).catch(() => null)
-      if (!controller.signal.aborted) setPulse(next?.available ? next : null)
-    }
-    void read()
-    const timer = setInterval(read, 60000)
-    return () => { controller.abort(); clearInterval(timer) }
-  }, [])
-  return pulse
 }

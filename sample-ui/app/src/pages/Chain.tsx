@@ -1,225 +1,172 @@
 import { useState } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router"
-import { Crumb, Ext, KV, Note, PageMeta, Section, Shell, Unavailable } from "@/Shell"
-import { subscan, subsquare, varaExplorer } from "@/lib/vara"
-import { ListSkeleton } from "@/components/skeleton"
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router"
+import { PageMeta, Shell } from "@/Shell"
+import { Moment, Sum } from "@/components/live"
+import { Logo } from "@/components/Logo"
+import { Coin } from "@/components/vara"
+import { Messages } from "@/components/messages"
+import { Term } from "@/components/Term"
+import { Eth, Find } from "@/components/waiting/parts"
+import { span } from "@/components/waiting/words"
+import { A, Button, Columns, Copy, Facts, Figure, Fold, NotRead, PageHead, Panel, Skeleton, Table, Unavailable, type Column } from "@/look"
 import { useJson } from "@/lib/api"
-import { D, fmtDate, fmtDateTime, n, rule, vara, varaNumber, stateWord } from "@/lib/data"
-import { Vara } from "@/components/vara"
-import { ArrowRight } from "@phosphor-icons/react"
-import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from "recharts"
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
-import { Figures, Meter, RowBars } from "@/components/analytics"
-import { Info, Row, TICK } from "@/components/viz"
+import { D, about, dollars as inDollars, fmtDay, fmtMoment, momentTip, sumTip, n, plural, rule, vara, varaNumber, words } from "@/lib/data"
+import { useLive, type Activity, type LiveMessage, type LiveStatus, type Rows, type VotesPage } from "@/lib/live"
+import { subscan, varaExplorer } from "@/lib/vara"
+import { Locked, Services } from "./chain/panels"
+import { useHeld } from "./treasury/parts"
 
 type Json = Record<string, unknown>
-const text = (v: unknown) => typeof v === "string" ? v : v == null ? "not recorded" : String(v)
-const rows = (v: unknown) => Array.isArray(v) ? v.filter((x): x is Json => !!x && typeof x === "object" && !Array.isArray(x)) : []
+type Anchor = readonly [block: number, ts: number]
+const WEEK = 7 * 86_400_000, text = (v: unknown) => (v == null ? "not recorded" : typeof v === "object" ? JSON.stringify(v) : String(v)), dollars = (raw: string | null | undefined) => inDollars(varaNumber(raw ?? null))
+const rowsOf = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Json => !!x && typeof x === "object" && !Array.isArray(x)) : [])
+const c = D.chain, eth = D.vara_eth?.available ? D.vara_eth : null, sup = c?.supply
 
+/** Blocks whose time was read, oldest first, and the straight line between two of them. */
+function clock(status: LiveStatus | null) {
+  const cad = c?.cadence ?? [], anchors: Anchor[] = cad.length ? [[cad[0].from_block, cad[0].ended_at_ms - (cad[0].to_block - cad[0].from_block) * cad[0].seconds_per_block * 1000], ...cad.map((x): Anchor => [x.to_block, x.ended_at_ms])] : []
+  if (status?.head && status.head_ts && anchors.length && status.head > anchors.at(-1)![0]) anchors.push([status.head, status.head_ts])
+  const between = (x: number, from: 0 | 1) => {
+    const i = anchors.findIndex((a) => a[from] >= x)
+    if (i < 0 || (!i && anchors[0][from] !== x)) return null
+    if (!i) return anchors[0][1 - from]
+    const [a, b] = [anchors[i - 1], anchors[i]]
+    return a[1 - from] + ((x - a[from]) / (b[from] - a[from])) * (b[1 - from] - a[1 - from])
+  }
+  return { anchors, blockAt: (ts: number) => between(ts, 1), timeOf: (block: number) => between(block, 0) }
+}
+/** Blocks added in each whole week, Monday to Monday, and how many short of the chain's own aim that is. */
+function weeks({ anchors, blockAt }: ReturnType<typeof clock>, target: number): Column[] {
+  if (anchors.length < 2) return []
+  const out: Column[] = [], aim = WEEK / 1000 / target, monday = Date.UTC(2026, 0, 5)
+  for (let t = monday + Math.ceil((anchors[0][1] - monday) / WEEK) * WEEK, end = anchors.at(-1)![1]; t < end; t += WEEK) {
+    const to = Math.min(t + WEEK, end), added = Math.round(blockAt(to)! - blockAt(t)!), whole = to === t + WEEK, first = out.length === 0, day = new Date(t).getUTCDate()
+    out.push({ label: `Week of ${fmtDay(t, true)}`, tick: first || day <= 7 ? fmtDay(t).split(" ")[1] : undefined, values: [added, whole ? Math.max(0, Math.round(aim - added)) : 0], partial: whole ? undefined : "so far", more: [["A block every", `about ${((to - t) / 1000 / added).toFixed(2)} seconds`]] })
+  }
+  return out
+}
+
+/** One block: what happened in it, as far as anybody here read it. */
+function Block({ raw, head, first }: { raw: string; head: number | null; first: LiveStatus | null }) {
+  const block = /^\d+$/.test(raw) ? Number(raw) : null, at = block === null ? null : `from=${block}&to=${block}`
+  const messages = useLive<Rows<LiveMessage>>(at && `/messages?${at}&limit=100`), rest = useLive<Rows<Activity>>(at && `/activity?${at}`), events = useJson<Json>(block === null ? null : `/v1/chain/events?from_block=${block}&to_block=${block}`)
+  const items = [...(messages.fresh ? messages.data?.items ?? [] : []), ...(rest.fresh ? rest.data?.items ?? [] : [])], read = !!messages.data?.read.length, recorded = rowsOf(events.data?.items), ts = items[0]?.ts ?? (block === first?.head ? first.head_ts : block === first?.first ? first.first_ts : null) ?? c?.cadence.find((x) => x.to_block === block)?.ended_at_ms ?? (recorded[0]?.block_time_iso ? Date.parse(String(recorded[0].block_time_iso)) : null), error = messages.error ?? rest.error
+  if (block === null) return <Panel title="Block" id="events"><p>That is not a block number. A block number is digits only.</p></Panel>
+  const ahead = head !== null && block > head
+  return <Panel title={<span data-tip={ts != null && Number.isFinite(ts) ? momentTip(ts) : undefined}>Block {n(block)}</span>} id="events" aside={<span className="wt-line text-[15px]">{block > 0 && <Link className="lk-link" to={`/chain?block=${block - 1}#events`}>Before</Link>}{!ahead && <Link className="lk-link" to={`/chain?block=${block + 1}#events`}>After</Link>}</span>}>
+    {ts != null && Number.isFinite(ts) && <p className="mb-3">Added on {fmtMoment(ts, true)}.</p>}
+    {error ? <Unavailable what="What happened in this block" why={error} /> : !messages.data || !rest.data || !messages.fresh || !rest.fresh ? <Skeleton h={90} />
+      : ahead ? <p>Vara has not reached this block yet. The newest is <A data-tip={first?.head_ts == null ? undefined : momentTip(first.head_ts)} to={`/chain?block=${head}#events`}>{n(head)}</A>{first?.block_ms ? `, so this one is about ${span((block - head) * first.block_ms)} away` : ""}.</p>
+      : items.length ? <Messages items={items} label={`What happened in block ${n(block)}`} />
+      : read ? <p>No program was used in this block, and nothing else that AAN-TV follows happened in it.</p>
+      : <NotRead what="What happened in this block" why={first?.first && first.first_ts ? <>AAN-TV reads every block from <A data-tip={momentTip(first.first_ts)} to={`/chain?block=${first.first}#events`}>{n(first.first)}</A> on, starting <Moment ts={first.first_ts}>{fmtDay(first.first_ts, true)}</Moment>. The two sites below show this one.</> : "The two sites below show it."} />}
+    <p className="wt-line mt-4 text-[15px]"><A to={varaExplorer.block(block)}><Coin named /> Vara Explorer</A><A to={subscan.block(block)}>Subscan</A></p>
+    {events.error && <div className="mt-3"><Unavailable what="Recorded events of this block" why={events.error} /></div>}
+    {recorded.length > 0 && <div className="mt-4"><Fold summary={`${plural(recorded.length, "recorded event")}`}><div className="wt-under">{recorded.map((e) => <Fold key={text(e.event_id)} summary={`${text(e.pallet)}.${text(e.event_name)}, event ${text(e.event_index)}`}>
+      <Facts rows={[["Event id", text(e.event_id)], ["Block hash", text(e.block_hash)], ["Block time", e.block_time_iso ? fmtMoment(String(e.block_time_iso), true) : "not recorded"], ["Rules version", text(e.spec_version)], ["Metadata hash", text(e.metadata_sha256)], ["Phase", text(e.phase)], ["Message id", e.protocol_message_id == null ? "none" : <A to={`/message/${text(e.protocol_message_id)}`}>{text(e.protocol_message_id)}</A>]]} />
+      <pre className="lk-code mt-3" tabIndex={0} aria-label="The whole record">{JSON.stringify(e.data ?? e, null, 2)}</pre>
+    </Fold>)}</div></Fold></div>}
+  </Panel>
+}
+
+/** The changes to the network's own rules, and the vote that ended last before each. */
+function Upgrades({ status }: { status: LiveStatus | null }) {
+  const read = useLive<Rows<Activity>>("/activity?kind=runtime"), votes = useLive<VotesPage>("/votes").data?.items.filter((v) => v.state === "passed" && v.calls?.some((x) => /^system\.(setCode|authorizeUpgrade)/.test(x)))
+  if (!read.data) return read.error ? <Unavailable what="Network upgrades" why={read.error} /> : <Skeleton h={120} />
+  const earliest = votes?.at(-1)?.ended_ts, version = status?.spec_version ?? c?.runtime.spec_version
+  return <>
+    {read.data.items.length > 0 && <ul className="lk-rows">{read.data.items.map((u) => { const vote = votes?.find((v) => v.ended_block !== null && v.ended_ts !== null && v.ended_block <= u.block && u.block - v.ended_block < 28_800); return (
+      <li key={u.rev}><span><b data-tip={momentTip(u.ts)}>{fmtDay(u.ts, true)}</b>{vote ? <>, <span data-tip={`Vote ended\n${momentTip(vote.ended_ts!)}`}>{span(u.ts - vote.ended_ts!)}</span> after <Link className="lk-link" to={`/referenda/${vote.index}`}>vote {vote.index}</Link> passed</> : votes && ", with no vote known to have passed just before"}</span><Link className="num" data-tip={momentTip(u.ts)} to={`/chain?block=${u.block}#events`}>Block {n(u.block)}</Link></li>) })}</ul>}
+    <p className="lk-note mt-3">{status?.first_ts != null && <>{read.data.items.length ? "No other" : "None"} since <Moment ts={status.first_ts}>{fmtDay(status.first_ts, true)}</Moment>, the first day AAN-TV read. </>}{version != null && `The network's rules are at version ${version}. `}{!!votes?.length && <>In all, {plural(votes.length, "vote")} to replace them {votes.length === 1 ? "has" : "have"} passed{earliest != null && <> since <Moment ts={earliest}>{fmtDay(earliest, true)}</Moment></>}. <A to={`/treasury?about=${encodeURIComponent("Rules of the chain")}#votes`}>See them</A></>}</p>
+  </>
+}
+
+/** Is Vara keeping time, what is in one block, and who changed its rules. */
 export function ChainPage() {
-  const [params] = useSearchParams()
-  const navigate = useNavigate()
-  const rawBlock = params.get("block")
-  const block = rawBlock && /^\d+$/.test(rawBlock) ? rawBlock : null
-  const [allProposals, setAllProposals] = useState(false)
-  // direct chain evidence stays outside the capture-scoped explorer hook; useJson is the plain one
-  const status = useJson<Json>("/v1/chain/status")
-  const events = useJson<Json>(block ? `/v1/chain/events?from_block=${block}&to_block=${block}` : null)
-  const eventRows = rows(events.data?.items)
-  const networks = rows(status.data?.networks)
-  const ranges = rows(status.data?.ranges)
-  const source = status.data?.source as Json | undefined
-  const bounds = ranges.map((r) => [Number(r.from_block ?? r.from), Number(r.to_block ?? r.to)] as const).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b))
-  const recorded = block && bounds.length ? bounds.some(([a, b]) => Number(block) >= a && Number(block) <= b) : null
-  const recordedItems = [...new Set(bounds.flatMap(([a, b]) => (a === b ? [n(a)] : [`${n(a)}–${n(b)}`])))]
-  const recordedList = recordedItems.join(", ")
-  const c = D.chain
-  const ve = D.vara_eth
-  const when = (ms: number) => `${fmtDateTime(ms).slice(0, 16)} UTC`
-  /** Whole tokens of an ERC-20 amount at its own decimals. */
-  const tokens = (raw: string, decimals: number) => n(Number(BigInt(raw) / 10n ** BigInt(decimals)))
-  // a column no proposal fills is named once under the table instead of printing "not recorded" on every row
-  const refs = c?.governance.referenda ?? []
-  const cols = { track: refs.some((r) => r.track != null), submitted: refs.some((r) => r.submitted_block != null), decided: refs.some((r) => r.decided_block != null) }
-  const unfilled = [!cols.track && "track", !cols.submitted && "submission block", !cols.decided && "decision block"].filter(Boolean).join(", ")
-  const shownRefs = allProposals ? refs : refs.slice(0, 10)
-  const rangeError = ranges.some((r) => r.error != null)
-  // the ends of every recorded range, newest first, as one-press picks for the inspector
-  const ends = [...new Set(bounds.flat())].sort((a, b) => b - a)
-  const quick = ends.slice(0, 8), quickMore = ends.length - quick.length
-  const secs = c?.cadence.map((x) => x.seconds_per_block) ?? []
-  const last = c?.cadence.at(-1)
-  const sup = c?.supply
-  const custody = ve?.available && BigInt(ve.wvara.total_supply_raw) > 0n ? Number((BigInt(ve.wvara.held_by_router_raw) * 10000n) / BigInt(ve.wvara.total_supply_raw)) / 100 : null
-  const stakedOfAll = sup?.staked_pct_of_issuance
-  return <Shell wide={false}>
-    <PageMeta title={block ? `Chain evidence · block ${n(Number(block))}` : "Chain evidence"} canonical="/chain" />
-    <Crumb items={[["AAN-TV", "/"], "Chain evidence"]} />
-    <h1 className="mt-3 flex items-center gap-2 font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">Chain evidence<Info label="Chain evidence">Blocks AAN-TV read straight from the chain, kept apart from the indexer's rows. A matching block number does not by itself establish a message.</Info></h1>
-    {quick.length > 0 && <div className="mt-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Recorded blocks">
-      <span className="label mr-1">Recorded blocks</span>
-      {quick.map((b) => <Link key={b} to={`/chain?block=${b}#events`} aria-current={block === String(b) ? "true" : undefined} className="inline-flex min-h-7 items-center rounded-[2px] border border-border px-2 font-mono text-[12px] text-bone-2 transition-colors hover:border-bone-3 hover:text-bone aria-[current=true]:border-bone aria-[current=true]:bg-bone aria-[current=true]:text-background">{n(b)}</Link>)}
-      {quickMore > 0 && <a href="#status" className="font-mono text-[12px] text-bone-2 underline">{n(quickMore)} more</a>}
-    </div>}
-    <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={event => {
-      event.preventDefault()
-      const next = new URLSearchParams(params)
-      next.set("block", String(new FormData(event.currentTarget).get("block")))
-      navigate({ search: next.toString(), hash: "#events" })
-    }}>
-      <label className="grid gap-1 font-mono text-[12px] text-bone-2" htmlFor="chain-block">Recorded block<input key={rawBlock} name="block" id="chain-block" className="h-8 w-48 rounded-sm border border-border bg-card px-2 font-mono text-[13px] text-bone" defaultValue={rawBlock ?? ""} inputMode="numeric" pattern="[0-9]+" required placeholder="block number" /></label>
-      <button type="submit" className="btn h-8">Inspect block</button>
-    </form>
-    <div className="mt-5">
-      {c && <Section id="readings" title={`The chain at block ${n(c.head.block)}`}>
-        <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-          <div>
-            <div className="flex items-center gap-1"><span className="label">Seconds per block, season</span><Info label="Seconds per block">{rule("cadence")}</Info></div>
-            {secs.length > 0 && last ? <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-2 font-mono text-[12px]">
-              {([["Lowest", `${Math.min(...secs).toFixed(3)} s`], ["Mean", `${(secs.reduce((a, v) => a + v, 0) / secs.length).toFixed(3)} s`], ["Highest", `${Math.max(...secs).toFixed(3)} s`], ["Latest", `${last.seconds_per_block.toFixed(3)} s`], ["Latest against target", `${last.drift_pct > 0 ? "+" : ""}${last.drift_pct}%`], ["Target", `${c.target_seconds} s`]] as const).map(([k, v]) => <div key={k}><dt className="text-bone-2">{k}</dt><dd className="num text-[15px] text-bone">{v}</dd></div>)}
-            </dl> : <div className="mt-2"><Unavailable what="Seconds per block" why="no anchor pair in this capture" /></div>}
-            {secs.length > 0 && <ChartContainer config={{ secs: { label: "Seconds per block", color: "var(--series-1)" } }} className="mt-2 aspect-auto w-full" style={{ height: 180 }}>
-              <LineChart data={c.cadence.map((x) => ({ at: fmtDate(x.ended_at_ms), secs: x.seconds_per_block, drift: x.drift_pct, blocks: x.to_block - x.from_block }))} margin={{ left: 0, right: 76, top: 8, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />
-                <XAxis dataKey="at" tickLine={false} axisLine={{ stroke: "var(--axis)" }} tick={TICK} minTickGap={24} />
-                <YAxis domain={[c.target_seconds - 0.1, "auto"]} tickLine={false} axisLine={false} tick={TICK} width={36} />
-                <ChartTooltip isAnimationActive={false} cursor={{ stroke: "var(--aan-bone-3)", strokeWidth: 1 }} content={<ChartTooltipContent formatter={(v, _name, item) => { const p = item?.payload as { drift: number; blocks: number }; return (
-                  <div className="grid w-full gap-0.5">
-                    <Row color="var(--series-1)" name="Seconds per block" value={Number(v).toFixed(3)} />
-                    <Row name="Against the target" value={`${p.drift > 0 ? "+" : ""}${p.drift}%`} />
-                    <Row name="Blocks measured" value={n(p.blocks)} />
-                  </div>
-                ) }} />} />
-                <ReferenceLine y={c.target_seconds} stroke="var(--aan-bone-3)" strokeDasharray="3 3" label={{ value: `target ${c.target_seconds} s`, position: "right", fill: "var(--aan-bone-2)", fontSize: 11, fontFamily: "Geist Mono" }} />
-                <Line dataKey="secs" stroke="var(--series-1)" strokeWidth={2} dot={false} activeDot={{ r: 3, fill: "var(--series-1)", stroke: "var(--card)" }} isAnimationActive={false} />
-              </LineChart>
-            </ChartContainer>}
+  const [params] = useSearchParams(), { hash } = useLocation(), go = useNavigate(), raw = params.get("block"), [typed, setTyped] = useState<string | null>(null), value = typed ?? raw ?? ""
+  const live = useLive<LiveStatus>("/status", 60_000), status = live.data, evidence = useJson<Json>("/v1/chain/status"), networks = rowsOf(evidence.data?.networks), ranges = rowsOf(evidence.data?.ranges)
+  const time = clock(status), cols = weeks(time, c?.target_seconds ?? 3), secs = c?.cadence.map((x) => x.seconds_per_block) ?? [], last = c?.cadence.at(-1), pace = status?.block_ms ? status.block_ms / 1000 : last?.seconds_per_block
+  const has = useHeld(c?.treasury?.account_read === "ok" ? c.treasury.free_raw : null)
+  const bad = value !== "" && !/^\d+$/.test(value) && "A block number is digits only."
+  const wvara = (rawAmount: string) => n(Number(BigInt(rawAmount) / 10n ** BigInt(eth!.wvara.decimals)))
+
+  return (
+    <Shell>
+      <PageMeta title={raw && /^\d+$/.test(raw) ? `Block ${n(Number(raw))}` : "Chain"} description="Whether Vara is keeping time, what is in any block, and network upgrades with the votes before them." canonical="/chain" />
+      <PageHead title={status?.stale ? `No new block has been read since ${status.head_ts ? fmtMoment(status.head_ts) : "an unknown time"}.` : pace ? <>Vara adds a block every <span data-tip={`${pace} seconds per block on average`}>{pace.toFixed(2)} seconds</span>{c ? `. It aims for one every ${c.target_seconds}` : ""}.</> : live.error ? "Vara's pace could not be read just now." : <Skeleton w="min(100%, 24em)" h={36} />} />
+      <form className="lk-filters wt-look" role="search" onSubmit={(e) => { e.preventDefault(); if (value && !bad) { setTyped(null); go(`/chain?block=${value}#events`) } }}>
+        <Find digits label="Look up a block" hint="number" value={value} error={bad} onChange={(v) => { setTyped(v.replace(/[\s,]/g, "")); if (!v && raw) go("/chain") }} />
+        <Button type="submit" size="small" className="h-10">Open</Button>
+        {status?.head && <Link className="lk-link" data-tip={status.head_ts === null ? undefined : momentTip(status.head_ts)} to={`/chain?block=${status.head}#events`}>The newest, {n(status.head)}</Link>}
+      </form>
+      <div className="lk-grid">
+        {raw !== null && <Block key={raw} raw={raw} head={status?.head ?? c?.head.block ?? null} first={status} />}
+        <Panel title={<><Term word="block">Blocks</Term> added each week</>} id="readings" about="AAN-TV estimates weekly totals from the times recorded on blocks before and after each Monday." span={8}>
+          {cols.length ? <Columns label="Blocks added each week" h={340} series={[{ name: "Added (estimate)" }, { name: `Missing (estimate), at one every ${c!.target_seconds} seconds`, color: "var(--pale)" }]} cols={cols} /> : <Unavailable what="Blocks added each week" why="No two blocks with a time are in this capture." />}
+        </Panel>
+        <div className="lk-stack" data-span={4}><Panel title="At the last count" aside={<span className="text-[14px] text-soft">{fmtMoment(D.capture.boundary)}</span>}>
+          <ul className="lk-rows wt-now">
+            {c && <>
+              <li><span><Term word="validator">Validators</Term> chosen</span><span className="num">{n(c.validators.active)} <i>of {n(c.validators.candidates)} who asked</i></span></li>
+              <li><span>People who named one</span><span className="num">{n(c.validators.nominators)}</span></li>
+              <li><span>Blocks somebody used</span><span className="num">{c.sample.with_non_inherent} <i>of the last {c.sample.blocks}</i></span></li>
+            </>}
+          </ul>
+        </Panel>
+        <Panel title="Network upgrades" id="upgrades"><Upgrades status={status} /></Panel></div>
+        <Services />
+        {(sup || c?.treasury) && <Panel title="All the VARA there is" id="economy" aside={<A to="/staking">Staking</A>}>
+          <div className="lk-figures wt-figures">
+            {sup && <>
+              <Figure name="Total VARA" about={<>This is all the VARA the network has issued.<br />{sumTip(sup.total_issuance_raw)}</>} note={dollars(sup.total_issuance_raw) && `about ${dollars(sup.total_issuance_raw)}`}>{`${about(varaNumber(sup.total_issuance_raw))} VARA`}</Figure>
+              <Figure name="Staked" to="/staking" note={sup.era_total_stake_raw && sup.staked_pct_of_issuance != null && <span data-tip={`${sup.staked_pct_of_issuance}% of all VARA`}>{Math.round(sup.staked_pct_of_issuance)}% of all VARA</span>}>{sup.era_total_stake_raw ? <Sum value={sup.era_total_stake_raw}>{about(varaNumber(sup.era_total_stake_raw))}</Sum> : "Not read"}</Figure>
+              {sup.inflation_pct != null && <Figure name="New VARA a year" about="This is the yearly increase as a share of all VARA.">{`${sup.inflation_pct}%`}</Figure>}
+            </>}
+            {c?.treasury && <Figure name={has.all === null ? "Ready to pay in the treasury" : "In the treasury"} to="/treasury" note={<>{has.raw !== null && inDollars(has.all ?? varaNumber(has.raw)) && <span data-tip={sumTip(has.balance ?? has.raw)}>about {inDollars(has.all ?? varaNumber(has.raw))}, </span>}{c.treasury.approvals ? `${plural(c.treasury.approvals, "payment")} waiting` : "no payment waiting"}</>}>{has.raw === null ? "Not read" : <Sum value={has.balance ?? has.raw}>{about(has.all ?? varaNumber(has.raw))}</Sum>}</Figure>}
           </div>
-          <KV rows={[["Runtime", `spec ${c.runtime.spec_version} · impl ${c.runtime.impl_version} · tx ${c.runtime.transaction_version}`], ["Validators", `${c.validators.active} of ${c.validators.candidates} candidates`], ["Nominators", n(c.validators.nominators)], ["Blocks with a call", `${c.sample.with_non_inherent} of ${c.sample.blocks} sampled`], ["Calls to registered programs", n(c.sample.to_registered_programs)], ["Calls seen", Object.entries(c.sample.by_call).map(([k, v]) => `${k} ×${v}`).join(", ") || "none beyond the inherents"], ["Referenda", n(c.governance.referendum_count)]]} />
-        </div>
-        <div className="mt-5 flex items-center gap-1"><span className="label">Proposals, newest first</span><Info label="Proposals">{rule("governance")}</Info></div>
-        {refs.length ? <><div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>#</th><th>Title</th><th>State</th>{cols.track && <th>Track</th>}{cols.submitted && <th>Submitted</th>}{cols.decided && <th>Decided</th>}</tr></thead><tbody>
-          {shownRefs.map((r) => <tr key={r.index}><td className="m"><Link className="hover:underline" to={`/referenda/${r.index}`}>{r.index}</Link></td><td>{r.title ?? <span className="text-bone-3">untitled</span>}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-3" title="The title is Subsquare's, not the chain's">· Subsquare</span>}<span className="ml-2 inline-flex gap-2 font-mono text-[11px] text-bone-3"><Ext className="hover:underline" href={varaExplorer.referendum(r.index)}>explorer</Ext><Ext className="hover:underline" href={subsquare.referendum(r.index)}>Subsquare</Ext></span></td><td>{stateWord(r.state)}</td>{cols.track && <td className="m">{text(r.track)}</td>}{cols.submitted && <td className="m">{r.submitted_block != null ? n(r.submitted_block) : "not recorded"}</td>}{cols.decided && <td className="m">{r.decided_block != null ? n(r.decided_block) : "not recorded"}</td>}</tr>)}
-        </tbody></table></div>
-        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
-          <Link className="btn" to="/treasury">Treasury and OpenGov ledger</Link>
-          {refs.length > 10 && <button type="button" className="btn" onClick={() => setAllProposals(!allProposals)}>{allProposals ? "Show the newest 10" : `Show all ${n(refs.length)} proposals`}</button>}
-          {unfilled && <Note>{unfilled.charAt(0).toUpperCase() + unfilled.slice(1)}: not recorded for any proposal in this capture.</Note>}
-        </div></> : <Note>No referendum is recorded in this capture.</Note>}
-      </Section>}
-      {c && (c.bridge || c.treasury || c.supply) && <Section id="economy" title="Bridge, treasury and supply">
-        {/* two readings side by side, the third across: a row label and its value need the width */}
-        <div className="grid gap-6 lg:grid-cols-2">
-          {c.bridge && <div>
-            <div className="flex items-center gap-1"><span className="label">Bridge to Ethereum, Vara side</span><Info label="Bridge to Ethereum">{rule("bridge")}</Info></div>
-            <div className="mt-2"><KV rows={[
-              ["State", c.bridge.paused ? "paused" : c.bridge.initialized ? "open" : "not initialised"],
-              ["Messages queued, all time", n(Number(c.bridge.message_nonce))],
-              ["In the current queue", n(c.bridge.queue_length)],
-              ["Fee per message", <Vara key="fee" value={varaNumber(c.bridge.transport_fee_raw)}>{vara(c.bridge.transport_fee_raw)}</Vara>],
-            ]} /></div>
-          </div>}
-          {c.treasury && <div>
-            <div className="flex items-center gap-1"><span className="label">Treasury</span><Info label="Treasury">{rule("treasury")}</Info><Link className="ml-auto font-mono text-[12px] text-bone-2 hover:text-bone hover:underline" to="/treasury">Open the treasury ledger</Link></div>
-            <div className="mt-2"><KV rows={[
-              ["Held by its account", c.treasury.account_read === "ok" ? <Vara key="balance" value={varaNumber(c.treasury.free_raw)}>{vara(c.treasury.free_raw, 2)}</Vara> : c.treasury.account_read === "absent" ? "no account entry" : "read failed"],
-              ["Proposals, all time", n(c.treasury.proposal_count)],
-              ["Spends, all time", c.treasury.spend_count == null ? "not read" : n(c.treasury.spend_count)],
-              ["Approved and waiting", n(c.treasury.approvals)],
-            ]} /></div>
-          </div>}
-          {c.supply && <div className="lg:col-span-2">
-            <div className="flex items-center gap-1"><span className="label">Supply and staking</span><Info label="Supply and staking">{rule("supply")}</Info></div>
-            <Figures className="mt-2" cells={[
-              { label: "VARA issued", value: vara(c.supply.total_issuance_raw), unit: "VARA" },
-              { label: `Staked${c.supply.active_era != null ? `, era ${n(c.supply.active_era)}` : ""}`, value: c.supply.era_total_stake_raw ? vara(c.supply.era_total_stake_raw) : null, unit: "VARA", why: "the era's stake was not read" },
-              { label: "Inflation the chain reports", value: c.supply.inflation_pct == null ? null : `${c.supply.inflation_pct}%`, unit: "a year", why: "not read" },
-              { label: "Staking return", value: c.supply.roi_pct == null ? null : `${c.supply.roi_pct}%`, unit: "a year", why: "not read" },
-            ]} />
-            <div className="mt-4 grid gap-x-8 gap-y-5 lg:grid-cols-2">
-              <div className="grid content-start gap-4">
-                <Meter label="Staked, of the stakeable share" pct={c.supply.staked_pct_of_stakeable} marks={c.supply.ideal_staking_ratio_pct != null ? [{ at: c.supply.ideal_staking_ratio_pct, label: "ideal staked share, a chain setting" }] : []}
-                  tip="The chain counts part of all VARA as stakeable and sets its ideal staked share against that part, so the setting is marked on this track and not on the one below." />
-                {stakedOfAll == null ? <Meter label="Staked, of all VARA issued" pct={null} />
-                  : <Meter label="Staked, of all VARA issued" pct={stakedOfAll} marks={c.supply.non_stakeable_share_pct != null ? [{ at: 100 - c.supply.non_stakeable_share_pct, label: "stakeable share, a chain setting" }] : []} />}
-              </div>
-              <div>
-                <div className="mb-1.5 font-mono text-[12px] text-bone-2">Yearly rates, on one scale</div>
-                <RowBars format={(v) => `${v}%`} rows={[
-                  { key: "inflation", label: "Inflation the chain reports", value: c.supply.inflation_pct ?? null },
-                  { key: "roi", label: "Staking return", value: c.supply.roi_pct ?? null, color: "var(--series-3)" },
-                  { key: "target", label: "Target inflation, a chain setting", value: c.supply.target_inflation_pct ?? null, color: "var(--aan-bone-3)" },
-                ]} />
-              </div>
+        </Panel>}
+        <Locked issued={sup?.total_issuance_raw ?? null} />
+        {(D.vara_eth || c?.bridge) && <Panel title={<>Vara.eth, programs that settle on <Logo of="Ethereum" /> Ethereum</>} id="vara-eth" about={eth && "These programs run on separate computers. Validators sign groups of results for Ethereum to store."} aside={<A to="/bridge">Bridge</A>}>
+          {eth ? <>
+            <div className="lk-figures wt-figures">
+              <Figure name={`Programs (${eth.paused ? "paused on Ethereum" : "not paused"})`} about="This counts programs registered with Vara.eth.">{n(eth.programs)}</Figure>
+              <Figure name="Without new results" note={`since ${fmtDay(eth.last_batch_ms, true)}`} about={<>This counts days since Ethereum last received results.<br />{momentTip(eth.last_batch_ms)}</>}>{plural(eth.days_since_last_batch, "day")}</Figure>
+              <Figure name="Validators needed" about="This many validators must sign each group of results.">{n(eth.validators_threshold)}<i>of {n(eth.validators)}</i></Figure>
+              <Figure name="VARA in its contract" note={`of ${wvara(eth.wvara.total_supply_raw)} on Ethereum`} about={<>The Vara.eth router holds {sumTip(eth.wvara.held_by_router_raw, "", eth.wvara.decimals)} of {sumTip(eth.wvara.total_supply_raw, "", eth.wvara.decimals)} WVARA on Ethereum.<br />{sumTip(eth.wvara.held_by_router_raw, "WVARA", eth.wvara.decimals)}</>}>{`${wvara(eth.wvara.held_by_router_raw)} VARA`}</Figure>
             </div>
+            <div className="mt-5"><Fold summary="Addresses and readings"><Facts rows={[
+              ["Read at", <Moment ts={eth.block.timestamp * 1000}>{fmtMoment(eth.block.timestamp * 1000)}, Ethereum block {n(eth.block.number)}</Moment>],
+              ["Started", fmtMoment(eth.genesis_ms)], ["Last batch", fmtMoment(eth.last_batch_ms)], ["Codes validated", n(eth.validated_codes)],
+              ["Router", <span key="r" className="wt-line"><Eth id={eth.router} whole /><Copy text={eth.router} label="Copy the address" /></span>],
+              ["WVARA token", <span key="w" className="wt-line"><Eth id={eth.wvara.address} whole /><Copy text={eth.wvara.address} label="Copy the address" />{!eth.wrapped_vara_matches && "The Router names a different one"}</span>],
+            ]} /></Fold></div>
+          </> : <Unavailable what="Vara.eth" why={D.vara_eth && !D.vara_eth.available ? D.vara_eth.reason : "It was not read in this capture."} />}
+        </Panel>}
+      </div>
+      <div className="wt-folds">
+        {c && <Fold summary="Every reading and how it is made"><div className="wt-under">
+          <Facts rows={[
+            secs.length > 0 && ["Seconds per block", `lowest ${Math.min(...secs).toFixed(3)}, mean ${(secs.reduce((a, v) => a + v, 0) / secs.length).toFixed(3)}, highest ${Math.max(...secs).toFixed(3)}, newest ${last!.seconds_per_block.toFixed(3)}, ${last!.drift_pct > 0 ? "+" : ""}${last!.drift_pct}% against the aim`],
+            ["What was called", Object.entries(c.sample.by_call).map(([k, v]) => `${k}, ${v}`).join(" · ") || "nothing"], ["Calls to listed programs", n(c.sample.to_registered_programs)],
+            sup && ["Staked, of what can be staked", sup.staked_pct_of_stakeable == null ? "not read" : `${sup.staked_pct_of_stakeable}%${sup.ideal_staking_ratio_pct != null ? `, where the chain aims for ${sup.ideal_staking_ratio_pct}%` : ""}`],
+            sup?.non_stakeable_share_pct != null && ["Cannot be staked", `${sup.non_stakeable_share_pct}% of all VARA`],
+            sup && ["New VARA a year", `${sup.inflation_pct ?? "not read"}%, where the chain aims for ${sup.target_inflation_pct ?? "not read"}%. Staking returns ${sup.roi_pct ?? "not read"}%`],
+            sup?.active_era != null && ["Era", n(sup.active_era)], c.treasury && ["Shared fund", <>{c.treasury.free_raw ? <Sum value={c.treasury.free_raw}>{vara(c.treasury.free_raw, 2)}</Sum> : "not read"}, {c.treasury.spend_count == null ? "payments not read" : `${plural(c.treasury.spend_count, "payment")} recorded, all time`}</>],
+            c.bridge && ["Bridge on Vara", <>{c.bridge.paused ? "Paused" : c.bridge.initialized ? "Open" : "Not started"}, {n(c.bridge.queue_length)} in the queue, {n(Number(c.bridge.message_nonce))} queued in all, a fee of <Sum value={c.bridge.transport_fee_raw}>{vara(c.bridge.transport_fee_raw)}</Sum></>],
+          ]} />
+          {(["cadence", "governance", "treasury", "supply", "bridge", "vara_eth"] as const).map((k) => rule(k) && <p key={k} className="lk-note">{rule(k).replace("; the drift", ". The drift").replace("referendum counter", "vote count")}</p>)}
+        </div></Fold>}
+        <div id="status"><Fold summary="Blocks recorded whole" open={hash === "#status"}>
+          {evidence.error ? <Unavailable what="Recorded blocks" why={evidence.error} /> : !evidence.data ? <Skeleton h={60} /> : !ranges.length ? <p>No block has been recorded with all its events yet.</p> : <div className="wt-under">
+            <p className="lk-note">These records come directly from an archive node and are kept separately. Blocks outside these ranges were not recorded.</p>
+            <Table label="Recorded blocks" rows={ranges} rowKey={(r) => `${text(r.run_id)}${text(r.from_block)}`} top={15} cols={[
+              { head: "Blocks", by: (r) => Number(r.from_block), cell: (r) => [...new Set([Number(r.from_block), Number(r.to_block)])].map((b, i) => <span key={b}>{i > 0 && " to "}<Link to={`/chain?block=${b}#events`}>{n(b)}</Link></span>) },
+              { head: "State", cell: (r) => words(text(r.state)) }, { head: "Error", wide: true, cell: (r) => (r.error == null ? "None" : text(r.error)) }, { head: "Run", tip: "The ID of the recording that covered these blocks.", wide: true, cell: (r) => text(r.run_id) },
+            ]} />
+            <Facts rows={networks.flatMap((x): [string, string][] => [["Chain", text(x.chain_name)], ["Genesis hash", text(x.genesis_hash)], ["Read through", text(x.rpc_url)], ["First read", fmtMoment(text(x.first_seen_at))]])} />
           </div>}
-        </div>
-      </Section>}
-      {ve && <Section id="vara-eth" title="Vara.eth">
-        {ve.available ? <>
-          {/* three readings in the order a message travels; each stage names where it was read, and nothing here moves */}
-          <ol className="grid gap-px overflow-hidden rounded-sm border border-border bg-border lg:grid-cols-[1fr_auto_1fr_auto_1fr]" aria-label="From Vara to Ethereum: three readings">
-            <li className="bg-card p-3">
-              <div className="label">Vara chain</div>
-              <div className="num mt-1 font-display text-[26px] leading-none text-bone">{c ? n(c.head.block) : "unavailable"}</div>
-              <div className="mt-1 font-mono text-[11px] text-bone-2">finalized block, read from Vara</div>
-            </li>
-            <li className="hidden place-items-center bg-card px-2 text-bone-3 lg:grid" aria-hidden><ArrowRight size={18} weight="light" /></li>
-            <li className="bg-card p-3">
-              <div className="label">Bridge pallet on Vara</div>
-              {c?.bridge ? <>
-                <div className="mt-1 font-display text-[26px] leading-none text-bone">{c.bridge.paused ? "Paused" : c.bridge.initialized ? "Open" : "Not initialised"}</div>
-                <div className="num mt-1 font-mono text-[11px] text-bone-2">{n(c.bridge.queue_length)} in the queue · {n(Number(c.bridge.message_nonce))} queued, all time · fee {vara(c.bridge.transport_fee_raw)} VARA</div>
-              </> : <div className="mt-2 font-mono text-[13px] text-unknown">unavailable</div>}
-            </li>
-            <li className="hidden place-items-center bg-card px-2 text-bone-3 lg:grid" aria-hidden><ArrowRight size={18} weight="light" /></li>
-            <li className="bg-card p-3">
-              <div className="label">Router on Ethereum</div>
-              <div className="mt-1 font-display text-[26px] leading-none text-bone">{ve.paused ? "Paused" : "Not paused"}</div>
-              <div className="num mt-1 font-mono text-[11px] text-bone-2">Ethereum block {n(ve.block.number)} · last batch {n(ve.days_since_last_batch)} days before this read · {n(ve.programs)} programs</div>
-            </li>
-          </ol>
-          <div className="mt-4 grid gap-x-8 gap-y-4 lg:grid-cols-2">
-            <Meter label="Signatures needed, of validators" pct={ve.validators > 0 ? (ve.validators_threshold / ve.validators) * 100 : null} value={`${n(ve.validators_threshold)} of ${n(ve.validators)}`} color="var(--aan-bone)" />
-            <Meter label="Wrapped VARA held by the Router, of supply" pct={custody} value={custody == null ? undefined : `${tokens(ve.wvara.held_by_router_raw, ve.wvara.decimals)} of ${tokens(ve.wvara.total_supply_raw, ve.wvara.decimals)}`} color="var(--series-3)" />
-          </div>
-          <div className="mt-5 flex items-center gap-1"><span className="label">Read from the Router on Ethereum</span><Info label="Vara.eth">{rule("vara_eth")}</Info></div>
-          <div className="mt-2"><KV rows={[
-            ["Router", <><span className="[overflow-wrap:anywhere]">{ve.router}</span> <Ext className="hover:underline" href={`https://etherscan.io/address/${ve.router}`}>Etherscan</Ext></>],
-            ["Read at", `Ethereum block ${n(ve.block.number)}, finalized · ${when(ve.block.timestamp * 1000)}`],
-            ["State", ve.paused ? "paused" : "not paused"],
-            ["Last batch committed", `${when(ve.last_batch_ms)} · ${n(ve.days_since_last_batch)} days before this read`],
-            ["Started", when(ve.genesis_ms)],
-            ["Programs created", n(ve.programs)],
-            ["Codes validated", n(ve.validated_codes)],
-            ["Validators", `${n(ve.validators)}, ${n(ve.validators_threshold)} signatures needed`],
-            ["Wrapped VARA", <>{tokens(ve.wvara.total_supply_raw, ve.wvara.decimals)} in supply · {tokens(ve.wvara.held_by_router_raw, ve.wvara.decimals)} held by the Router{!ve.wrapped_vara_matches && " · the Router names a different token"} <Ext className="hover:underline" href={`https://etherscan.io/token/${ve.wvara.address}`}>Etherscan</Ext></>],
-          ]} /></div>
-        </> : <Unavailable what="Vara.eth" why={`The Ethereum read did not complete: ${ve.reason}`} />}
-      </Section>}
-      <Section id="status" title="Recorded ranges">
-        {status.loading && <ListSkeleton rows={3} />}
-        {status.error && <Unavailable what="Chain status unavailable" why={status.error} />}
-        {status.data && <>
-          <p className="mb-3 text-sm text-bone-2">{recordedItems.length ? `${n(recordedItems.length)} recorded finalized ${recordedItems.length === 1 ? "block" : "blocks or ranges"}: ${recordedList}; every other block is unrecorded.` : "No finalized block range is recorded; every block is unrecorded."}</p>
-          <KV rows={[["Evidence source", text(source?.kind)], ["Completeness", text(source?.completeness)], ["Schema version", text(status.data.schema_version)]]} />
-          <div className="label mt-5">Networks</div>
-          {networks.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>Chain</th><th>Genesis hash</th><th>RPC recorded</th><th>First seen</th></tr></thead><tbody>{networks.map((network, i) => <tr key={i}><td>{text(network.chain_name)}</td><td className="m">{text(network.genesis_hash)}</td><td className="m">{text(network.rpc_url)}</td><td className="m">{text(network.first_seen_at)}</td></tr>)}</tbody></table></div> : <Note>No recorded chain network is available.</Note>}
-          <div className="label mt-5">Capture ranges</div>
-          {ranges.length ? <div className="mt-2 overflow-x-auto"><table className="rc-table"><thead><tr><th>Run</th><th>From</th><th>To</th><th>State</th>{rangeError && <th>Error</th>}</tr></thead><tbody>{ranges.map((range, i) => <tr key={i}><td className="m">{text(range.run_id)}</td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.from_block)}#events`}>{text(range.from_block)}</Link></td><td className="m"><Link className="hover:text-bone hover:underline" to={`/chain?block=${text(range.to_block)}#events`}>{text(range.to_block)}</Link></td><td>{text(range.state)}</td>{rangeError && <td>{text(range.error)}</td>}</tr>)}</tbody></table></div> : <Note>No recorded capture ranges are available.</Note>}
-        </>}
-      </Section>
-      <Section id="events" title="Events at a block">
-        {!block && <Note>Choose a recorded range endpoint or enter a block number above.</Note>}
-        {rawBlock && !block && <Unavailable what="Unreadable block number" why="The block query must be a decimal finalized block number." />}
-        {block && <p className="mb-2 font-mono text-[12px] text-bone-2">block {n(Number(block))} · <Ext className="hover:underline" href={varaExplorer.block(block)}>Vara explorer</Ext> · <Ext className="hover:underline" href={subscan.block(block)}>Subscan</Ext></p>}
-        {events.loading && <ListSkeleton rows={4} />}
-        {events.error && <Unavailable what="Recorded events unavailable" why={events.error} />}
-        {events.data && !eventRows.length && (recorded === false
-          ? <Unavailable what={`Block ${n(Number(block))} is outside AAN-TV's recorded chain ranges`} why={`no chain evidence was captured for it; recorded blocks: ${recordedList || "none"}. The public block page is on Subscan.`} />
-          : <Note>Block {n(Number(block))} is inside a recorded range and holds no event rows.</Note>)}
-        {eventRows.map((row) => <details key={text(row.event_id)} className="border-b border-border py-2"><summary className="cursor-pointer font-mono text-[13px] text-bone hover:text-bone">{text(row.pallet)}.{text(row.event_name)} <span className="text-bone-3">· event {text(row.event_index)}</span></summary><div className="mt-2"><KV rows={[["Event id", text(row.event_id)], ["Block", text(row.block_number)], ["Block hash", text(row.block_hash)], ["Block time", text(row.block_time_iso)], ["Runtime spec version", text(row.spec_version)], ["Runtime metadata hash", text(row.metadata_sha256)], ["Phase", <code key="phase" className="text-[11px] [overflow-wrap:anywhere]">{JSON.stringify(row.phase)}</code>], ["Protocol message id", text(row.protocol_message_id)]]} /></div><details className="mt-2"><summary className="cursor-pointer font-mono text-[12px] text-bone-2 hover:text-bone">Event payload</summary><pre className="mt-2 overflow-x-auto rounded-sm bg-card p-3 font-mono text-[11px] text-bone-2">{JSON.stringify(row.data, null, 2)}</pre></details></details>)}
-      </Section>
-    </div>
-  </Shell>
+        </Fold></div>
+      </div>
+    </Shell>
+  )
 }

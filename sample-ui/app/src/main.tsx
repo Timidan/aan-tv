@@ -1,9 +1,9 @@
-import { StrictMode, useEffect, useState, type ComponentType } from 'react'
+import { StrictMode, Suspense, startTransition, useEffect, useState, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import './index.css'
 import { initializeData, setPrice } from './lib/data'
-import { CAPTURE_ID, fetchJson, setCapture } from './lib/api'
+import { CAPTURE_ID, away, fetchJson, keepReading, setCapture } from './lib/api'
 import { BootFrame, BootSkeleton } from './components/skeleton'
 
 function Bootstrap() {
@@ -11,25 +11,25 @@ function Bootstrap() {
   const [error, setError] = useState('')
   useEffect(() => {
     let active = true
-    // the data service answers in well under a second; after 15 s the reader is told it is our outage, not the network's
-    const budget = () => AbortSignal.timeout(15_000)
     async function start() {
       const pinned = new URLSearchParams(location.search).get('capture')
       if (pinned) setCapture(pinned, true) // a shared link names its capture; the id is validated before it reaches a URL
-      else setCapture((await fetchJson<{capture_id:string}>('/v1/explorer/current', budget())).capture_id)
+      else setCapture((await fetchJson<{capture_id:string}>('/v1/explorer/current')).capture_id)
       const price = fetchJson<{ usd: number; read_at: string; source: string; stale: boolean }>('/v1/explorer/price', AbortSignal.timeout(4_000)).catch(() => null)
-      const data = await fetchJson<unknown>(`/v1/explorer/catalog?capture=${CAPTURE_ID}`, budget())
+      const data = await fetchJson<unknown>(`/v1/explorer/catalog?capture=${CAPTURE_ID}`)
       setPrice(await price)
       if (!active) return
       initializeData(data)
       const app = await import('./App')
-      if (active) setApp(() => app.default)
+      // the placeholders stay until the page's own code is here too, and give way once
+      if (active) startTransition(() => setApp(() => app.default))
     }
-    start().catch(e => {if(active) setError(e.name === 'TimeoutError' ? "AAN-TV's data service did not answer within 15 seconds. This is our outage; it says nothing about the network." : e.message)})
-    return () => {active=false}
+    // a server that was away is asked again by itself; the reader is told that it is our outage, not the network's
+    const reading = keepReading(() => start().catch(e => { if (active) setError(away(e.message) ? `${e.message} This is our outage, and it says nothing about Vara. The page opens by itself once the server is back.` : e.message); throw e }))
+    return () => {active=false; reading.stop()}
   }, [])
   if (App) return <BrowserRouter><App /></BrowserRouter>
   if (!error) return <BootSkeleton />
-  return <BootFrame><main className="mt-8 max-w-[60ch]"><h1 className="text-[20px] text-bone">The data did not arrive</h1><p className="mt-2 text-[15px] leading-relaxed text-bone-2" role="alert">{error}</p>{location.search.includes('capture=') ? <a className="mt-4 block underline" href={location.pathname}>View the latest capture instead</a> : <button className="mt-4 underline" onClick={()=>location.reload()}>Try again</button>}</main></BootFrame>
+  return <BootFrame><main className="mt-8 max-w-[60ch]"><h1 className="text-[24px]">The data did not arrive</h1><p className="mt-2 text-[16px] leading-relaxed text-soft" role="alert">{error}</p>{location.search.includes('capture=') ? <a className="mt-4 block underline" href={location.pathname}>View the latest capture instead</a> : <button className="mt-4 underline" onClick={()=>location.reload()}>Try again</button>}</main></BootFrame>
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><Bootstrap /></StrictMode>)
+createRoot(document.getElementById('root')!).render(<StrictMode><Suspense fallback={<BootSkeleton />}><Bootstrap /></Suspense></StrictMode>)
