@@ -1,3 +1,6 @@
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
+
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 
 import { PublicationReader } from './context.js';
@@ -52,6 +55,8 @@ function normalizedPublicBaseUrl(value: string): string {
 function requestPath(request: FastifyRequest): string {
   return request.raw.url?.split('?')[0] ?? '/';
 }
+
+const squeeze = promisify(gzip);
 
 export async function createReadServer(options: ReadServerOptions): Promise<FastifyInstance> {
   const publicBaseUrl = normalizedPublicBaseUrl(options.public_base_url);
@@ -111,6 +116,13 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
     const live = openLiveReader(options.live_database_path);
     server.addHook('onClose', async () => { live.close(); });
     registerLimit(server);
+    server.addHook('onSend', async (request, reply, payload) => { // the answers shrink to a fifth; the stream is no string and passes as it is
+      if (typeof payload !== 'string' || payload.length < 1_024) return payload;
+      reply.header('vary', 'Origin, Accept-Encoding');
+      if (!/\bgzip\b/.test(String(request.headers['accept-encoding'] ?? ''))) return payload;
+      reply.header('content-encoding', 'gzip');
+      return squeeze(payload);
+    });
     registerMessageRoutes(server, live);
     registerPairs(server, live);
     registerDeeds(server, live);

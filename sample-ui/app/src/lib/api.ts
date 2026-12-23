@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 
+/** Where /v1/live is asked: the live server itself on the real site (vercel.json names it), this origin's proxy elsewhere. */
+export const LIVE_ORIGIN: string = import.meta.env.VITE_LIVE_ORIGIN ?? ''
+
 export let CAPTURE_ID = ''
 /** true when the id came from a ?capture= link rather than /current */
 export let CAPTURE_PINNED = false

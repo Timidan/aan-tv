@@ -1,6 +1,6 @@
 /* What moves on every page: the newest blocks with who made them, and a clock that beats once a second. */
 import { useSyncExternalStore } from "react"
-import { fetchJson } from "./api"
+import { fetchJson, LIVE_ORIGIN } from "./api"
 import type { Hex, Turn, Turns } from "./live-types"
 
 export interface Head { block: number; ts: number }
@@ -40,13 +40,13 @@ export function setStill(on: boolean) {
   if (!on) shown = { head, round }
   for (const f of ears) f()
 }
-const ask = () => { if (!document.hidden && Date.now() - heard > 15_000) void fetchJson<{ head: number | null; head_ts: number | null }>("/v1/live/status").then((s) => { if (s.head && s.head_ts) hear({ block: s.head, ts: s.head_ts }) }, () => {}) }
+const ask = () => { if (!document.hidden && Date.now() - heard > 15_000) void fetchJson<{ head: number | null; head_ts: number | null }>(`${LIVE_ORIGIN}/v1/live/status`).then((s) => { if (s.head && s.head_ts) hear({ block: s.head, ts: s.head_ts }) }, () => {}) }
 
 /** One stream is enough for a tab: this one is open while somebody listens, the tab is in sight and no page holds a stream of its own. */
 function tune() {
   const want = ears.size > 0 && !others && !document.hidden
   if (!want) { own?.close(); own = undefined } else if (!own) {
-    own = new EventSource("/v1/live/stream")
+    own = new EventSource(`${LIVE_ORIGIN}/v1/live/stream`)
     own.addEventListener("head", (e) => hear(JSON.parse((e as MessageEvent).data) as Head))
     own.addEventListener("turns", (e) => hearTurns(JSON.parse((e as MessageEvent).data) as Turns))
     own.addEventListener("message", () => dispatchEvent(new Event("aan:message")))

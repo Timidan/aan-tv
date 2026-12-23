@@ -49,6 +49,11 @@ test('reads real blocks newest first and tells answered, failed, expired and not
       [38522566, 'Queued'], [38522566, 'Sent a message'], [38522566, 'Replied'], [38522595, 'A message it sent expired unread'],
     ]);
 
+    // A long answer shrinks for whoever can read it that way, and says the same.
+    const plain = await server.inject('/v1/live/messages'), small = await server.inject({ url: '/v1/live/messages', headers: { 'accept-encoding': 'gzip, br' } });
+    expect([plain.headers['content-encoding'], small.headers['content-encoding'], small.headers.vary]).toEqual([undefined, 'gzip', 'Origin, Accept-Encoding']);
+    expect(gunzipSync(small.rawPayload).toString()).toBe(plain.body);
+
     // One visitor who asks without end is refused, whatever address it claims to come from; the next one is not.
     const ask = async (from: string) => (await server.inject({ url: '/v1/live/messages', headers: { 'x-forwarded-for': from } })).statusCode;
     const asked: number[] = [];

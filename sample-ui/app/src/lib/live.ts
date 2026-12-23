@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { fetchJson, keepReading } from "./api"
+import { fetchJson, keepReading, LIVE_ORIGIN } from "./api"
 import { along, hear, hearTurns, type Head } from "./heart"
 import type { Hex, Rows, Turns } from "./live-types"
 
 export type * from "./live-types"
 
-export const readLive = <T,>(path: string, signal?: AbortSignal) => fetchJson<T>(`/v1/live${path}`, signal)
+export const readLive = <T,>(path: string, signal?: AbortSignal) => fetchJson<T>(`${LIVE_ORIGIN}/v1/live${path}`, signal)
 export type Read = typeof readLive
 
 /* The last answers: a page that is opened again is there at once, also without a connection. It is read anew all the same. */
@@ -72,7 +72,7 @@ export function useStream(events: Partial<Record<"message" | "activity" | "head"
     }
     const poll = () => { if (!shut) timer ??= setInterval(() => { if (!document.hidden) void missed().catch(() => {}) }, 60000) }
     const open = () => {
-      source = new EventSource(`/v1/live/stream?after=${Math.min(at.message, at.activity)}`)
+      source = new EventSource(`${LIVE_ORIGIN}/v1/live/stream?after=${Math.min(at.message, at.activity)}`)
       for (const name of ["message", "activity", "head"] as const) source.addEventListener(name, (e) => { at.message = at.activity = Number((e as MessageEvent).lastEventId) || at.message; const data = JSON.parse((e as MessageEvent).data) as never; latest.current[name]?.(data); if (name === "message") dispatchEvent(new Event("aan:message")); if (name === "head") hear(data as Head) })
       source.addEventListener("turns", (e) => hearTurns(JSON.parse((e as MessageEvent).data) as Turns))
       source.addEventListener("reload", () => { source!.close(); void missed().then((done) => (done ? open() : poll()), poll) })
