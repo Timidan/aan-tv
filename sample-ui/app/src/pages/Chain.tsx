@@ -5,6 +5,7 @@ import { Moment, Sum } from "@/components/live"
 import { Logo } from "@/components/Logo"
 import { Coin } from "@/components/vara"
 import { Messages } from "@/components/messages"
+import { Beats } from "@/components/Tape"
 import { Term } from "@/components/Term"
 import { Eth, Find } from "@/components/waiting/parts"
 import { span } from "@/components/waiting/words"
@@ -101,6 +102,7 @@ export function ChainPage() {
       </form>
       <div className="lk-grid">
         {raw !== null && <Block key={raw} raw={raw} head={status?.head ?? c?.head.block ?? null} first={status} />}
+        <Beats aim={c?.target_seconds ?? 3} />
         <Panel title={<><Term word="block">Blocks</Term> added each week</>} id="readings" about="AAN-TV estimates weekly totals from the times recorded on blocks before and after each Monday." span={8}>
           {cols.length ? <Columns label="Blocks added each week" h={340} series={[{ name: "Added (estimate)" }, { name: `Missing (estimate), at one every ${c!.target_seconds} seconds`, color: "var(--pale)" }]} cols={cols} /> : <Unavailable what="Blocks added each week" why="No two blocks with a time are in this capture." />}
         </Panel>

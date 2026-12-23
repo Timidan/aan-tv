@@ -7,6 +7,7 @@ import { useFreshness, useOnline } from "@/lib/freshness"
 import { useHead } from "@/lib/heart"
 import { Ago, Num } from "@/components/live"
 import { ThemeToggle } from "@/components/ThemeToggle"
+import { Tape } from "@/components/Tape"
 import { Tips } from "@/components/Tips"
 import { LiveMark, Mark } from "@/components/Mark"
 import { A, Facts, Jump, PageHead, Section as LookSection, Unavailable as LookUnavailable } from "@/look"
@@ -136,7 +137,7 @@ export function Shell({ children, wide = true }: { children: React.ReactNode; wi
         <Jump to="main" className="skip-link">Skip to content</Jump>
         <Side />
         <div className="lk-bar"><Logo /><Find phone /><ThemeToggle /></div>
-        <div className="lk-col"><CaptureBanner /><main id="main" tabIndex={-1} ref={holdPlace}>{children}</main><Footer /></div>
+        <div className="lk-col"><Tape /><CaptureBanner /><main id="main" tabIndex={-1} ref={holdPlace}>{children}</main><Footer /></div>
         <Rail />
       </div>
     </>

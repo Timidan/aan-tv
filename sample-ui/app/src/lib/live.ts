@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { fetchJson, keepReading } from "./api"
-import { along, hear, type Head } from "./heart"
-import type { Hex, Rows } from "./live-types"
+import { along, hear, hearTurns, type Head } from "./heart"
+import type { Hex, Rows, Turns } from "./live-types"
 
 export type * from "./live-types"
 
@@ -74,6 +74,7 @@ export function useStream(events: Partial<Record<"message" | "activity" | "head"
     const open = () => {
       source = new EventSource(`/v1/live/stream?after=${Math.min(at.message, at.activity)}`)
       for (const name of ["message", "activity", "head"] as const) source.addEventListener(name, (e) => { at.message = at.activity = Number((e as MessageEvent).lastEventId) || at.message; const data = JSON.parse((e as MessageEvent).data) as never; latest.current[name]?.(data); if (name === "message") dispatchEvent(new Event("aan:message")); if (name === "head") hear(data as Head) })
+      source.addEventListener("turns", (e) => hearTurns(JSON.parse((e as MessageEvent).data) as Turns))
       source.addEventListener("reload", () => { source!.close(); void missed().then((done) => (done ? open() : poll()), poll) })
       // closed for good is a refusal; while it is only connecting the browser is already trying again
       source.onerror = () => { if (source!.readyState === EventSource.CLOSED) poll() }

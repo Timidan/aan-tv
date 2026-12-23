@@ -38,7 +38,7 @@ const LIVE = [
   ['/v1/live/tokens', 'List the tokens on Vara', 'Every program that answers as a token, with its own name for itself and how much of it there is (`supply`, in its smallest unit). `bridged.held` is what the bridge holds on Ethereum for a token it made on Vara.'],
   ['/v1/live/interfaces/{id}', 'Name a method', 'The services and functions behind an interface id, and the code that publishes them.'],
   ['/v1/live/codes/{id}/idl', 'Read a published interface', 'Its text, as published.'],
-  ['/v1/live/stream', 'Be told as it happens', 'Server-sent events: `message`, `activity` and `head`, which is a new block. Send the `rev` of a page as `after` to go on from it. A client that reconnects with the last event id is sent what it missed. After more than 300 rows it gets `reload` instead: read the lists again. Ten streams at a time from one IP address. One more is answered 429.'],
+  ['/v1/live/stream', 'Be told as it happens', 'Server-sent events: `message`, `activity`, `head`, which is a new block, and `turns`: who made each new block and what it holds, with the last 60 blocks and the count of each validator when you connect. Send the `rev` of a page as `after` to go on from it. A client that reconnects with the last event id is sent what it missed. After more than 300 rows it gets `reload` instead: read the lists again. Ten streams at a time from one IP address. One more is answered 429.'],
   ['/v1/live/feed.xml', 'Follow it in a feed reader', 'RSS. `kind` is `waiting`, `messages` or `activity`. `address` (hex or SS58) keeps one address.'],
   ['/v1/live/calendar.ics', 'Put closing times in a calendar', 'Everything open that has one, at its estimated time. `who` (hex or SS58) keeps one address.'],
 ]

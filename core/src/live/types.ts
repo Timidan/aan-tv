@@ -368,6 +368,11 @@ export interface Token {
   senders: number;
 }
 
+/** A block that is final and who made it. */
+export interface Turn { block: number; ts: number; by: Hex | null; transactions: number; messages: number }
+/** What the stream sends as `turns`: the blocks since the last one, oldest first. With the first of them, and when an era begins, come the validators and how many blocks each made since the era began, these included. */
+export interface Turns { blocks: Turn[]; era?: number; makers?: { id: Hex; name: string | null; made: number }[] }
+
 export interface LiveStatus {
   head: number | null; // newest indexed finalized block
   head_ts: number | null;

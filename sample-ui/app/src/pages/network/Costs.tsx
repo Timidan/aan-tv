@@ -12,11 +12,11 @@ const TIMES = [["1", "Once"], ["1000", "1,000 times"], ["1000000", "A million ti
 
 export function Costs() {
   const { data, error } = useLive<Fees>("/costs"), [picked, pick] = useState<typeof TIMES[number][0]>("1"), times = Number(picked)
-  if (!data && !error) return <Skeleton h={440} className="max-md:min-h-[795px]!" />
+  if (!data && !error) return <div className="lk-panel" data-span={8}><Skeleton h={400} className="max-md:min-h-[760px]!" /></div>
   const rows = (data?.items ?? []).map(({ key, fee }) => ({ key, raw: BigInt(fee) * BigInt(times), each: Number(fee) / 1e12 })).sort((a, b) => a.each - b.each)
   const send = rows.find((x) => x.key === "send"), most = rows.at(-1)?.each ?? 0, usd = PRICE?.usd
   return (
-    <Panel id="costs" title={send ? <span data-tip={sumTip(send.raw)}>{headline(costHead(send.each * times, times, usd))}</span> : "What things cost"} about="The chain works these out by its own rules. A program can ask for more, because the work it does is paid on top.">
+    <Panel id="costs" span={8} title={send ? <span data-tip={sumTip(send.raw)}>{headline(costHead(send.each * times, times, usd))}</span> : "What things cost"} about="The chain works these out by its own rules. A program can ask for more, because the work it does is paid on top.">
       {!data ? <Unavailable what="The fees" why={error} /> : <>
         <div className="mb-4"><Choice label="How many times" value={picked} options={TIMES} onChange={pick} /></div>
         <Table label="What things cost" rows={rows} rowKey={(x) => x.key} cols={[

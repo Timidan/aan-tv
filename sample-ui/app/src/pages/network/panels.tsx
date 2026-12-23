@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { Logo } from "@/components/Logo"
 import { Coin, headline } from "@/components/vara"
-import { Ago, Sum } from "@/components/live"
+import { Ago, Change, Sum } from "@/components/live"
 import { Link } from "react-router"
 import { Party, learn, nameOf, useNames, useNamesRead } from "@/components/between"
+import { Pattern } from "@/components/Pattern"
 import { Term } from "@/components/Term"
 import { Stands, carries } from "@/components/waiting/parts"
 import { endless, keeping, passes, span, wants, whenOf } from "@/components/waiting/words"
@@ -70,19 +71,19 @@ export function Everybody() {
   const read = useLive<Days>("/days"), past = read.data?.items.filter((d, i, all) => d.whole || i < all.length - 1) ?? [], last = past.slice(-30), figure = (v: number | null) => (v === null ? "Not read" : n(v))
   // a sum with a day missing would pass for a smaller sum
   const full = last.every((d) => d.whole && d.transactions !== null && d.fees !== null), sent = full ? last.reduce((a, d) => a + d.transactions!, 0) : null, each = sent ? last.reduce((a, d) => a + varaNumber(d.fees), 0) / sent : 0
-  const usual = (days: Days["items"]) => middle(days.flatMap((d) => (d.whole ? daily.of(d) ?? [] : []))), normal = usual(last), before = usual(past.slice(-60, -30)), wrote = last.every((d) => d.to_programs !== null) ? middle(last.map((d) => d.to_programs!)) : null
+  const usual = (days: Days["items"], of = daily.of) => middle(days.flatMap((d) => (d.whole ? of(d) ?? [] : []))), normal = usual(last), wrote = last.every((d) => d.to_programs !== null) ? middle(last.map((d) => d.to_programs!)) : null
   const money = what === "moved" || what === "fees", title = normal === null ? "Wallets that use Vara each day" : `On a normal day, ${daily.say(normal)}${what !== "accounts" || wrote === null ? "" : `, ${n(wrote)} of them with a program`}`
   return (
     <Panel id="everybody" title={money && normal !== null ? <span data-tip={sumTip(normal)}>{headline(title)}</span> : title} about={<>{normal !== null && "A normal day is the middle value when the last 30 daily counts are sorted. "}{what === "moved" ? "Every transfer counts, also one between two accounts of the same owner." : "Every wallet that sent a transaction counts, including those that only moved VARA, staked or voted."}</>} aside={read.data && <A to={read.data.source}>Counted by <Coin named /> Vara Explorer</A>}>
       <Got read={read} what="How many wallets use Vara each day" tall="min-h-[390px] max-md:min-h-[520px]">{(r) => <>
-        <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2"><Choice label="What to count" value={what} options={Object.entries(DAILY).map(([k, d]) => [k, d.name.split(" ")[0]!] as [keyof typeof DAILY, string])} onChange={setWhat} />{before !== null && <span className="text-soft">{money ? <Sum value={before} /> : <span data-tip={before >= 1e6 ? sumTip(before, "") : undefined}>{before >= 1e6 ? about(before) : n(before)}</span>} in the 30 days before</span>}</div>
+        <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2"><Choice label="What to count" value={what} options={Object.entries(DAILY).map(([k, d]) => [k, d.name.split(" ")[0]!] as [keyof typeof DAILY, string])} onChange={setWhat} /></div>
         <Columns key={what} label={`${daily.name}, by day`} each="a day" h={220} series={[{ name: daily.name }]} cols={r.items.map((d, i): Column => {
           const ts = Date.parse(d.date)
           return { label: fmtDay(ts, true), tick: !i || d.date.endsWith("-01") ? fmtDay(ts) : undefined, values: daily.of(d) === null ? null : [daily.of(d)!], partial: d.whole ? undefined : i === r.items.length - 1 ? "so far" : "not counted in full",
             more: [["Wrote to a program", figure(d.to_programs)], ...Object.entries(DAILY).filter(([k]) => k !== what).map(([, x]) => [x.name, x.of(d) === null ? "Not read" : n(Math.round(x.of(d)!))] as [string, string])] }
         })} />
         <div className="lk-figures mt-6">
-          <Figure name="Transactions in 30 days" about="This counts all transactions sent by wallets over the last 30 full days.">{figure(sent)}</Figure>
+          {Object.values(DAILY).map(({ name, of }) => { const now = usual(last, of), then = usual(past.slice(-60, -30), of), say = (v: number) => `${v >= 1e6 ? about(v) : n(Math.round(v))}${/VARA|Fees/.test(name) ? " VARA" : ""}`; return now !== null && <Figure key={name} name={`${name} a day`} note={then !== null && <Change from={then} to={now} was="in the 30 days before" say={say} />}>{say(now)}</Figure> })}
           {each > 0 && <Figure name="Average fee" note={dollars(each) && `about ${dollars(each)}`} about={<>AAN-TV divides total fees by the number of transactions in those 30 days.<br />{sumTip(each)}</>}>{`${each.toFixed(2)} VARA`}</Figure>}
         </div>
         <Old of={r} />
@@ -110,7 +111,7 @@ function useLatest() {
 }
 function Row({ m, count, isNew }: { m: LiveMessage; count: number; isNew: boolean }) {
   const from = useNames(m.from, m.entry === "sent"), to = useNames(m.to, true), bad = m.outcome === "failed" || m.outcome === "not_run"
-  return <li data-new={isNew || undefined}><Link to={`/message/${m.id}`}><b data-tip={from.named ? undefined : m.from}>{from.name}</b> <span className={bad ? "text-critical" : undefined}>{deed(m, to.name)}</span>{count > 1 && <span className="text-soft"> {n(count)} times</span>}</Link><time dateTime={new Date(m.ts).toISOString()}><Ago ts={m.ts} /></time></li>
+  return <li data-new={isNew || undefined}><Link to={`/message/${m.id}`}><b data-tip={from.named ? undefined : m.from}>{!from.named && <><Pattern id={m.from} /> </>}{from.name}</b> <span className={bad ? "text-critical" : undefined}>{deed(m, to.name)}</span>{count > 1 && <span className="text-soft"> {n(count)} times</span>}</Link><time dateTime={new Date(m.ts).toISOString()}><Ago ts={m.ts} /></time></li>
 }
 /** The newest messages, added as they reach the chain. */
 export function Latest() {

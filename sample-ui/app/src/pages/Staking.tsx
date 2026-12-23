@@ -5,6 +5,7 @@ import { Party, learn, nameOf } from "@/components/between"
 import { headline } from "@/components/vara"
 import { Ago, Num, Sum } from "@/components/live"
 import { Term } from "@/components/Term"
+import { Makers } from "@/components/Tape"
 import { Find, Reading, Select, WaitingRow } from "@/components/waiting/parts"
 import { ADDRESS, keeping, sentence } from "@/components/waiting/words"
 import { A, Choice, Columns, Copy, Facts, Figure, Meter, PageHead, Panel, Skeleton, Spark, Table, Unavailable, Word, Zero } from "@/look"
@@ -81,6 +82,7 @@ export default function StakingPage() {
             <Figure name="Rewards not collected" to={lost.length ? "#payouts" : undefined} note={checked && payouts.data && !payouts.data.unread.length ? `last ${eras(checked)}` : undefined}>{payouts.data && !payouts.data.unread.length ? lost.length ? n(lost.length) : "None" : payouts.error || payouts.data ? "Not read" : <Skeleton w={80} h={30} />}</Figure>
           </div>}
         </Panel>}
+        {!who && !q && !show && <Makers since={v?.era_ts ?? null} />}
         {!who && !q && !show && (v || !bad) && <Panel title="Not working">
           {!v ? <Skeleton h={103} className="max-md:min-h-[209px]" /> : !v.items.some(idle) ? <Zero>of {n(v.items.length)} validators</Zero> : <ul className="lk-rows">{v.items.filter(idle).sort((a, b) => b.silent_eras - a.silent_eras).map((x) => <li key={x.id} className="max-md:grid-cols-1!"><Link to={`/address/${x.id}`}><Party id={x.id} /></Link><span className="md:text-right">{plural(x.backers, "backer")} with <span data-tip={sumTip(x.bonded)}>{headline(`${about(varaNumber(x.bonded))} VARA`)}</span> earn nothing<small className="block text-[14px] text-soft">no work for {eras(x.silent_eras)}</small></span></li>)}</ul>}
         </Panel>}

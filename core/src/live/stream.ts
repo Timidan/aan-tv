@@ -7,7 +7,9 @@ import type { FastifyInstance } from 'fastify';
 import { ApiProblem } from '../api/errors.js';
 import { stringQuery } from '../api/routes/shared.js';
 import { ACTIVITY, MESSAGE, whole } from './messages-routes.js';
-import { getFact } from './store.js';
+import { getFact, kept, madeAt } from './store.js';
+import { turns } from './turns.js';
+import type { Turns, Validators } from './types.js';
 
 const CLIENTS = 500;
 const CLIENTS_PER_ADDRESS = 10;
@@ -33,6 +35,13 @@ export function registerStream(server: FastifyInstance, db: Database.Database): 
   const current = () => ({ rev: db.prepare('SELECT rev FROM counter').pluck().get() as number, head: getFact<{ ts: number }>(db, 'head') });
   /** Carries the newest rev, so a client that saw no message yet still resumes from the right place. */
   const headLine = ({ rev, head }: ReturnType<typeof current>) => head?.value ? line('head', { block: head.block, ts: head.value.ts }, rev) : '';
+  const names = () => kept(db, 'names of validators', () => new Map(getFact<Validators>(db, 'validators')?.value?.items.map(({ id, name }) => [id, name] as const)), madeAt(db, ['validators']));
+  /** The blocks after one of them. `all` adds the validators and what they made up to the last of these blocks. */
+  const turnsLine = (after: number, rev: number, all: boolean): string => {
+    const blocks = turns.blocks.filter(({ block }) => block > after);
+    if (!blocks.length || turns.era === null) return '';
+    return line('turns', { blocks, ...all && { era: turns.era, makers: turns.validators.map((id) => ({ id, name: names().get(id) ?? null, made: turns.made.get(id) ?? 0 })) } } satisfies Turns, rev);
+  };
   /** Everything inserted or changed after one rev up to another, or null when it is more than a break should replay. */
   const changes = (after: number, until: number, recent: number): string | null => {
     const bound = { after, until, recent, limit: REPLAY + 1 };
@@ -45,15 +54,17 @@ export function registerStream(server: FastifyInstance, db: Database.Database): 
     return Buffer.byteLength(text) > BUFFER ? null : text;
   };
 
-  let last = current(), ticks = 0;
+  let last = current(), ticks = 0, told = turns.blocks.at(-1)?.block ?? 0, era = turns.era;
   // A fall of the counter is only seen when it lasts past a tick, which is enough: a file is never rebuilt under a running server.
   const tick = () => {
     const [now, text] = db.transaction(() => {
       const state = current();
       return [state, state.rev === last.rev ? '' : (state.rev < last.rev ? null : changes(last.rev, state.rev, (state.head?.block ?? 0) - RECENT)) ?? line('reload', {}, state.rev)] as const;
     })();
-    const out = text + (now.head?.block === last.head?.block ? '' : headLine(now)) + (++ticks % HEARTBEAT ? '' : ': still here\n\n');
+    const out = text + turnsLine(told, now.rev, era !== turns.era) + (now.head?.block === last.head?.block ? '' : headLine(now)) + (++ticks % HEARTBEAT ? '' : ': still here\n\n');
     last = now;
+    told = turns.blocks.at(-1)?.block ?? told;
+    era = turns.era;
     if (out) for (const client of clients.keys()) {
       client.write(out);
       if (client.readableLength + client.writableLength > BUFFER) client.destroy();
@@ -78,7 +89,7 @@ export function registerStream(server: FastifyInstance, db: Database.Database): 
     const client = new PassThrough();
     clients.set(client, network);
     client.on('close', () => clients.delete(client));
-    client.write('retry: 5000\n\n' + (missed ?? line('reload', {}, last.rev)) + headLine(last));
+    client.write('retry: 5000\n\n' + (missed ?? line('reload', {}, last.rev)) + turnsLine(0, last.rev, true) + headLine(last));
     process.stdout.write(JSON.stringify({ route: '/v1/live/stream', event: 'open', open: clients.size }) + '\n');
     return reply.header('cache-control', 'no-store').header('x-accel-buffering', 'no').type('text/event-stream; charset=utf-8').send(client);
   });

@@ -138,6 +138,7 @@ export default function App() {
           <Route path="/status" element={<Navigate replace to="/api#sources" />} />
           <Route path="/developers" element={<Navigate replace to="/api" />} />
           <Route path="/search" element={<Navigate replace to="/board" />} />
+          <Route path="/activity" element={<Navigate replace to="/board" />} />
           <Route path="/editions" element={<EditionsPage />} />
           <Route path="/tokens" element={<TokensPage />} />
           <Route path="/treasury" element={<TreasuryPage />} />

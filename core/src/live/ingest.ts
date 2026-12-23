@@ -6,6 +6,7 @@ import type Database from 'better-sqlite3';
 import { decodeBlock, registryFrom, type BlockRows, type RawBlock, type Registry } from './decode.js';
 import { Endpoint, NoAnswer, once } from './state/rpc.js';
 import { nameMessages, putFact, saveCode, saveRun, type Range } from './store.js';
+import { addTurns, follows, madeIn, makerOf, signed, turns, validatorsIn } from './turns.js';
 import type { Hex } from './types.js';
 
 const EVENTS = '0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7';
@@ -14,6 +15,10 @@ const RUNTIME = '0x26aa394eea5630e07c48ae0c9558cef7f9cce9c888469bb1a0dceaa129672
 const NUMBER = '0x26aa394eea5630e07c48ae0c9558cef702a5c1b19ab7a04f536c519aca4983ac'; // System.Number
 const PARENT = '0x26aa394eea5630e07c48ae0c9558cef78a42f33323cb5ced3b44dd825fda9fcc'; // System.ParentHash
 const GEAR_BLOCK = '0xe761a2ee935954f778456f072d79b637f0fc3df6a33d41b76c6762e99d16c138';
+const DIGEST = '0x26aa394eea5630e07c48ae0c9558cef799e7f93fc6a98f0874fd057f111c4d2d'; // System.Digest
+const VALIDATORS = '0xcec5070d609dd3497f72bde07fc96ba088dcde934c658227ee1dfafcd6e16903'; // Session.Validators
+const ERA = '0x5f3e4907f716ac89b6347d15ececedca487df464e44a534ba6b0cbb32407b587'; // Staking.ActiveEra
+const POINTS = '0x5f3e4907f716ac89b6347d15ececedca80cc6574281671b299c1727d7ac68cab'; // Staking.ErasRewardPoints
 const CODES = '0x21e18623b1f0110bfe78526b5fa5629cd4d20c8817526c2012606e6aa04c60f6'; // GearProgram.OriginalCodeStorage
 const BLOCKS_A_DAY = 28_800;
 const BATCH = 48; // blocks in a run: one question about each fits in one request
@@ -73,6 +78,7 @@ export function startIngest(db: Database.Database, { rpc, days, log }: { rpc: st
   const unreadable = new Set<number>(), tries = new Map<number, number>(); // blocks left out until the next hour, and how often the node could not give one
   const node = new Endpoint(rpc, 45_000, 1), library = new Endpoint(rpc, 45_000, 1); // hundreds of interfaces do not hold up a block
   let codesAt = 0, readingCodes = false; // when to look for new code
+  let silent = false; // whether the makers of blocks could not be read the last time
 
   const ask = <T = Hex>(calls: [method: string, params: unknown[]][], from = node) => Promise.all(calls.map(([method, params]) => from.send<T>(method, params)));
 
@@ -87,13 +93,13 @@ export function startIngest(db: Database.Database, { rpc, days, log }: { rpc: st
   }
 
   /** One block as the node gives it, or only its state when nothing but the chain's own upkeep ran in it. The state names the block and the one before, so an answer about another block never passes. */
-  async function readBlock(n: number, hashAt: (n: number) => Promise<Hex>) {
+  async function readBlock(n: number, hashAt: (n: number) => Promise<Hex>, newest: boolean) {
     const [before, hash] = await Promise.all([hashAt(n - 1), hashAt(n)]);
-    const [answer] = await ask<{ changes: [Hex, unknown][] }[]>([['state_queryStorageAt', [[EVENTS, NUMBER, PARENT, NOW, RUNTIME, GEAR_BLOCK], hash]]]);
+    const [answer] = await ask<{ changes: [Hex, unknown][] }[]>([['state_queryStorageAt', [[EVENTS, NUMBER, PARENT, NOW, RUNTIME, GEAR_BLOCK, ...newest ? [DIGEST, VALIDATORS, ERA] : []], hash]]]);
     const values = new Map(answer![0]!.changes), number = (key: Hex) => bytes(checked(values.get(key), COUNT)).readUInt32LE();
     const other = () => new Error('The archive node answered with another block than ' + n);
     if (number(NUMBER) !== n || values.get(PARENT) !== before) throw other();
-    const state = { n, hash, events: checked(values.get(EVENTS), /^0x/), ts: timeOf(checked(values.get(NOW), TIME)), spec: specOf(checked(values.get(RUNTIME), UPGRADE)), parent: before, gear: number(GEAR_BLOCK) };
+    const state = { n, hash, events: checked(values.get(EVENTS), /^0x/), ts: timeOf(checked(values.get(NOW), TIME)), spec: specOf(checked(values.get(RUNTIME), UPGRADE)), parent: before, gear: number(GEAR_BLOCK), values };
     if (QUIET_IN.has(state.spec) && QUIET.test(state.events)) return state;
     const [body] = await ask<{ block: { header: { parentHash: Hex; number: Hex }; extrinsics: Hex[] } }>([['chain_getBlock', [hash]]]), { header, extrinsics } = body!.block;
     if (Number(header.number) !== n || header.parentHash !== before) throw other();
@@ -106,7 +112,7 @@ export function startIngest(db: Database.Database, { rpc, days, log }: { rpc: st
     const hashAt = once(async (n: number) => checked((await ask<unknown>([['chain_getBlockHash', [n]]]))[0], HASH));
     if (head && await hashAt(to) !== head) throw new Error('The archive node is behind its own head');
     const missing = new Map<number, Error>();
-    const read = (await Promise.all(Array.from({ length: to - from + 1 }, (_, index) => readBlock(from + index, hashAt).catch((error: Error) => {
+    const read = (await Promise.all(Array.from({ length: to - from + 1 }, (_, index) => readBlock(from + index, hashAt, !!head).catch((error: Error) => {
       if (error instanceof NoAnswer) throw error;
       missing.set(from + index, error);
       return null;
@@ -117,12 +123,40 @@ export function startIngest(db: Database.Database, { rpc, days, log }: { rpc: st
     if (first) log(`${missing.size} blocks up to ${Math.max(...missing.keys())} were left out: ${first[1].message}`);
     const blocks: Parameters<typeof indexRun>[3] = [];
     for (const block of read) if ('extrinsics' in block) blocks.push({ raw: block, registry: await registryAt(block.spec, block.parent) });
+    let saved: BlockRows[] = [];
     db.transaction(() => {
       const { rows, failed } = indexRun(db, from, to, blocks, log, [...missing.keys()]), last = read.at(-1);
       for (const block of failed) unreadable.add(block);
       if (head && last && !failed.includes(to)) putFact(db, 'head', { block: to, value: { ts: last.ts, spec_version: last.spec, gear_lag: to - last.gear } satisfies Head });
       if (rows.some((block) => block.activity.some((row) => row.kind === 'code_uploaded'))) codesAt = 0;
+      saved = rows;
     })();
+    if (head && read.length) await noteTurns(read, saved, head);
+  }
+
+  /** Notes who made the newest blocks. The blocks are kept by then, so a failure here never holds them up. */
+  async function noteTurns(read: Awaited<ReturnType<typeof readBlock>>[], rows: BlockRows[], hash: Hex): Promise<void> {
+    try {
+      const said = (from: Map<Hex, unknown>, key: Hex) => checked(from.get(key), /^0x(?:[0-9a-f]{2})+$/), last = read.at(-1)!.values;
+      const blocks = read.map((block) => ({
+        block: block.n, ts: block.ts, by: makerOf(said(block.values, DIGEST), validatorsIn(said(block.values, VALIDATORS))),
+        transactions: 'extrinsics' in block ? block.extrinsics.filter(signed).length : 0,
+        messages: rows.find(({ n }) => n === block.n)?.messages.filter(({ entry }) => entry !== 'event').length ?? 0,
+      }));
+      const era = bytes(said(last, ERA)).readUInt32LE();
+      let made: Map<Hex, number> | null = null;
+      if (era !== turns.era || !follows(blocks)) {
+        const index = Buffer.alloc(4);
+        index.writeUInt32LE(era);
+        const [keys] = await ask<Hex[]>([['state_getKeysPaged', [POINTS, 200, null, hash]]]), key = keys!.find((one) => one.endsWith(index.toString('hex')));
+        made = key ? madeIn(said(new Map([[key, (await ask<unknown>([['state_getStorage', [key, hash]]]))[0]]]), key)) : new Map();
+      }
+      addTurns(blocks, validatorsIn(said(last, VALIDATORS)), era, made);
+      silent = false;
+    } catch (error) {
+      if (!silent) log('Who made the newest blocks could not be read: ' + (error as Error).message.slice(0, 160));
+      silent = true;
+    }
   }
 
   /** Reads the interface text of every code that was not looked at yet, as of one final block, and names the calls that were waiting for it. A code without a text is asked again after a day: an answer can be wrong. */

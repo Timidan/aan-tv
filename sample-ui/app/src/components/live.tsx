@@ -1,7 +1,8 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react"
+import { CaretDown, CaretUp } from "@phosphor-icons/react"
 import { age } from "@/components/between/names"
 import { amount, Vara } from "./vara"
-import { about, momentTip, sumTip } from "@/lib/data"
+import { about, momentTip, n, sumTip } from "@/lib/data"
 import { useTold } from "@/lib/heart"
 
 /** A figure whose digits roll to their new place. It is read, copied and found as plain text. */
@@ -36,6 +37,12 @@ const two = (v: number) => String(v).padStart(2, "0")
 export function left(ts: number, now: number) {
   const s = Math.max(0, Math.round((ts - now) / 1000))
   return s >= 172_800 ? `${Math.round(s / 86_400)} days` : s >= 3600 ? `${Math.floor(s / 3600)} h ${two(Math.floor(s / 60) % 60)} min ${two(s % 60)} s` : `${Math.floor(s / 60)} min ${two(s % 60)} s`
+}
+/** More or less than before, in percent. `was` names the time before, `say` writes a value; the tooltip has both. */
+export function Change({ from, to, was, say = (v) => n(v) }: { from: number; to: number; was: string; say?: (v: number) => string }) {
+  if (!from) return null
+  const p = (to / from - 1) * 100, size = Math.abs(p), Way = p < 0 ? CaretDown : CaretUp
+  return <span className="by" tabIndex={0} data-tip={`${say(to)} now\n${say(from)} ${was}`}>{size < .05 ? "No change" : <><Way size={11} weight="fill" aria-hidden /><span className="sr-only">{p < 0 ? "Down" : "Up"} </span><Num>{`${size.toFixed(size < 10 ? 1 : 0)}%`}</Num></>}</span>
 }
 export function Until({ ts }: { ts: number }) {
   const s = useTold((now) => left(ts, now))

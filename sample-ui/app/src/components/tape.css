@@ -1,0 +1,34 @@
+/* the newest blocks, along the top of every dashboard */
+.pt { display: inline-block; vertical-align: -2px; flex: none; } .tp .pt, .mk .pt { vertical-align: -1px; }
+.by { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--ink); cursor: help; }
+.tk-by .by { font-size: 22px; font-weight: 700; letter-spacing: -.02em; gap: 5px; } .tk-by .by > svg { width: 15px; height: 15px; }
+.tp { --cell: 150px; display: flex; height: 58px; margin-top: 16px; overflow: hidden; background: var(--sheet); border-radius: var(--round); box-shadow: var(--lie); font-size: 14px; line-height: 1.4; }
+.tp-next { flex: none; width: 112px; padding: 10px 14px 0; z-index: 1; font-weight: 700; background: var(--sheet); box-shadow: 1px 0 0 var(--rule); }
+.tp-next > i { display: block; height: 5px; margin-top: 7px; overflow: hidden; border-radius: 2px; background: var(--under); }
+.tp-next > i::before { content: ""; display: block; height: 100%; background: var(--lead); transform-origin: left; animation: tp-fill var(--pace) linear both; } @keyframes tp-fill { from { transform: scaleX(0); } }
+.tp-next[data-still] > i::before { animation: none; background: var(--pale); }
+.tp-run { flex: 1; min-width: 0; overflow: hidden; } .tp-run ol { display: flex; height: 100%; }
+.tp-run li { flex: 0 0 var(--cell); min-width: 0; box-shadow: inset -1px 0 0 var(--rule); }
+.tp-run a { display: grid; align-content: center; height: 100%; padding: 0 14px; text-decoration: none; transition: background .12s; } .tp-run a[data-used] { background: var(--under); } @media (hover: hover) { .tp-run a:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+.tp-run a:focus-visible, .tp-still:focus-visible { outline-offset: -3px; }
+.nm { display: flex; min-width: 0; white-space: pre; } .nm > span:first-child { overflow: hidden; text-overflow: ellipsis; } .nm > span:last-child { flex: none; }
+.tp-run a > b { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; }
+.tp-run a > span { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.tp-run a > span > i { display: flex; gap: 2px; } .tp-run a > span > i > i { width: 6px; height: 12px; border-radius: 1px; background: var(--series-1); }
+.tp-still { flex: none; width: 48px; display: grid; place-items: center; z-index: 1; color: var(--soft); background: var(--sheet); box-shadow: -1px 0 0 var(--rule); cursor: pointer; } @media (hover: hover) { .tp-still:hover { color: var(--ink); } }
+.tp-none { align-self: center; padding: 0 14px; color: var(--soft); }
+.tp ~ main .lk-head { padding-top: 22px; }
+
+/* the validators taking turns */
+.mk-top { margin-bottom: 16px; } .mk-top .lk-figure { grid-template-columns: minmax(0, 1fr); } .mk-top .lk-figure:first-child { flex-grow: 2; } .mk-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 2px 14px; margin-inline: -8px; }
+.mk > li { border-radius: 6px; transition: background-color 2.8s linear; } .mk > li[data-now] { background-color: color-mix(in oklab, var(--lead) 62%, var(--sheet)); transition-duration: 0s; } [data-theme="dark"] .mk > li[data-now], .dark .mk > li[data-now] { background-color: color-mix(in oklab, var(--lead) 34%, var(--sheet)); }
+.mk a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 6px 8px 8px; font-size: 14px; line-height: 1.35; text-decoration: none; } @media (hover: hover) { .mk a:hover span:first-child { text-decoration: underline; text-underline-offset: 3px; } }
+.mk a > span { display: flex; align-items: center; gap: 5px; min-width: 0; white-space: nowrap; } .mk a > b { font-weight: 400; color: var(--soft); } .mk > li[data-now] a > b { color: inherit; }
+.mk a > i { grid-column: 1 / -1; height: 4px; border-radius: 1px; background: var(--series-1); transform-origin: left; transition: scale .5s var(--ease-out); }
+
+@media (width < 48rem) {
+  .tp { --cell: 126px; height: 56px; margin-top: 10px; } .tp-next { width: 110px; padding-inline: 12px 8px; } .tp-run a { padding-inline: 11px; }
+  .mk { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mk a { padding-block: 8px 10px; } .lk-figures[data-small] .lk-figure { padding-inline: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .tp-next > i::before { animation: none; } .mk > li, .mk a > i { transition: none; } }

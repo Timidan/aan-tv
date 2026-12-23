@@ -4,7 +4,7 @@ import { PageMeta, Shell } from "@/Shell"
 import { A, Choice, Figure, Line, Meter, None, PageHead, Panel, Skeleton, Table, Unavailable, type Point } from "@/look"
 import { Logo } from "@/components/Logo"
 import { Coin } from "@/components/vara"
-import { Ago, Moment, Num, Sum } from "@/components/live"
+import { Ago, Change, Moment, Num, Sum } from "@/components/live"
 import { Term } from "@/components/Term"
 import { PRICE, figure, fmtDay, n, short, sumTip } from "@/lib/data"
 import { useLive, type Market, type Token, type Tokens } from "@/lib/live"
@@ -17,11 +17,14 @@ const called = (t: Token) => t.symbol ?? t.name ?? short(t.id)
 /** What the bridge calls WUSDT on Vara is USDT on Ethereum; WETH and WBTC are called that on both. */
 const there = (t: Token) => called(t).replace(/^W(?=USD)/, "")
 
+/** How far back to compare the price, in days. The record has one price a day, at midnight UTC. */
+const BACK = [[1, "Since yesterday"], [7, "In 7 days"], [30, "In 30 days"], [90, "In 90 days"], [364, "In a year"]] as const
 /** The price of VARA day by day. */
 function Price({ m, days }: { m: Market; days: Market["days"] }) {
   const points: Point[] = [...days.map((d) => ({ label: fmtDay(d.date, true), tick: days.length > 100 ? d.date.endsWith("-01") ? fmtDay(d.date).replace(/^1 /, "") : undefined : fmtDay(d.date), v: d.usd, more: d.volume === null ? undefined : [["Traded in the day before", usd(d.volume)] as const] })), { label: "Now", v: m.usd }]
   return <>
     <Line label="Price of one VARA in dollars" name="One VARA" points={points} say={usd} />
+    <div className="lk-figures mt-6" data-small>{BACK.map(([back, name]) => { const d = m.days.at(-1 - back); return d && <Figure key={back} name={name}><span className="tk-by"><Change from={d.usd} to={m.usd} was={`on ${fmtDay(d.date, true)}`} say={usd} /></span></Figure> })}</div>
     <div className="lk-figures mt-6">
       <Figure name="All VARA in circulation"><Sum value={m.value} unit="$"><Num>{usd(m.value)}</Num></Sum></Figure>
       <Figure name="Traded in a day"><Sum value={m.volume} unit="$"><Num>{usd(m.volume)}</Num></Sum></Figure>

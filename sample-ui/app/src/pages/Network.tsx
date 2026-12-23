@@ -3,6 +3,7 @@ import { PageMeta, Shell } from "@/Shell"
 import { learn } from "@/components/between"
 import { OverTime, everyName } from "@/components/over-time"
 import { LONG, SpanChoice, useSpan } from "@/components/span"
+import { Makers } from "@/components/Tape"
 import { Figure, PageHead, Panel, Skeleton } from "@/look"
 import { n } from "@/lib/data"
 import { readOf, useLive, useTogether, type Deeds, type LiveProgram, type LiveStatus, type Page, type Pairs, type Validators, type WaitingList } from "@/lib/live"
@@ -32,23 +33,24 @@ export function NetworkPage() {
       <PageHead title={title ?? <Skeleton w="min(100%, 24em)" h={75} className="max-md:min-h-[115px]!" />} sub={got === "some" ? "Only a part of this time has been read so far." : got === "all" && d?.before ? beforeSay(d.total, d.before.total, long) : undefined}
         aside={<SpanChoice value={picked} onChange={setSpan} />} />
       <div className="lk-grid" aria-busy={busy}>
-        <Panel title={everyName(d, Number(span))}>
+        <Panel title={everyName(d, Number(span))} span={8}>
           <Got read={deeds} what="The messages of this time" tall="min-h-[390px] max-md:min-h-[510px]">{(x) => <>
             <OverTime read={x} upkeep />
             <div className="lk-figures mt-6">
               <Figure name="Programs used" to="/programs">{used ? n(used.length) : pairs.error || held.error ? "Not read" : "…"}</Figure>
               <Figure name="Failed messages" to="#failed">{n(bad)}<i>of {n(d!.total)}</i></Figure>
               <Figure name="Transfers to Ethereum" to="/bridge">{n(crossed ? crossed.count - crossed.failed - crossed.not_run : 0)}</Figure>
-              <Figure name="A new block every" to="/chain">{status?.block_ms ? <span data-tip={`${(status.block_ms / 1000).toFixed(3)} seconds on average over the last day`}>{(status.block_ms / 1000).toFixed(2)} s</span> : "…"}</Figure>
+              <Figure name="New block every" to="/chain">{status?.block_ms ? <span data-tip={`${(status.block_ms / 1000).toFixed(3)} seconds on average over the last day`}>{(status.block_ms / 1000).toFixed(2)} s</span> : "…"}</Figure>
             </div>
           </>}</Got>
         </Panel>
+        <Latest />
+        <Makers since={validators.data?.era_ts ?? null} span={8} /><Keepers read={validators} />
         <Everybody />
-        <Did read={deeds} /><Latest />
+        <Did read={deeds} /><Crossed />
         <Programs read={{ ...pairs, data: used, error: pairs.error ?? held.error }} long={long} /><Failed read={deeds} days={span} />
-        <Costs />
         <Votes read={waiting} now={now} /><Waits read={waiting} now={now} />
-        <Keepers read={validators} /><Crossed /><Season />
+        <Costs /><Season />
       </div>
     </Shell>
   )
