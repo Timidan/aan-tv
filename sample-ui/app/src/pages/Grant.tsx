@@ -6,10 +6,10 @@ import { BlockAxis, Chips, Figures, Panel, type AxisPoint } from "@/components/a
 import { ListSkeleton } from "@/components/skeleton"
 import { QuietState } from "@/components/quiet"
 import { explorerUrl } from "@/lib/api"
-import { n, programPath, vara } from "@/lib/data"
+import { n, programPath, stateWord, vara, words } from "@/lib/data"
 import { subscan, subsquare, varaExplorer } from "@/lib/vara"
-import { useGrant, type TimelineEntry } from "@/lib/treasury"
-import { Amount, Block, Day, Limits, STATUS_WORD, Who } from "@/pages/Treasury"
+import { STATUS_WORD, useGrant, type TimelineEntry } from "@/lib/treasury"
+import { Amount, Block, Day, Limits, Who } from "@/pages/Treasury"
 
 /* One treasury payout as four bands: the payout as the chain records it, what the beneficiary declared they would
    build (kept apart, because a declaration is not an observation), what the chain shows before and after the payout,
@@ -74,28 +74,32 @@ export function GrantPage() {
       <PageMeta title={g.title ?? `Grant ${g.id}`} description={`Treasury ${g.kind === "proposal" ? "proposal" : "spend"} ${g.id}: the payout, what was declared, and what the chain shows after it.`} canonical={`/grants/${g.id}`} />
       {crumb}
       <header className="mt-3">
-        <div className="font-mono text-[12px] text-bone-2">{g.id} · {STATUS_WORD[g.status]} · {g.track_name ?? (g.track_id != null ? `track ${g.track_id}` : "track not recorded")}</div>
-        <h1 className="mt-2 font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">{g.title ?? `Treasury ${g.kind === "proposal" ? "proposal" : "spend"} ${g.index}`}</h1>
+        <h1 className="font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">{g.title ?? `Treasury ${g.kind === "proposal" ? "proposal" : g.kind === "referendum_spend" && pay == null ? "request" : "spend"} #${g.index}`}</h1>
+        <div className="mt-2 font-mono text-[12px] text-bone-2">{g.id} · {words(g.track_name) ?? (g.track_id != null ? `track ${g.track_id}` : "track not recorded")}</div>
         {g.title_source && <p className="mt-2 font-mono text-[11px] text-bone-3">title from Subsquare, not the chain</p>}
         {fallback && <div className="mt-3"><Unavailable what="The grant route" why="it did not answer; this page comes from the capture's chain summary, which holds no amount, beneficiary, payout or declarations" /></div>}
       </header>
 
       <Figures className="mt-4" cells={[
         { label: "Amount", value: g.amount_raw == null ? null : vara(g.amount_raw), unit: "VARA", why: "no amount is recorded" },
-        { label: "State", value: STATUS_WORD[g.status], sub: g.referendum_index != null ? <Link className="hover:underline" to={`/referenda/${g.referendum_index}`}>referendum #{g.referendum_index}</Link> : undefined },
-        { label: "Paid at block", value: pay == null ? null : n(pay), why: "no payout is recorded", sub: pay != null ? <Ext className="hover:underline" href={varaExplorer.block(pay)}>Vara explorer</Ext> : undefined },
-        { label: "Days since payout", value: o?.days_since_payout == null ? null : n(o.days_since_payout), why: pay == null ? "no payout is recorded" : "not read", sub: o ? `${n(o.program_events)} program events · ${n(o.messages_to_declared_programs)} messages since` : undefined, tip: "Activity after a payout shows that something happened on chain, not that a deliverable was met." },
+        { label: g.status === "unknown" && data.referendum ? "Referendum state" : "Spend state", value: g.status === "unknown" && data.referendum ? stateWord(data.referendum.state) : STATUS_WORD[g.status], sub: g.referendum_index != null ? <Link className="hover:underline" to={`/referenda/${g.referendum_index}`}>referendum #{g.referendum_index}</Link> : undefined },
+        pay == null
+          ? { label: "Submitted at block", value: g.submitted_block == null ? null : <Block b={g.submitted_block} /> }
+          : { label: "Paid at block", value: n(pay), sub: <Ext className="hover:underline" href={varaExplorer.block(pay)}>Vara explorer</Ext> },
+        pay == null
+          ? { label: "Payout", value: null, why: fallback ? "outside this summary" : "no payout block recorded" }
+          : { label: "Days since payout", value: o?.days_since_payout == null ? null : n(o.days_since_payout), why: "not read", sub: o ? `${n(o.program_events)} program events · ${n(o.messages_to_declared_programs)} messages since` : undefined, tip: "Activity after a payout cannot establish that a deliverable was met." },
       ]} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
       <section aria-labelledby="g-payout" className="min-w-0 rounded-sm border border-border bg-card">
         <div className="border-t-2 border-proof p-4">
-          <h2 id="g-payout" className="flex items-center gap-2 text-[18px] text-bone"><SealCheck size={18} weight="light" className="text-proof" aria-hidden />Payout record</h2>
+          <h2 id="g-payout" className="flex items-center gap-2 text-[18px] text-bone"><SealCheck size={18} weight="light" className="text-proof" aria-hidden />{pay == null ? "Treasury record" : "Payout record"}</h2>
           <p className="mb-3 font-mono text-[12px] text-proof">read from chain storage</p>
           <KV rows={[
-            ["Beneficiary", <Who id={g.beneficiary} />],
-            ["Decided at block", <Block b={g.decided_block} />],
-            ["Valid from / expires", <><Block b={g.valid_from_block} /> / <Block b={g.expire_at_block} />{g.deadline_estimate && <span className="text-bone-2"> · <Day iso={g.deadline_estimate} /></span>}</>],
+            ["Beneficiary", <Who key="beneficiary" id={g.beneficiary} />],
+            ["Decided at block", <Block key="decision" b={g.decided_block} />],
+            ["Valid from / expires", g.valid_from_block == null && g.expire_at_block == null && !g.deadline_estimate ? "not recorded" : <><Block b={g.valid_from_block} /> / <Block b={g.expire_at_block} />{g.deadline_estimate && <span className="text-bone-2"> · <Day iso={g.deadline_estimate} /></span>}</>],
             ["Beneficiary's earlier treasury payouts", fallback ? "not in this capture" : g.prior_treasury_count === 0 ? "none recorded" : <>{n(g.prior_treasury_count)}, <Amount raw={g.prior_treasury_raw} /> in total</>],
           ]} />
         </div>
@@ -104,11 +108,11 @@ export function GrantPage() {
       <section aria-labelledby="g-declared" className="min-w-0 rounded-sm border border-border bg-card">
         <div className="border-t-2 border-context p-4">
           <h2 id="g-declared" className="flex items-center gap-2 text-[18px] text-bone"><Selection size={18} weight="light" className="text-context" aria-hidden />Declared deliverables</h2>
-          <p className="mb-3 font-mono text-[12px] text-context">the beneficiary's own claim, not verified by AAN-TV</p>
-          {!declared ? <Note>{fallback ? "Declarations are not in this capture." : "Nothing is declared for this payout."}</Note> : <KV rows={[
+          {declared && <p className="mb-3 font-mono text-[12px] text-context">Declared by the beneficiary</p>}
+          {!declared ? <Note>{fallback ? "Declarations are not in this capture." : "No declarations recorded."}</Note> : <KV rows={[
             ["Programs", g.declared_programs.length ? g.declared_programs.map((p) => <div key={p}>{programPath(p) ? <Who id={p} /> :<Ext className="hover:underline" href={varaExplorer.program(p)}>{p}</Ext>}</div>) : "none declared"],
-            ["Repository", g.declared_repo ? <Ext className="hover:underline" href={g.declared_repo}>{g.declared_repo}</Ext> : "none declared"],
-            ["Link", g.declared_url ? <Ext className="hover:underline" href={g.declared_url}>{g.declared_url}</Ext> : "none declared"],
+            ["Repository", g.declared_repo ? <Ext key="repo" className="hover:underline" href={g.declared_repo}>{g.declared_repo}</Ext> : "none declared"],
+            ["Link", g.declared_url ? <Ext key="link" className="hover:underline" href={g.declared_url}>{g.declared_url}</Ext> : "none declared"],
           ]} />}
         </div>
       </section>
@@ -133,10 +137,10 @@ export function GrantPage() {
       <section aria-labelledby="g-check" className={band}>
         <h2 id="g-check" className="mb-3 text-[20px] text-bone">Check or correct this</h2>
         <KV rows={[
-          ["Vara explorer", pay != null ? <Ext className="hover:underline" href={varaExplorer.block(pay)}>payout block {n(pay)}</Ext> : g.referendum_index != null ? <Ext className="hover:underline" href={varaExplorer.referendum(g.referendum_index)}>referendum {g.referendum_index}</Ext> : "no block to link"],
-          ...(g.referendum_index != null ? [["Subsquare", <Ext className="hover:underline" href={subsquare.referendum(g.referendum_index)}>referendum {g.referendum_index}</Ext>] as [string, React.ReactNode]] : []),
-          ["Recompute", <a className="underline" href={explorerUrl("/download/inputs.tar.gz")}>input pack and frozen derivation</a>],
-          ["Something missing or wrong", <Link className="underline" to="/api#corrections">register a program ID or report a correction</Link>],
+          ["Vara explorer", pay != null ? <Ext key="payout" className="hover:underline" href={varaExplorer.block(pay)}>payout block {n(pay)}</Ext> : g.referendum_index != null ? <Ext key="referendum" className="hover:underline" href={varaExplorer.referendum(g.referendum_index)}>referendum {g.referendum_index}</Ext> : "no block to link"],
+          ...(g.referendum_index != null ? [["Subsquare", <Ext key="subsquare" className="hover:underline" href={subsquare.referendum(g.referendum_index)}>referendum {g.referendum_index}</Ext>] as [string, React.ReactNode]] : []),
+          ["Recompute", <a key="inputs" className="underline" href={explorerUrl("/download/inputs.tar.gz")}>input pack and frozen derivation</a>],
+          ["Something missing or wrong", <Link key="corrections" className="underline" to="/api#corrections">register a program ID or report a correction</Link>],
         ]} />
       </section>
       <Limits items={data.limitations} />

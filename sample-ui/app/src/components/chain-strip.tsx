@@ -3,15 +3,11 @@ import { Area, AreaChart, ReferenceLine, YAxis } from "recharts"
 import { ChartContainer } from "@/components/ui/chart"
 import { TITLE } from "@/components/charts"
 import { Info } from "@/components/viz"
-import { D, n, rule } from "@/lib/data"
+import { D, n, rule, stateWord } from "@/lib/data"
 
 /* The chain readings from the capture, drawn as instruments in the grid the Verification strip uses: a numeral, a mark
    and at most two words each, with the rule behind the "?". Renders nothing on a capture made before the readings
    were captured. */
-
-/** A referendum's stored state, in the page's words. */
-export const stateWord = (s: string | null) =>
-  (({ ongoing: "deciding", approved: "approved", rejected: "rejected", cancelled: "cancelled", timedOut: "timed out", killed: "killed" }) as Record<string, string>)[s ?? ""] ?? (s ?? "not recorded")
 
 /** Numeral, unit, one label, one "?" — the frame every instrument shares. */
 function Gauge({ value, unit, label, rule: why, children }: { value: string; unit?: string; label: string; rule: string; children: React.ReactNode }) {

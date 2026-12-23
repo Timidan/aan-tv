@@ -15,7 +15,7 @@ export type BoardProgram = {
 }
 type WireItem = { at: string; title: string; href: string; lane: Exclude<Lane, "all">; block: number | null }
 export type Board = {
-  captured_at: string; edition_number: number | null; finalized_block: number | null
+  dates: string[]; captured_at: string; edition_number: number | null; finalized_block: number | null
   agents: BoardProgram[]; ecosystem: BoardProgram[]; wire: WireItem[]; limitations: string[]
   treasury: Pick<TreasuryPayload, "free_raw" | "referenda" | "spends" | "deciding_asks_raw"> & { deciding_asks_count: number | null; funded_spends: TreasuryPayload["spends"] | null }
   vara_eth: {
@@ -37,7 +37,7 @@ function fallbackBoard(): Board {
   })[] }).watchlist
   const dates = Array.from({ length: 14 }, (_, i) => new Date(end - 1 - (13-i)*86400000).toISOString().slice(0,10))
   return {
-    captured_at: D.capture.boundary, finalized_block: D.sources.chain.finalized_block, edition_number: null,
+    dates, captured_at: D.capture.boundary, finalized_block: D.sources.chain.finalized_block, edition_number: null,
     ecosystem: (watch ?? []).filter(p => !D.programs[p.id] && (!p.added_at || Date.parse(p.added_at) <= end)).map(p => ({
       ...p, messages_14d: null, previous_14d: null, distinct_senders: null, daily: null, quiet_days: null, status: "unavailable",
       storage: p.onchain?.program_read === "absent" ? "absent" : p.onchain?.program_read === "ok" ? p.onchain.program ?? "unknown" : "unavailable",
@@ -62,7 +62,7 @@ function fallbackBoard(): Board {
 export function useBoard() {
   const { data, loading } = useExplorer<Board & { capture_id: string }>("/board")
   const fallback = useMemo(() => fallbackBoard(), [])
-  const board = data?.capture_id === CAPTURE_ID && data.agents && data.treasury ? data : null
+  const board = data?.capture_id === CAPTURE_ID && data.dates && data.agents && data.treasury ? data : null
   return { board: board ?? fallback, fallback: !board && !loading, loading }
 }
 

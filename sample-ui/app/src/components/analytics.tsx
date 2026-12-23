@@ -33,23 +33,22 @@ export type Figure = {
   /** a small drawing under the figure */
   viz?: React.ReactNode
 }
-const COLS: Record<number, string> = { 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "lg:grid-cols-6" }
+const COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-2 sm:grid-cols-3", 4: "grid-cols-2 md:grid-cols-4", 5: "grid-cols-2 md:grid-cols-5", 6: "grid-cols-2 md:grid-cols-3 lg:grid-cols-6" }
 
 /** Figures in one ruled strip: label, numeral, one line, and a drawing where there is one. Cells are divided by
  *  hairlines, not boxed one by one. */
 export function Figures({ cells, className = "" }: { cells: Figure[]; className?: string }) {
   return (
-    <dl className={`grid grid-cols-2 gap-px overflow-hidden rounded-sm border border-border bg-card md:grid-cols-3 ${COLS[Math.min(cells.length, 6)] ?? ""} ${className}`}>
+    <dl className={`grid gap-px border-y border-border bg-border ${COLS[Math.min(cells.length, 6)]} ${className}`}>
       {cells.map((c) => {
         const figure = c.value == null
           ? <><div className="mt-2 h-1.5 w-full" style={{ background: HATCH }} aria-hidden /><div className="mt-1.5">{NA}</div></>
           : <div className="num mt-1 font-display text-[32px] leading-none text-bone [overflow-wrap:anywhere]">{c.value}{c.unit && <span className="ml-1.5 font-mono text-[12px] text-bone-2">{c.unit}</span>}</div>
         return (
-          // each cell rules itself, so an unfilled last row stays card-coloured instead of a solid block of rule
-          <div key={c.label} className="flex min-w-0 flex-col bg-card px-3.5 py-3 outline outline-1 outline-border">
-            <dt className="label flex items-start justify-between gap-1"><span>{c.label}</span>{c.tip && <span className="-my-1"><Why label={c.label} tip={c.tip} source={c.source} /></span>}</dt>
+          <div key={c.label} className={`flex min-w-0 flex-col bg-background px-2.5 py-3 lg:px-3.5 ${cells.length === 5 ? "last:col-span-2 md:last:col-span-1" : cells.length === 3 ? "last:col-span-2 sm:last:col-span-1" : ""}`}>
+            <dt className="flex items-start justify-between gap-1 text-[13px] leading-snug text-bone-2"><span>{c.label}</span>{c.tip && <span className="-my-1"><Why label={c.label} tip={c.tip} source={c.source} /></span>}</dt>
             <dd className="flex min-w-0 flex-1 flex-col">
-              {c.to && c.value != null ? <MLink to={c.to} {...press} className="-mx-1.5 block rounded-[2px] px-1.5 transition-colors hover:bg-secondary">{figure}</MLink> : figure}
+              {c.to && c.value != null ? <MLink to={c.to} {...press} className="block transition-colors hover:bg-secondary">{figure}</MLink> : figure}
               {(c.value == null ? c.why : c.sub) && <div className="mt-1 font-mono text-[11px] leading-snug text-bone-2">{c.value == null ? c.why : c.sub}</div>}
               {c.viz && c.value != null && <div className="mt-auto pt-2">{c.viz}</div>}
             </dd>
@@ -70,7 +69,7 @@ export function Panel({ title, icon: Icon, info, controls, id, className = "", c
     <section id={id} aria-label={title} className={`min-w-0 rounded-sm border border-border bg-card p-4 ${className}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 className="flex items-center gap-1.5 text-[18px] leading-tight text-bone">{Icon && <Icon size={16} weight="light" className="shrink-0 text-bone-3" aria-hidden />}{title}{info && <Info label={title}>{info}</Info>}</h2>
-        {controls && <div className="flex flex-wrap items-center gap-2">{controls}</div>}
+        {controls && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{controls}</div>}
       </div>
       {children}
     </section>
@@ -81,7 +80,7 @@ export function Panel({ title, icon: Icon, info, controls, id, className = "", c
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: readonly (readonly [T, string])[]; label: string }) {
   return (
     <ToggleGroup type="single" spacing={1} aria-label={label} value={value} onValueChange={(v) => v && onChange(v as T)} className="min-h-7 max-w-full flex-wrap justify-start gap-0.5 rounded-md bg-secondary p-0.5">
-      {options.map(([k, l]) => <ToggleGroupItem key={k} value={k} className="h-6 rounded-md px-2 font-mono text-[12px] text-bone-2 data-[state=on]:bg-card data-[state=on]:text-bone">{l}</ToggleGroupItem>)}
+      {options.map(([k, l]) => <ToggleGroupItem key={k} value={k} className="h-9 cursor-pointer rounded-md px-2 font-mono text-[12px] text-bone-2 data-[state=on]:bg-bone data-[state=on]:text-background md:h-7">{l}</ToggleGroupItem>)}
     </ToggleGroup>
   )
 }
@@ -92,7 +91,7 @@ export function Chips<T extends string>({ value, onChange, options, label }: { v
     <div role="group" aria-label={label} className="flex flex-wrap gap-1.5">
       {options.map((o) => (
         <button key={o.key} type="button" aria-pressed={value === o.key} onClick={() => onChange(o.key)}
-          className="inline-flex min-h-7 items-center gap-1.5 rounded-[2px] border border-border px-2 font-mono text-[12px] text-bone-2 transition-colors hover:border-bone-3 hover:text-bone aria-pressed:border-bone aria-pressed:bg-bone aria-pressed:text-background">
+          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[2px] border border-border px-2 font-mono text-[12px] text-bone-2 transition-colors hover:border-bone-3 hover:text-bone aria-pressed:border-bone aria-pressed:bg-bone aria-pressed:text-background md:min-h-7">
           {o.swatch && <i aria-hidden className="size-2 shrink-0" style={{ background: o.swatch }} />}
           {o.label}{o.count != null && <span className="num opacity-70">{o.count}</span>}
         </button>
@@ -128,18 +127,18 @@ export function Meter({ label, pct, value, color = "var(--series-1)", marks = []
 export function RowBars({ rows, format, color = "var(--series-1)", none = NA }: { rows: { key: string; label: React.ReactNode; value: number | null; tip?: React.ReactNode; color?: string; emphasis?: boolean }[]; format: (v: number) => React.ReactNode; color?: string; /** what a null value reads as */ none?: React.ReactNode }) {
   const max = Math.max(1, ...rows.map((r) => r.value ?? 0))
   return (
-    <ul className="grid gap-1.5">
+    <ul className="grid gap-x-3 gap-y-1.5 sm:grid-cols-[minmax(0,min(38%,220px))_1fr_auto]">
       {rows.map((r) => {
         const body = (
-          <div tabIndex={r.tip ? 0 : undefined} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[2px] px-1 py-0.5 text-[14px] transition-colors hover:bg-secondary sm:grid-cols-[minmax(0,220px)_1fr_auto]">
-            <span className={`order-1 min-w-0 truncate ${r.emphasis ? "font-medium text-bone" : "text-bone"}`}>{r.label}</span>
+          <div tabIndex={r.tip ? 0 : undefined} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-[2px] py-0.5 text-[14px] transition-colors hover:bg-secondary sm:col-span-full sm:grid-cols-subgrid">
+            <span className={`order-1 min-w-0 leading-snug [overflow-wrap:anywhere] ${r.emphasis ? "font-medium text-bone" : "text-bone"}`}>{r.label}</span>
             <span className="order-3 col-span-2 h-2 sm:order-2 sm:col-span-1" style={{ background: r.value == null ? HATCH : "var(--grid)" }}>
               {r.value != null && <span className="block h-full" style={{ width: `${(r.value / max) * 100}%`, minWidth: r.value > 0 ? 2 : 0, background: r.color ?? color }} />}
             </span>
             <span className="num order-2 text-right font-mono text-[13px] text-bone sm:order-3">{r.value == null ? none : format(r.value)}</span>
           </div>
         )
-        return <li key={r.key}>{r.tip ? <Tooltip><TooltipTrigger asChild>{body}</TooltipTrigger><TooltipContent side="top">{r.tip}</TooltipContent></Tooltip> : body}</li>
+        return <li key={r.key} className="sm:col-span-full sm:grid sm:grid-cols-subgrid">{r.tip ? <Tooltip><TooltipTrigger asChild>{body}</TooltipTrigger><TooltipContent side="top">{r.tip}</TooltipContent></Tooltip> : body}</li>
       })}
     </ul>
   )
@@ -196,7 +195,7 @@ export function BlockAxis({ points, fill, selected, onSelect, format, label }: {
   const seen = new Map<number, number>()
   const placed = points.map((p) => { const slot = Math.round(x(p.at)); const k = seen.get(slot) ?? 0; seen.set(slot, k + 1); return { ...p, x: x(p.at), level: k } })
   const levels = Math.max(...placed.map((p) => p.level)) + 1
-  const shown = placed.find((p) => p.key === (hover ?? selected)) ?? null
+  const shown = placed.find((p) => p.key === (hover ?? selected))
   return (
     <div>
       <div role="group" aria-label={label} className="relative mx-2" style={{ height: 22 + levels * 12 }} onMouseLeave={() => setHover(null)}>
@@ -215,7 +214,9 @@ export function BlockAxis({ points, fill, selected, onSelect, format, label }: {
       </div>
       <div className="mx-2 flex justify-between font-mono text-[11px] text-bone-2"><span>{format(lo)}</span>{hi !== lo && <span>{format(hi)}</span>}</div>
       <div className="mt-1 min-h-[34px] font-mono text-[12px] text-bone" aria-live="polite">
-        {shown ? <><span>{shown.label}</span><span className="text-bone-2"> · {format(shown.at)}</span>{shown.detail && <div className="text-bone-2">{shown.detail}</div>}</> : null}
+        {shown ? <><span>{shown.label}</span><span className="text-bone-2"> · {format(shown.at)}</span>{shown.detail && <div className="text-bone-2">{shown.detail}</div>}</> : <div className="mx-2 flex justify-between gap-2 text-bone-2">
+          <span>{placed.find(p => p.at === lo)?.label}</span>{lo !== hi && <span className="text-right">{placed.find(p => p.at === hi)?.label}</span>}
+        </div>}
       </div>
     </div>
   )

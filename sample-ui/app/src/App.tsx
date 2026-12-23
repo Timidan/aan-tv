@@ -28,7 +28,9 @@ const InteractionPage = lazy(() => import("@/pages/detail").then((m) => ({ defau
 
 /** New navigations start at the top; back and forward keep where the reader was. */
 function ScrollTop() {
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, key } = useLocation()
+  // A second block lookup navigates to the same #events section.
+  const sectionVisit = hash && key
   const type = useNavigationType()
   useEffect(() => {
     if (type !== "PUSH") return
@@ -36,7 +38,7 @@ function ScrollTop() {
     const target = hash ? document.getElementById(hash.slice(1)) : null
     if (target) requestAnimationFrame(() => target.scrollIntoView({ block: "start" }))
     else window.scrollTo(0, 0)
-  }, [pathname, hash, type])
+  }, [pathname, hash, type, sectionVisit])
   return null
 }
 
@@ -94,10 +96,10 @@ function MethodRedirect() {
 export default function App() {
   return (
     <>
-      <ScrollTop />
       <CommandPalette />
       {/* every Motion move in the app resolves at once when the reader asks for reduced motion */}
       <MotionConfig reducedMotion="user"><RouteBoundary><Suspense fallback={<Shell wide={false}><PageSkeleton /></Shell>}>
+        <ScrollTop />
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/board" element={<BoardPage />} />

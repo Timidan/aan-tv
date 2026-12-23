@@ -19,6 +19,9 @@ export type TreasuryTrackSummary = {
 
 export type SpendStatus = "deciding" | "approved" | "paid" | "expired" | "rejected" | "cancelled" | "timed_out" | "unknown"
 
+export const STATUS_WORD: Record<SpendStatus, string> = { deciding: "deciding", approved: "approved", paid: "paid", expired: "expired", rejected: "rejected", cancelled: "cancelled", timed_out: "timed out", unknown: "not recorded" }
+export const pctText = (v: number | null | undefined) => (v == null ? "not recorded" : `${v.toFixed(1)}%`)
+
 export type TreasurySpendItem = {
   id: string
   kind: "spend" | "proposal" | "referendum_spend"
@@ -169,7 +172,7 @@ function fallbackGrant(id: string): GrantPayload | null {
   if (!r) return null
   const grant: TreasurySpendItem = {
     id, kind: "referendum_spend", index: r.index, referendum_index: r.index, track_id: r.track, track_name: null, title: r.title, title_source: r.title_source,
-    beneficiary: null, amount_raw: null, status: statusOf(r.state), submitted_block: r.submitted_block, decided_block: r.decided_block, payout_block: null,
+    beneficiary: null, amount_raw: null, status: r.state === "ongoing" ? "unknown" : statusOf(r.state), submitted_block: r.submitted_block, decided_block: r.decided_block, payout_block: null,
     valid_from_block: null, expire_at_block: null, deadline_estimate: null, prior_treasury_count: 0, prior_treasury_raw: "0",
     declared_programs: [], declared_repo: null, declared_url: null, post_payout_observed: null,
   }

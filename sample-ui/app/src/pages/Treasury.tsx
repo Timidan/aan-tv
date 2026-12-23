@@ -11,14 +11,13 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { CompositionBar, Info, Row } from "@/components/viz"
 import { Vara } from "@/components/vara"
 import { CAPTURE_ID, explorerUrl } from "@/lib/api"
-import { actorPath, fmtDay, handleOf, n, short, vara, varaNumber } from "@/lib/data"
+import { actorPath, fmtDay, handleOf, n, short, vara, varaNumber, words } from "@/lib/data"
 import { subscan, varaExplorer } from "@/lib/vara"
-import { sumRaw, useTreasury, type SpendStatus, type TreasurySpendItem, type TreasuryTrackSummary } from "@/lib/treasury"
+import { pctText, STATUS_WORD, sumRaw, useTreasury, type TreasurySpendItem, type TreasuryTrackSummary } from "@/lib/treasury"
 
 /* The treasury and OpenGov ledger: what the treasury holds, what is asked of it, what each track has paid, and where
    paid VARA went. Shared bits for the referendum and grant pages live here too. */
 
-export const STATUS_WORD: Record<SpendStatus, string> = { deciding: "deciding", approved: "approved", paid: "paid", expired: "expired", rejected: "rejected", cancelled: "cancelled", timed_out: "timed out", unknown: "not recorded" }
 const NOT = <span className="text-bone-3">not recorded</span>
 const NOT_HELD = <span className="text-bone-3">not in this capture</span>
 
@@ -31,9 +30,11 @@ export function Who({ id }: { id: string | null | undefined }) {
   const to = actorPath(id)
   return to ? <Link className="hover:underline" to={to}>{handleOf(id)}</Link> : <Ext className="hover:underline" href={varaExplorer.account(id)} title={id}>{short(id)}</Ext>
 }
-export const pctText = (v: number | null | undefined) => (v == null ? "not recorded" : `${v.toFixed(1)}%`)
 export function Limits({ items }: { items: string[] }) {
-  return items.length ? <ul className="mt-6 grid gap-1 border-t border-border pt-3">{items.map((l) => <li key={l}><Note>{l}</Note></li>)}</ul> : null
+  return items.length ? <details className="mt-6 border-t border-border pt-3">
+    <summary className="w-fit cursor-pointer font-mono text-[13px] text-bone-2 hover:text-bone">Data coverage</summary>
+    <ul className="mt-3 grid max-w-[76ch] gap-1">{items.map((l) => <li key={l}><Note>{l}</Note></li>)}</ul>
+  </details> : null
 }
 
 type Part = { key: string; label: string; color: string; value: number }
@@ -56,7 +57,7 @@ function Ring({ parts, total }: { parts: Part[]; total: number }) {
   )
 }
 
-type TrackCol = "name" | "referenda" | "deciding" | "spends" | "paid" | "max"
+type TrackCol = "name" | "referenda" | "ongoing" | "spends" | "paid" | "max"
 const METRICS = [["referenda", "Referenda"], ["paid", "Paid"], ["max", "Largest spend allowed"]] as const
 type Metric = typeof METRICS[number][0]
 
@@ -64,7 +65,7 @@ function Tracks({ tracks, fallback }: { tracks: TreasuryTrackSummary[]; fallback
   const [view, setView] = useState<"chart" | "table">("chart")
   const [metric, setMetric] = useState<Metric>("referenda")
   const { sort, toggle } = useSort<TrackCol>(["name"])
-  const rows = sorted(tracks, sort, (k, key) => key === "name" ? k.name : key === "referenda" ? k.referendum_count : key === "deciding" ? k.ongoing_count : fallback && key !== "max" ? null : key === "spends" ? k.spend_count : key === "paid" ? varaNumber(k.paid_raw) : k.max_spend_raw == null ? null : varaNumber(k.max_spend_raw))
+  const rows = sorted(tracks, sort, (k, key) => key === "name" ? k.name : key === "referenda" ? k.referendum_count : key === "ongoing" ? k.ongoing_count : fallback && key !== "max" ? null : key === "spends" ? k.spend_count : key === "paid" ? varaNumber(k.paid_raw) : k.max_spend_raw == null ? null : varaNumber(k.max_spend_raw))
   const th = (k: TrackCol, label: string) => <th aria-sort={ariaSort(k, sort)}><SortButton k={k} sort={sort} toggle={toggle}>{label}</SortButton></th>
   return (
     <Panel id="tracks" title="By track" icon={ChartBarHorizontal} controls={<>
@@ -74,9 +75,9 @@ function Tracks({ tracks, fallback }: { tracks: TreasuryTrackSummary[]; fallback
       {tracks.length === 0 ? <Note>No track is recorded in this capture.</Note>
         : view === "chart"
           ? <RowBars none={metric === "max" ? <span className="font-mono text-[12px] text-bone-2">no limit recorded</span> : undefined} format={(v) => (metric === "referenda" ? n(v) : `${n(v)} VARA`)}
-            rows={tracks.map((k) => ({ key: String(k.track_id), label: k.name, value: metric === "referenda" ? k.referendum_count : metric === "paid" ? (fallback ? null : varaNumber(k.paid_raw)) : k.max_spend_raw == null ? null : varaNumber(k.max_spend_raw), tip: <>{k.name} · {n(k.referendum_count)} referenda, {n(k.ongoing_count)} deciding{!fallback && <> · {n(k.spend_count)} spends</>}</> }))} />
-          : <div className="overflow-x-auto"><table className="rc-table"><thead><tr>{th("name", "Track")}{th("referenda", "Referenda")}{th("deciding", "Deciding")}{th("spends", "Spends")}{th("paid", "Paid")}{th("max", "Largest spend allowed")}</tr></thead><tbody>
-            {rows.map((k) => <tr key={k.track_id}><td>{k.name}</td><td className="m">{n(k.referendum_count)}</td><td className="m">{n(k.ongoing_count)}</td><td className="m">{fallback ? NOT_HELD : n(k.spend_count)}</td><td className="m">{fallback ? NOT_HELD : <Amount raw={k.paid_raw} />}</td><td className="m">{k.max_spend_raw == null ? "no limit recorded" : <Amount raw={k.max_spend_raw} />}</td></tr>)}
+            rows={tracks.map((k) => ({ key: String(k.track_id), label: words(k.name), value: metric === "referenda" ? k.referendum_count : metric === "paid" ? (fallback ? null : varaNumber(k.paid_raw)) : k.max_spend_raw == null ? null : varaNumber(k.max_spend_raw), tip: <>{words(k.name)} · {n(k.referendum_count)} referenda, {n(k.ongoing_count)} ongoing{!fallback && <> · {n(k.spend_count)} spends</>}</> }))} />
+          : <div className="overflow-x-auto"><table className="rc-table"><thead><tr>{th("name", "Track")}{th("referenda", "Referenda")}{th("ongoing", "Ongoing")}{th("spends", "Spends")}{th("paid", "Paid")}{th("max", "Largest spend allowed")}</tr></thead><tbody>
+            {rows.map((k) => <tr key={k.track_id}><td>{words(k.name)}</td><td className="m">{n(k.referendum_count)}</td><td className="m">{n(k.ongoing_count)}</td><td className="m">{fallback ? NOT_HELD : n(k.spend_count)}</td><td className="m">{fallback ? NOT_HELD : <Amount raw={k.paid_raw} />}</td><td className="m">{k.max_spend_raw == null ? "no limit recorded" : <Amount raw={k.max_spend_raw} />}</td></tr>)}
           </tbody></table></div>}
     </Panel>
   )
@@ -90,19 +91,20 @@ export function TreasuryPage() {
   if (!t) return <Shell wide={false}><Crumb items={[["AAN-TV", "/"], "Treasury"]} /><div className="mt-6"><Unavailable what="Treasury ledger" why={error ?? "it was not returned"} /></div></Shell>
 
   const free = t.account_read === "ok" ? t.free_raw : null
-  const deciding = t.referenda.filter((r) => r.state === "ongoing" || r.state === "deciding")
+  const ongoing = t.referenda.filter((r) => r.state === "ongoing" || r.state === "deciding")
   const paid = t.spends.filter((s) => s.status === "paid")
   const totalPaid = BigInt(sumRaw(paid.map((s) => s.amount_raw)))
   // free VARA split three ways: approved and waiting, asked in a deciding referendum, and not asked for
   const queued = varaNumber(t.queued_approvals_raw), asked = varaNumber(t.deciding_asks_raw), held = varaNumber(free)
   const parts = [
-    { key: "queued", label: "Approved, waiting for payout", color: "var(--series-1)", value: queued },
-    { key: "asked", label: "Asked in referenda deciding now", color: "var(--series-2)", value: asked },
-    { key: "rest", label: "Not asked for", color: "var(--grid)", value: Math.max(0, held - queued - asked) },
+    { key: "queued", label: "Approved for payout", color: "var(--series-1)", value: queued },
+    { key: "asked", label: "In the decision period", color: "var(--series-2)", value: asked },
+    { key: "rest", label: "Remaining balance", color: "var(--grid)", value: Math.max(0, held - queued - asked) },
   ]
   const splitKnown = free != null && t.queued_approvals_raw != null && t.deciding_asks_raw != null
+  const exceedsBalance = queued + asked > held
   // tracks → beneficiaries → declared programs, paid spends only
-  const trackOf = (s: TreasurySpendItem) => s.track_name ?? "Track not recorded"
+  const trackOf = (s: TreasurySpendItem) => words(s.track_name) ?? "Track not recorded"
   const byTrack = new Map<string, TreasurySpendItem[]>()
   for (const s of paid) byTrack.set(trackOf(s), [...(byTrack.get(trackOf(s)) ?? []), s])
   const flows = [...byTrack].map(([track, list]) => ({ track, raw: BigInt(sumRaw(list.map((s) => s.amount_raw))), list }))
@@ -114,7 +116,7 @@ export function TreasuryPage() {
     const by = paid.filter((s) => s.declared_programs.includes(node.key))
     return <><Who id={node.key} /> · declared by {by.map((s, i) => <span key={s.id}>{i > 0 && ", "}<Who id={s.beneficiary} /></span>)} · the beneficiary's own claim, and no amount is recorded against a program</>
   }
-  const ask = (r: typeof deciding[number]) => r.treasury_share_pct ?? (r.amount_raw && held > 0 ? (varaNumber(r.amount_raw) / held) * 100 : null)
+  const ask = (r: typeof ongoing[number]) => r.treasury_share_pct ?? (r.amount_raw && held > 0 ? (varaNumber(r.amount_raw) / held) * 100 : null)
 
   return (
     <Shell wide={false}>
@@ -126,30 +128,34 @@ export function TreasuryPage() {
       <Figures cells={[
         { label: "Held by the treasury", value: free == null ? null : vara(free), unit: "VARA", why: t.account_read === "absent" ? "no account entry" : "the account read failed", sub: t.account ? <Ext className="hover:underline" href={varaExplorer.account(t.account)} title={t.account}>{short(t.account)}</Ext> : "account not recorded" },
         { label: "Approved, waiting", value: n(t.queued_approvals_count), sub: t.queued_approvals_raw == null ? "amount not in this capture" : `${vara(t.queued_approvals_raw)} VARA` },
-        { label: "Deciding now", value: n(t.deciding_asks_count), sub: t.deciding_asks_raw == null ? "asks not in this capture" : `asking ${vara(t.deciding_asks_raw)} VARA` },
-        { label: "Paid out", value: fallback ? null : vara(totalPaid.toString()), unit: "VARA", why: "spends are not in the capture's chain summary", sub: `${n(paid.length)} paid of ${t.spend_count == null ? "an unread number of" : n(t.spend_count)} spends · ${n(t.proposal_count)} proposals, all time` },
+        { label: "Deciding requests", value: fallback ? null : n(t.deciding_asks_count), why: "decision periods unavailable", sub: t.deciding_asks_raw == null ? undefined : `${vara(t.deciding_asks_raw)} VARA`, tip: "Only requests that have entered their decision period count toward this total." },
+        { label: "Paid out", value: fallback ? null : vara(totalPaid.toString()), unit: "VARA", why: "spends are not in the capture's chain summary", sub: fallback ? undefined : `${n(paid.length)} paid · ${n(t.proposal_count)} proposals, all time` },
       ]} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Panel id="balance" title="How the balance is spoken for" icon={Bank} controls={splitKnown && held > 0 ? <Segmented label="Drawing" value={split} onChange={setSplit} options={[["bar", "Bar"], ["ring", "Ring"]]} /> : undefined}
-          info="The treasury's free VARA split three ways: approved and waiting for payout, asked for in a referendum deciding now, and not asked for.">
+        <Panel id="balance" title="Balance and requests" icon={Bank} controls={splitKnown && held > 0 && !exceedsBalance ? <Segmented label="Drawing" value={split} onChange={setSplit} options={[["bar", "Bar"], ["ring", "Ring"]]} /> : undefined}
+          info="The balance after subtracting approved payouts and requests in their decision period. Earlier requests are excluded.">
           {!splitKnown ? <Unavailable what="The split of the balance" why="it needs the ask amounts, which this read does not hold" />
+            : exceedsBalance ? <RowBars rows={[{ key: "held", label: "Balance", value: held, color: "var(--aan-bone)" }, ...parts.slice(0, 2)]} format={v => `${n(v)} VARA`} />
             : split === "ring" && held > 0 ? <Ring parts={parts} total={held} />
             : <CompositionBar parts={parts} unit="VARA" height={14} legend="column" ariaLabel={parts.map((p) => `${p.label}: ${n(p.value)} VARA`).join(", ")} />}
         </Panel>
 
-        <Panel id="floor" title="On the floor" icon={Gavel} info="Approval is ayes against all votes cast; support is the turnout the track counts. Neither is drawn against a threshold, and a closing date assumes the chain keeps its current pace.">
-          {deciding.length === 0 ? <QuietState glyph="rosette">No referendum is deciding at block {n(t.finalized_block)}.</QuietState>
-            : <ul className="grid gap-px overflow-hidden rounded-sm border border-border bg-border">{deciding.map((r) => (
-              <li key={r.index} className="bg-card p-3 transition-colors hover:bg-secondary">
+        <Panel id="floor" title="Ongoing referenda" icon={Gavel} info="Approval is ayes against all votes cast; support is the turnout the track counts. Neither is drawn against a threshold, and a closing date assumes the chain keeps its current pace.">
+          {ongoing.length === 0 ? <QuietState glyph="rosette">No ongoing referendum at block {n(t.finalized_block)}.</QuietState>
+            : <ul className="divide-y divide-border">{ongoing.map((r) => (
+              <li key={r.index} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <Link to={`/referenda/${r.index}`} className="text-[15px] text-bone hover:underline"><span className="num font-mono text-bone-2">#{r.index}</span> {r.title ?? "Untitled"}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-2">· Subsquare title</span>}</Link>
-                  <span className="font-mono text-[12px] text-bone-2">{[r.track_name ?? (r.track_id != null ? `track ${r.track_id}` : null), r.deadline_estimate && `closes about ${fmtDay(r.deadline_estimate.slice(0, 10))}`].filter(Boolean).join(" · ")}</span>
+                  <Link to={`/referenda/${r.index}`} className="text-[15px] text-bone hover:underline">{r.title ? `#${r.index} ${r.title}` : `Referendum #${r.index}`}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-2">· Subsquare title</span>}</Link>
+                  <span className="font-mono text-[12px] text-bone-2">{[words(r.track_name) ?? (r.track_id != null ? `track ${r.track_id}` : null), r.deciding_since == null && r.state === "ongoing" ? "Awaiting decision period" : "Deciding", r.deadline_estimate && `closes about ${fmtDay(r.deadline_estimate.slice(0, 10))}`].filter(Boolean).join(" · ")}</span>
                 </div>
-                <div className="mt-2 grid gap-x-5 gap-y-2 sm:grid-cols-3">
+                {r.amount_raw != null && <div className="mt-2 flex flex-wrap items-baseline gap-x-2 font-mono text-[13px] text-bone-2">
+                  <span className="num text-bone">{vara(r.amount_raw)} VARA requested</span>
+                  {ask(r) != null && <span>{pctText(ask(r))} of balance</span>}
+                </div>}
+                <div className="mt-3 grid gap-x-5 gap-y-2 sm:grid-cols-2">
                   <Meter label="Approval" pct={r.approval_pct} />
                   <Meter label="Support" pct={r.support_pct} color="var(--series-3)" />
-                  <Meter label="Ask, of treasury" pct={ask(r)} color="var(--series-2)" value={r.amount_raw ? `${vara(r.amount_raw)} VARA` : undefined} />
                 </div>
               </li>
             ))}</ul>}
@@ -191,9 +197,9 @@ export function TreasuryPage() {
       <Section id="check" title="Check it yourself">
         <KV rows={[
           ["Read at", <>finalized block <Block b={t.finalized_block} /> · <Ext className="hover:underline" href={subscan.block(t.finalized_block)}>Subscan</Ext></>],
-          ["Evidence card", <a className="underline" href={`/v1/explorer/cards/treasury.png?capture=${CAPTURE_ID}`} target="_blank" rel="noopener">treasury card for this capture</a>],
-          ["Recompute", <a className="underline" href={explorerUrl("/download/inputs.tar.gz")}>input pack and frozen derivation</a>],
-          ["Corrections", <Link className="underline" to="/api#corrections">register a program ID or report a correction</Link>],
+          ["Evidence card", <a key="Evidence card" className="underline" href={`/v1/explorer/cards/treasury.png?capture=${CAPTURE_ID}`} target="_blank" rel="noopener">treasury card for this capture</a>],
+          ["Recompute", <a key="Recompute" className="underline" href={explorerUrl("/download/inputs.tar.gz")}>input pack and frozen derivation</a>],
+          ["Corrections", <Link key="Corrections" className="underline" to="/api#corrections">register a program ID or report a correction</Link>],
         ]} />
         <Limits items={t.limitations} />
       </Section>

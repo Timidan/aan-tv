@@ -1,6 +1,5 @@
-import { status } from "@/Shell"
 import { MatchBar } from "@/components/viz"
-import { D, DESTINATIONS, S, T, ageOf, fmtDateTime, fmtDay, n, plural, programs, storageCounts, vara, windowSums } from "@/lib/data"
+import { D, DESTINATIONS, S, T, ageOf, fmtDateTime, fmtDay, indexerStatus, n, plural, programs, storageCounts, vara, windowSums } from "@/lib/data"
 
 /* The landing's Data fold (a season timeline, then freshness, destinations and agreement)
    and the small drawings it is made of. Every figure reads the capture in derived.json. */
@@ -65,11 +64,11 @@ export function Destinations() {
 }
 
 export function Lag() {
-  const st = status()
+  const st = indexerStatus()
   return (
     <div className="font-mono text-[12px]">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="flex items-center gap-2 text-bone"><i className="status-dot" data-tone={st.tone} aria-hidden />{`indexer ${st.word} at capture${st.flags}`}</span>
+        <span className="text-bone">{`indexer ${st.word} at capture${st.flags}`}</span>
         <span className="text-bone-2">{n(H.lag)} of {n(H.maxLag)} blocks allowed</span>
       </div>
       <div className="mt-1.5"><Meter value={H.lag} max={H.maxLag} color="var(--aan-bone-3)" label={`indexer ${n(H.lag)} blocks behind the chain head, ${n(H.maxLag)} allowed`} /></div>

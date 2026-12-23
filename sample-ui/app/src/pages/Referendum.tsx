@@ -2,17 +2,15 @@ import { useState } from "react"
 import { Link, useParams } from "react-router"
 import { Bank, ClockCounterClockwise, Scales, Timer, UsersThree } from "@phosphor-icons/react"
 import { Crumb, Ext, PageMeta, Section, Shell, Unavailable } from "@/Shell"
-import { BlockAxis, Figures, HATCH, Meter, Panel, type AxisPoint } from "@/components/analytics"
+import { BlockAxis, Figures, HATCH, Meter, Panel, RowBars, type AxisPoint } from "@/components/analytics"
 import { ListSkeleton } from "@/components/skeleton"
 import { QuietState } from "@/components/quiet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import { CompositionBar } from "@/components/viz"
-import { stateWord } from "@/components/chain-strip"
 import { CAPTURE_ID } from "@/lib/api"
-import { fmtDay, n, vara, varaNumber } from "@/lib/data"
+import { fmtDay, n, vara, varaNumber, stateWord, words } from "@/lib/data"
 import { subsquare, varaExplorer } from "@/lib/vara"
-import { useReferendum } from "@/lib/treasury"
-import { Limits, STATUS_WORD, Who, pctText } from "@/pages/Treasury"
+import { pctText, STATUS_WORD, useReferendum } from "@/lib/treasury"
+import { Limits, Who } from "@/pages/Treasury"
 
 /** Ayes from the left, nays from the right, on one bar as wide as all votes cast. The two colours name the sides;
  *  neither is the colour of a result. */
@@ -43,7 +41,7 @@ export function ReferendumPage() {
   if (!data) return <Shell wide={false}><PageMeta title={`Referendum ${raw}`} noindex />{crumb}<div className="mt-6"><Unavailable what={`Referendum ${raw}`} why={error ?? "this capture holds no referendum with that number"} /></div></Shell>
 
   const r = data.referendum
-  const deciding = r.state === "ongoing" || r.state === "deciding"
+  const ongoing = r.state === "ongoing" || r.state === "deciding"
   const card = `/v1/explorer/cards/referendum/${r.index}.png?capture=${CAPTURE_ID}`
   const free = data.treasury_free_raw
   const h = r.requester_history
@@ -51,24 +49,24 @@ export function ReferendumPage() {
   const clock = ([
     r.submitted_block != null && { key: "submitted", at: r.submitted_block, label: "Submitted", tone: "muted" as const },
     r.deciding_since != null && { key: "deciding", at: r.deciding_since, label: "Deciding since" },
-    { key: "read", at: data.finalized_block, label: "This capture was read", tone: "proof" as const },
-    deciding && r.deadline_block != null && { key: "closes", at: r.deadline_block, label: "Closes", detail: r.deadline_estimate ? `about ${fmtDay(r.deadline_estimate.slice(0, 10), true)}` : undefined, tone: "signal" as const },
-    !deciding && r.decided_block != null && { key: "decided", at: r.decided_block, label: `Decided: ${stateWord(r.state)}` },
+    { key: "read", at: data.finalized_block, label: "Captured", tone: "proof" as const },
+    ongoing && r.deadline_block != null && { key: "closes", at: r.deadline_block, label: "Closes", detail: r.deadline_estimate ? `about ${fmtDay(r.deadline_estimate.slice(0, 10), true)}` : undefined, tone: "signal" as const },
+    !ongoing && r.decided_block != null && { key: "decided", at: r.decided_block, label: `Decided: ${stateWord(r.state)}` },
   ] as (AxisPoint | false | null)[]).filter((p): p is AxisPoint => !!p).sort((a, b) => a.at - b.at)
-  const elapsed = deciding && r.deciding_since != null && r.decision_period ? Math.max(0, Math.min(100, ((data.finalized_block - r.deciding_since) / r.decision_period) * 100)) : null
+  const elapsed = ongoing && r.deciding_since != null && r.decision_period ? Math.max(0, Math.min(100, ((data.finalized_block - r.deciding_since) / r.decision_period) * 100)) : null
   return (
     <Shell wide={false}>
       <PageMeta title={`Referendum ${r.index}`} description={r.title ?? `Vara OpenGov referendum ${r.index}`} canonical={`/referenda/${r.index}`} image={`${location.origin}${card}`} />
       {crumb}
       <header className="mt-3 border-b border-border pb-4">
         <div className="flex flex-wrap items-center gap-x-3 font-mono text-[12px] text-bone-2">
-          <span className="text-bone">{stateWord(r.state)}</span>
-          <span>{r.track_name ?? (r.track_id != null ? `track ${r.track_id}` : "track not recorded")}</span>
+          <span className="text-bone">{ongoing && r.deciding_since != null ? "deciding" : stateWord(r.state)}</span>
+          <span>{words(r.track_name) ?? (r.track_id != null ? `track ${r.track_id}` : "track not recorded")}</span>
           <span>read at block {n(data.finalized_block)}</span>
         </div>
         <h1 className="mt-2 font-display text-[clamp(44px,7vw,72px)] leading-[0.9] text-bone">Referendum {r.index}</h1>
-        <p className="mt-3 max-w-[72ch] text-[17px] leading-relaxed text-bone">{r.title ?? "No title recorded."}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-3">· title from Subsquare, not the chain</span>}</p>
-        <p className="mt-2 flex flex-wrap gap-x-4 font-mono text-[12px]"><Ext className="hover:underline" href={varaExplorer.referendum(r.index)}>Vara explorer</Ext><Ext className="text-bone-2 hover:underline" href={subsquare.referendum(r.index)}>Subsquare</Ext>{data.spend && <Link className="text-bone-2 hover:underline" to={`/grants/${data.spend.id}`}>Spend record · {STATUS_WORD[data.spend.status]}</Link>}</p>
+        {r.title && <p className="mt-3 max-w-[72ch] text-[17px] leading-relaxed text-bone">{r.title}{r.title_source && <span className="ml-1 font-mono text-[11px] text-bone-3">· Subsquare title</span>}</p>}
+        <p className="mt-2 flex flex-wrap gap-x-4 font-mono text-[12px]"><Ext className="hover:underline" href={varaExplorer.referendum(r.index)}>Vara explorer</Ext><Ext className="text-bone-2 hover:underline" href={subsquare.referendum(r.index)}>Subsquare</Ext>{data.spend && <Link className="text-bone-2 hover:underline" to={`/grants/${data.spend.id}`}>Spend record{data.spend.status !== "unknown" && ` · ${STATUS_WORD[data.spend.status]}`}</Link>}</p>
         {fallback && <div className="mt-3"><Unavailable what="The referendum route" why="it did not answer; this page comes from the capture's chain summary, which holds no amount, deadline, requester history or votes" /></div>}
       </header>
 
@@ -76,7 +74,7 @@ export function ReferendumPage() {
         { label: "Amount asked", value: r.amount_raw == null ? null : vara(r.amount_raw), unit: "VARA", why: "no amount is recorded", sub: r.treasury_share_pct != null ? `${pctText(r.treasury_share_pct)} of the treasury` : undefined },
         { label: "Beneficiary", value: r.beneficiary ? <span className="font-mono text-[15px]"><Who id={r.beneficiary} /></span> : null, why: "not recorded" },
         { label: "Proposer", value: r.proposer ? <span className="font-mono text-[15px]"><Who id={r.proposer} /></span> : null, why: "not recorded" },
-        { label: deciding ? "Closes" : "Decided at block", value: deciding ? (r.deadline_estimate ? fmtDay(r.deadline_estimate.slice(0, 10)) : r.deadline_block != null ? n(r.deadline_block) : null) : r.decided_block != null ? n(r.decided_block) : null, why: "not recorded", sub: deciding && r.deadline_block != null ? `about, at block ${n(r.deadline_block)}` : undefined, tip: deciding ? "The date is an estimate from the closing block and assumes the chain keeps its current pace." : undefined },
+        { label: ongoing ? "Closes" : "Decided at block", value: ongoing ? (r.deadline_estimate ? fmtDay(r.deadline_estimate.slice(0, 10)) : r.deadline_block != null ? n(r.deadline_block) : null) : r.decided_block != null ? n(r.decided_block) : null, why: "not recorded", sub: ongoing && r.deadline_block != null ? `about, at block ${n(r.deadline_block)}` : undefined, tip: ongoing ? "The date is an estimate from the closing block and assumes the chain keeps its current pace." : undefined },
       ]} />
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -88,18 +86,21 @@ export function ReferendumPage() {
           </div>
         </Panel>
 
-        <Panel title="The clock" icon={Timer} info="Block numbers from the chain's own record of the referendum, with the block this capture was read at. The inked stretch is the part of the decision period already behind that block.">
+        <Panel title="Decision timeline" icon={Timer} info="Block numbers from the chain's own record of the referendum, with the block this capture was read at. The inked stretch is the part of the decision period already behind that block.">
           {clock.length < 2 ? <Unavailable what="The decision timeline" why="fewer than two of its blocks are recorded in this capture" /> : <>
             {elapsed != null && <div className="mb-3 flex flex-wrap items-baseline gap-x-3"><span className="num font-display text-[28px] leading-none text-bone">{elapsed.toFixed(0)}%</span><span className="font-mono text-[12px] text-bone-2">of the decision period elapsed · {n(r.decision_period!)} blocks in all</span></div>}
-            <BlockAxis label="Referendum blocks" points={clock} format={(b) => `block ${n(b)}`} fill={deciding && r.deciding_since != null ? { from: r.deciding_since, to: data.finalized_block } : undefined} />
+            <BlockAxis label="Referendum blocks" points={clock} format={(b) => `block ${n(b)}`} fill={ongoing && r.deciding_since != null ? { from: r.deciding_since, to: data.finalized_block } : undefined} />
           </>}
         </Panel>
 
-        <Panel title="Share of the treasury" icon={Bank}>
-          {r.amount_raw && free
-            ? <CompositionBar parts={[{ key: "ask", label: "This ask", color: "var(--series-2)", value: varaNumber(r.amount_raw) }, { key: "rest", label: "Rest of the treasury", color: "var(--grid)", value: Math.max(0, varaNumber(free) - varaNumber(r.amount_raw)) }]} unit="VARA" height={14} legend="column" ariaLabel={`This ask is ${pctText(r.treasury_share_pct)} of the treasury's ${vara(free)} VARA`} />
-            : <Unavailable what="Share of the treasury" why={r.amount_raw ? "the treasury balance was not read" : "no amount is recorded for this referendum"} />}
-          {r.treasury_share_pct != null && <p className="mt-2 font-mono text-[12px] text-bone-2">{pctText(r.treasury_share_pct)} of {vara(free)} VARA held at block {n(data.finalized_block)}</p>}
+        <Panel title="Request and balance" icon={Bank}>
+          {r.amount_raw != null && free != null
+            ? <RowBars rows={[
+              { key: "request", label: "Requested", value: varaNumber(r.amount_raw), color: "var(--series-2)" },
+              { key: "balance", label: "Treasury balance", value: varaNumber(free) },
+            ]} format={v => `${n(v)} VARA`} />
+            : <Unavailable what="Treasury comparison" why={r.amount_raw != null ? "the balance was not read" : "no amount is recorded for this referendum"} />}
+          {r.treasury_share_pct != null && <p className="mt-3 font-mono text-[12px] text-bone-2">{pctText(r.treasury_share_pct)} of the balance at block {n(data.finalized_block)}</p>}
         </Panel>
 
         <Panel title="Who voted" icon={UsersThree} info="How much of the aye vote came from the three largest voters. It describes the tally; it says nothing about the voters.">
@@ -112,7 +113,7 @@ export function ReferendumPage() {
         </Panel>
       </div>
 
-      <div className="mt-4"><Panel title="What the requester asked before" icon={ClockCounterClockwise}>
+      <div className="mt-4"><Panel title="Requester history" icon={ClockCounterClockwise}>
         {fallback ? <Unavailable what="Requester history" why="it is not in the capture's chain summary" />
           : h.prior_referenda === 0 ? <QuietState glyph="rosette">No earlier referendum by this requester is recorded.</QuietState>
           : <>

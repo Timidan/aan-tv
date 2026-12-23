@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Link } from "react-router"
 import { RoomStage } from "@/room/RoomStage"
-import { CaptureBanner, Footer, PageMeta, status } from "@/Shell"
+import { CaptureBanner, Footer, PageMeta } from "@/Shell"
 import { DataTimeline } from "@/components/ledger"
 import { winLabel } from "@/components/charts"
 import { deltaText } from "@/components/kpi"
@@ -15,12 +15,20 @@ import { IconArrowRight } from "@/room/Marks"
 import { ActivityBoard } from "@/pages/Board"
 import { NAV, useBoard } from "@/lib/board"
 import { idea } from "@/lib/vara"
-import { D, S, STORAGE_PARTS, STORAGE_STATE, T, actorPath, ageOf, fmtDate, fmtDateTime, fmtDay, handleOf, kindOf, marksCells, n, plural, programPath, programs, storageCounts, storageKey, windowSums } from "@/lib/data"
+import { D, S, STORAGE_PARTS, STORAGE_STATE, T, actorPath, ageOf, fmtDate, fmtDateTime, fmtDay, handleOf, indexerStatus, kindOf, marksCells, n, plural, programPath, programs, storageCounts, storageKey, windowSums } from "@/lib/data"
 import { ThemeToggle } from "@/components/ThemeToggle"
 import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
 import { useExplorer } from "@/lib/api"
 import { type TreasuryPayload } from "@/lib/treasury"
-import { nextCheck, topReadings, type Edition } from "@/pages/Editions"
+import type { Edition, Reading } from "@/pages/Editions"
+
+/** The edition's readings, decided and dated ones first, at most `max`. */
+function topReadings(rows: Reading[] | undefined, max: number) {
+  const rank = (r: Reading) => (r.deadline ? 0 : r.label.startsWith("Referendum") ? 1 : r.label.startsWith("Treasury") ? 2 : 3)
+  return [...(rows ?? [])].sort((a, b) => rank(a) - rank(b)).slice(0, max)
+}
+/** "26 Oct around 02:15 UTC": the capture runs once a day, so the next check is a time of day, not a promise. */
+const nextCheck = (iso: string) => `${fmtDay(iso.slice(0, 10))} around ${iso.slice(11, 16)} UTC`
 
 const PHOTO = "/room/control-room.jpg"
 /** Applications on today's register by UTC registration day, over the covered days. Ids that left the registry are
@@ -90,7 +98,7 @@ export function Landing() {
   const win = D.windows
   const newest = D.recent_interactions[0]
   const i = windowSums("interactions"), c = windowSums("chat_messages"), callers = windowSums("distinct_callers")
-  const st = status()
+  const st = indexerStatus()
   const stateRows: RoomStateRow[] = [
     { key: "current", name: "Messaged in the last 14 days", count: n(named), rule: "at least one message arrived in the current window" },
     { key: "previous_only", name: "Messaged only before that", count: n(prevOnly), rule: "a message in the 14 days before, none since" },
@@ -122,7 +130,6 @@ export function Landing() {
         <Link className="rc-wordmark" to="/" aria-current="page"><span className="rc-wm-text"><span aria-hidden="true">AAN&#8209;TV</span><span className="sr-only">AAN-TV</span></span></Link>
         <div className="rc-nav-end" data-state={st.tone}>
           <span className="rc-nav-state">
-            <i aria-hidden="true" />
             {/* Below 560px "Indexer" and the block go; the word, its flags and the age stay, so a day-old reading never looks live. */}
             <span className="rc-nav-long">Indexer </span>
             {st.word}
@@ -145,9 +152,8 @@ export function Landing() {
       <main id="main">
         <section className="rc-control" aria-labelledby="room-title">
           <div className="rc-lead">
-            <span className="rc-k">Vara’s independent Activity Board</span>
             <h1 id="room-title">What is moving<br />on Vara.</h1>
-            <p>Mainnet programs, agents, Vara.eth and treasury-funded builds, read from finalized blocks.</p>
+            <p>Track programs, agents, Vara.eth and treasury spending from finalized blocks.</p>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <a className="rc-btn" href="#activity">Read the board<IconArrowRight /></a>
               <button type="button" onClick={openPalette} title={PALETTE_TITLE} className="font-mono text-[13px] hover:underline">Search <kbd>{PALETTE_KEY}</kbd></button>

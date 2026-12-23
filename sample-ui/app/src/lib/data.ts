@@ -257,6 +257,8 @@ export const words = (s: string | null | undefined) => {
   const t = s.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase()
   return t.charAt(0).toUpperCase() + t.slice(1)
 }
+/** Preserve the chain's "ongoing" state even before the decision period starts. */
+export const stateWord = (state: string | null) => words(state)?.toLowerCase() ?? "not recorded"
 /** Appended to every tip that explains a message count. */
 export const LOWER_BOUND = " Captured rows only: self-calls and pairs the indexer does not classify are dropped upstream, so this is a lower bound."
 export const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`
@@ -274,6 +276,21 @@ export const ageOf = (iso: string | null | undefined) => {
   if (min < 48 * 60) return `${Math.floor(min / 60)} h ago`
   return `${Math.floor(min / 1440)} d ago`
 }
+const DAY = 86400000
+/** Health is a boolean captured with the rest of the evidence, not a live probe: say so, and
+ * separate a healthy capture, stale evidence, an indexer behind the chain, and an unhealthy read.
+ * The header and the footer both print from this, so they always agree. */
+export function indexerStatus() {
+  const h = D.sources.health
+  const at = h?.fetched_at ?? D.capture?.health_fetched_at
+  const t = at ? Date.parse(at) : NaN
+  const stale = Number.isFinite(t) && Date.now() - t >= DAY
+  const behind = !!h && h.lag > h.maxLag
+  if (!h) return { tone: "unknown", word: "health read unavailable", flags: "", age: "" }
+  if (!h.ok) return { tone: "critical", word: "unhealthy", flags: "", age: ageOf(at) }
+  return { tone: stale || behind ? "warning" : "good", word: "healthy", flags: `${stale ? "\u00a0· stale" : ""}${behind ? "\u00a0· behind chain head" : ""}`, age: ageOf(at) }
+}
+
 /** "captured 9 Sep 2026 16:14 UTC · 12 h ago" for the observation boundary. */
 export const captureLine = (iso: string = D.capture?.boundary) =>
   `captured ${iso ? iso.slice(0, 16).replace("T", " ") + " UTC" : "time unavailable"} · ${ageOf(iso)}`

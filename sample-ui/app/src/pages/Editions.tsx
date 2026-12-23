@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Link, useNavigate } from "react-router"
 import { Bank, CalendarBlank, ChartBar, Cube, Hourglass, Robot } from "@phosphor-icons/react"
 import { Bar, BarChart, CartesianGrid, Cell, XAxis, YAxis } from "recharts"
-import { Crumb, Ext, PageMeta, Shell, Unavailable } from "@/Shell"
+import { Ext, PageMeta, Shell, Unavailable } from "@/Shell"
 import { DayBars, Figures, Panel, RowBars, Segmented, type Figure } from "@/components/analytics"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { ListSkeleton, Skel } from "@/components/skeleton"
@@ -11,9 +11,9 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CompositionBar, Info, Row, TICK, dateRef } from "@/components/viz"
 import { CAPTURE_ID, explorerUrl, useExplorer, useJson } from "@/lib/api"
-import { Letters } from "@/components/motion"
+import { deltaText } from "@/components/kpi"
 import { Bars } from "@/pages/detail"
-import { S, fmtDay, kindOf, n, plural, programPath } from "@/lib/data"
+import { S, STORAGE_PARTS, W, fmtDay, kindOf, n, plural, programPath, programs, storageCounts } from "@/lib/data"
 import { subscan, varaExplorer } from "@/lib/vara"
 
 /* The daily edition. One per accepted capture, published the morning after the day it reports: what the record holds
@@ -61,20 +61,13 @@ const CALLS = [["treasury", "Treasury and OpenGov", "/treasury", Bank], ["chain"
 
 const span = (g: Gap) => `${fmtDay(g.from)} to ${fmtDay(g.to)}`
 /** The current gap against the season's earlier ones, by their dates: the day counts stay in the lede, measured one way. */
-export function silenceContext(s: NonNullable<Edition["silence"]>) {
+function silenceContext(s: NonNullable<Edition["silence"]>) {
   const longer = s.earlier.slice(0, s.rank - 1)
   if (!longer.length) return "No gap this season has run longer."
   if (longer.length === 1) return `Only one gap this season ran longer, ${span(longer[0]!)}, and it ended with new messages.`
   return `${n(longer.length)} gaps this season ran longer, the longest ${span(longer[0]!)}; each ended with new messages.`
 }
-/** The edition's readings, decided and dated ones first, at most `max`. */
-export function topReadings(rows: Reading[] | undefined, max: number) {
-  const rank = (r: Reading) => (r.deadline ? 0 : r.label.startsWith("Referendum") ? 1 : r.label.startsWith("Treasury") ? 2 : 3)
-  return [...(rows ?? [])].sort((a, b) => rank(a) - rank(b)).slice(0, max)
-}
-export const readingDetail = (r: Reading) => [r.value, r.change, r.deadline && `decision closes about ${fmtDay(r.deadline.slice(0, 10))}`].filter(Boolean).join(" · ")
-/** "26 Oct around 02:15 UTC": the capture runs once a day, so the next check is a time of day, not a promise. */
-export const nextCheck = (iso: string) => `${fmtDay(iso.slice(0, 10))} around ${iso.slice(11, 16)} UTC`
+const readingDetail = (r: Reading) => [r.value, r.change, r.deadline && `decision closes about ${fmtDay(r.deadline.slice(0, 10))}`].filter(Boolean).join(" · ")
 type Editions = { items: { capture_id: string; number: number; day: string; title: string; captured_at: string }[] }
 const stamp = (iso: string) => `${fmtDay(iso.slice(0, 10), true)} ${iso.slice(11, 16)} UTC`
 const li = "flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5 text-[14px]"
@@ -102,15 +95,15 @@ function EditionStrip({ items, loading, error }: { items: Editions["items"]; loa
   useEffect(() => { current.current?.scrollIntoView({ inline: "center", block: "nearest" }) }, [items.length])
   if (loading) return <Skel className="mt-3 h-9 w-full" />
   if (error) return <div className="mt-3"><Unavailable what="The list of editions" why={error} /></div>
-  if (!items.length) return null
+  if (items.length <= 1) return null
   return (
-    <nav id="earlier" aria-label="Editions" className="mt-3 flex items-stretch gap-2 border-y border-border py-1.5">
+    <nav id="earlier" aria-label="Editions" className="mt-2 flex items-stretch gap-2 border-b border-border py-1.5">
       <span className="label flex shrink-0 items-center gap-1.5"><CalendarBlank size={14} weight="light" aria-hidden />{plural(items.length, "edition")}</span>
       <ol className="no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
         {items.map((c) => {
           const on = c.capture_id === CAPTURE_ID
           const body = <><span className="num opacity-70">{n(c.number)}</span>{fmtDay(c.day)}</>
-          const cls = "flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2 font-mono text-[12px]"
+          const cls = "flex h-9 sm:h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[2px] border px-2 font-mono text-[12px]"
           return <li key={c.capture_id}>
             {on ? <a ref={current} aria-current="page" href={`/editions?capture=${c.capture_id}`} title={c.title} className={`${cls} border-bone bg-bone text-background`}>{body}</a>
               : <a href={`/editions?capture=${c.capture_id}`} title={c.title} className={`${cls} border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone`}>{body}</a>}
@@ -122,43 +115,44 @@ function EditionStrip({ items, loading, error }: { items: Editions["items"]; loa
 }
 
 type Mode = "day" | "14d" | "season"
-const MODES = [["day", "Day, by hour"], ["14d", "14 days"], ["season", "Season"]] as const
+const MODES = [["day", "Hourly"], ["14d", "14 days"], ["season", "Season"]] as const
 const AXIS = { tickLine: false, tick: TICK } as const
 
 /** The day's messages hour by hour, or the day placed in the 14 days and the season around it. */
 function Activity({ e }: { e: Edition }) {
   const navigate = useNavigate()
-  const [mode, setMode] = useState<Mode>(e.hours ? "day" : "14d")
+  const [mode, setMode] = useState<Mode>(e.hours?.some(Boolean) ? "day" : "season")
   const at = S.findIndex((r) => r.date === e.day)
-  const days = mode === "season" ? S : at < 0 ? S.slice(-14) : S.slice(Math.max(0, at - 13), at + 1)
+  const days = mode === "season" ? S : at < 0 ? [] : S.slice(Math.max(0, at - 13), at + 1)
   const hours = e.hours ?? []
   const total = mode === "day" ? hours.reduce((a, v) => a + v, 0) : days.reduce((a, r) => a + r.interactions, 0)
   const peak = Math.max(0, ...hours), peakAt = hours.indexOf(peak)
   const data = mode === "day" ? hours.map((v, h) => ({ x: hh(h), v, partial: false })) : days.map((r) => ({ x: r.date, v: r.interactions, partial: r.partial }))
   return (
     <Panel title="Messages" icon={ChartBar} controls={<Segmented label="Chart range" value={mode} onChange={setMode} options={MODES} />}
-      info={<>Messages the indexer recorded between registered agents and programs, in UTC. By hour for the edition's day; by day for the 14 days up to it and for the season, with the edition's day marked. A lighter bar is a partial day. A day or hour without a bar is a recorded zero.</>}>
-      {mode === "day" && !e.hours ? <Unavailable what="Messages through the day" why="the day's summary was not stored with this edition" /> : <>
+      info={<>All indexed messages, including those to the coordination program. Hourly and 14-day views end on the edition date. The season includes the partial capture day, shown lighter. A short bar marks even one message. Select a date to open its records.</>}>
+      {mode === "day" && !e.hours ? <Unavailable what="Messages through the day" why="the day's summary was not stored with this edition" /> : !data.length ? <Unavailable what="Daily messages" why="no daily readings for this period" /> : <>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <span className="num font-display text-[28px] leading-none text-bone">{n(total)}</span>
           <span className="font-mono text-[12px] text-bone-2">{mode === "day" ? `on ${fmtDay(e.day, true)}${peak > 0 ? ` · busiest hour ${hour(peakAt)}, ${n(peak)}` : ""}` : `${fmtDay(days[0]!.date)} to ${fmtDay(days.at(-1)!.date, true)}`}</span>
         </div>
-        <ChartContainer config={{ v: { label: "Messages", color: "var(--series-1)" } }} className={`mt-2 h-[200px] w-full ${mode === "day" ? "" : "cursor-pointer"}`}>
-          <BarChart data={data} margin={{ left: 0, right: 8, top: 20, bottom: 0 }} onClick={(s) => { if (mode !== "day" && s.activeLabel) navigate(`/interactions?kind=interaction&day=${s.activeLabel}#search`) }}>
+        <ChartContainer config={{ v: { label: "Messages", color: "var(--series-1)" } }} className={`mt-2 h-[180px] w-full sm:h-[204px] ${mode === "day" ? "" : "cursor-pointer"}`}>
+          {/* Let the pointer position update in the same frame as a fast tap or click. */}
+          <BarChart data={data} throttledEvents="all" barCategoryGap={mode === "season" ? 0 : "16%"} margin={{ left: 0, right: 8, top: 20, bottom: 0 }} onClick={(s) => { if (mode !== "day" && s.activeLabel) navigate(`/interactions?kind=interaction&day=${s.activeLabel}#search`) }}>
             <CartesianGrid vertical={false} stroke="var(--grid)" strokeDasharray="3 3" />
             <XAxis dataKey="x" {...AXIS} axisLine={{ stroke: "var(--axis)" }} minTickGap={mode === "day" ? 12 : 40} interval={mode === "day" ? 2 : "preserveStartEnd"} tickFormatter={(v) => (mode === "day" ? String(v) : fmtDay(String(v)))} />
-            <YAxis width={36} allowDecimals={false} domain={total ? [0, "auto"] : [0, 1]} {...AXIS} axisLine={false} tickFormatter={(v) => n(v)} />
+            <YAxis width={46} allowDecimals={false} domain={total ? [0, "auto"] : [0, 1]} {...AXIS} axisLine={false} tickFormatter={(v) => n(v)} />
             <ChartTooltip isAnimationActive={false} cursor={{ fill: "var(--grid)", fillOpacity: 0.6 }} content={
               <ChartTooltipContent labelFormatter={(v) => (mode === "day" ? `${hour(Number(v))} UTC` : fmtDay(String(v), true))} formatter={(v, _n, item) => (
                 <div className="grid w-full gap-0.5">
                   <Row color="var(--series-1)" name="Messages" value={n(Number(v))} />
                   {(item?.payload as { partial?: boolean } | undefined)?.partial && <div className="font-mono text-[11px] text-bone-2">partial day</div>}
-                  {mode !== "day" && <div className="font-mono text-[11px] text-bone-2">Click to open this day's records</div>}
+                  {mode !== "day" && <div className="font-mono text-[11px] text-bone-2">Open daily records</div>}
                 </div>
               )} />
             } />
-            <Bar dataKey="v" isAnimationActive={false}>{data.map((r) => <Cell key={r.x} fill="var(--series-1)" fillOpacity={r.partial ? 0.4 : mode === "day" && r.v === peak && peak > 0 ? 1 : mode === "day" ? 0.7 : 1} />)}</Bar>
-            {mode !== "day" && at >= 0 && dateRef({ x1: e.day, label: "this edition" })}
+            <Bar dataKey="v" minPointSize={v => v && v > 0 ? 3 : 0} isAnimationActive={false}>{data.map((r) => <Cell key={r.x} fill="var(--series-1)" fillOpacity={r.partial ? 0.4 : mode === "day" && r.v === peak && peak > 0 ? 1 : mode === "day" ? 0.7 : 1} />)}</Bar>
+            {mode !== "day" && at >= 0 && dateRef({ x1: e.day, label: fmtDay(e.day) })}
           </BarChart>
         </ChartContainer>
         {total === 0 && <div className="mt-1 font-mono text-[12px] text-bone-2">{mode === "day" ? "No messages that day." : "No messages in these days."}</div>}
@@ -173,15 +167,19 @@ function Quiet({ e }: { e: Edition }) {
   const s = e.silence, w = e.wake
   if (s) {
     const rows = [...s.earlier.map((g) => ({ key: `${g.from}-${g.to}`, label: span(g), value: g.days, color: "var(--aan-bone-3)", emphasis: false, tip: <>{fmtDay(g.from, true)} → {fmtDay(g.to, true)} · {plural(g.days, "day")} · ended with new messages</> })),
-      { key: "now", label: `Since ${fmtDay(s.since)}, still running`, value: s.days, color: "var(--series-1)", emphasis: true, tip: <>From {fmtDay(s.since, true)} to this capture · {plural(s.days, "day")} with no message</> }]
+      { key: "now", label: `Since ${fmtDay(s.since)}`, value: s.days, color: "var(--series-1)", emphasis: true, tip: <>From {fmtDay(s.since, true)} to this capture · {plural(s.days, "day")} with no message</> }]
       .sort((a, b) => b.value - a.value || Number(a.emphasis) - Number(b.emphasis))
     return (
-      <Panel title="Days without a message" icon={Hourglass} info={<>Whole UTC days with no message between registered agents and programs, counted the same way for the gap running now and for the gaps that ended earlier this season. The capture's partial day never adds one. The bars share one scale; the earlier gaps drawn are the season's longest.</>}>
+      <Panel title="Gaps between messages" icon={Hourglass} info="Whole UTC days without an indexed message. The current gap is compared with the longest earlier gaps this season. The partial capture day is excluded.">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="num font-display text-[28px] leading-none text-bone">{n(s.days)}</span>
-          <span className="font-mono text-[12px] text-bone-2">days, since {fmtDay(s.since, true)} · {s.rank === 1 ? "no gap this season ran longer" : `${plural(s.rank - 1, "gap")} this season ran longer`} · {plural(s.of - 1, "earlier gap")}</span>
+          <span className="num font-display text-[28px] leading-none text-bone">{plural(s.days, "day")}</span>
+          <span className="font-mono text-[12px] text-bone-2">since {fmtDay(s.since, true)} · {plural(s.of - 1, "earlier gap")}</span>
         </div>
         <div className="mt-4"><RowBars rows={rows} format={(v) => `${n(v)} d`} /></div>
+        {w && <Link to={w.href} className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-border pt-3 text-[14px] hover:underline">
+          <span className="font-mono text-[12px] text-bone-2">{fmtDay(w.ts.slice(0,10))} · after {plural(w.days, "day")}</span>
+          <span className="break-words">{w.sender.handle} → {w.program?.handle ?? "a program"}</span>
+        </Link>}
       </Panel>
     )
   }
@@ -204,7 +202,7 @@ function Quiet({ e }: { e: Edition }) {
   )
 }
 
-const TABS = [["day", "Programs and recipients"], ["since", "Since the previous edition"], ["readings", "Readings and archive"], ["proof", "Provenance"]] as const
+const TABS = [["day", "Day"], ["since", "Changes"], ["readings", "Archive"], ["proof", "Provenance"]] as const
 
 export function EditionsPage() {
   const edition = useExplorer<Edition>("/edition")
@@ -214,35 +212,33 @@ export function EditionsPage() {
   const since = e?.since ?? null
 
   const figures = (e: Edition): Figure[] => {
-    const calls = callsOf(e)
-    const withCall = CALLS.filter(([key]) => calls[key].length > 0)
     const dayRow = S.find((r) => r.date === e.day)
     const messages = e.hours ? e.hours.reduce((a, v) => a + v, 0) : dayRow?.interactions ?? null
+    const storageRead = programs.length - storageCounts.failed
     return [
-      { label: "Edition", value: n(e.number), sub: `capture of ${stamp(e.captured_at)}` },
-      { label: "Finalized block", value: n(e.state.finalized_block), to: `/chain?block=${e.state.finalized_block}`, sub: `coverage to ${stamp(e.state.coverage_end)}` },
-      { label: "Messages on the day", value: messages == null ? null : n(messages), why: "the day's summary was not stored", sub: fmtDay(e.day, true), to: records("interaction"), viz: e.hours && <DayBars values={e.hours} labels={HOURS} color="var(--series-1)" height={24} /> },
-      e.wake ? { label: "Days of silence ended", value: n(e.wake.days), to: e.wake.href, sub: `${e.wake.sender.handle} to ${e.wake.program?.handle ?? "a program"}` }
-        : { label: "Days without a message", value: e.silence ? n(e.silence.days) : e.silence === null ? "None" : null, why: "not stored with this edition", sub: e.silence ? `since ${fmtDay(e.silence.since)}` : "messages on the latest day" },
-      { label: "Sections with news", value: `${withCall.length} of ${CALLS.length}`, sub: withCall.length ? withCall.map(([, title]) => title).join(" · ") : "nothing moved since the previous check" },
-      { label: "Next check, about", value: e.check ? e.check.next_check_at.slice(11, 16) : null, unit: "UTC", why: "not stored with this edition", sub: e.check && `${fmtDay(e.check.next_check_at.slice(0, 10))} · checked ${stamp(e.check.checked_at)}`, tip: "The capture runs once a day, so the next check is a time of day, not a promise." },
+      { label: `Messages · ${fmtDay(e.day)}`, value: messages == null ? null : n(messages), why: "daily summary unavailable", to: records("interaction"), viz: e.hours && <DayBars values={e.hours} labels={HOURS} color="var(--series-1)" height={20} /> },
+      { label: "Messages · 14 days", value: n(W.current.interactions), sub: deltaText(W.current.interactions, W.previous.interactions), to: "/interactions?kind=interaction&period=current", tip: "The 14 days up to capture compared with the preceding 14 days, including messages to the coordination program." },
+      { label: "Active in storage", value: storageRead ? n(storageCounts.active) : null, unit: `of ${n(storageRead)} programs`, to: "/programs", why: "no program storage reads", tip: "Registered programs with active storage at the finalized block. This is independent of message activity.", viz: <CompositionBar parts={STORAGE_PARTS} unit="programs" legend="none" height={6} ariaLabel={STORAGE_PARTS.map(p => `${p.value} ${p.label}`).join(", ")} /> },
+      { label: "Finalized block", value: <Ext href={varaExplorer.block(e.state.finalized_block)}>{n(e.state.finalized_block)}</Ext>, sub: <Link className="hover:underline" to="/chain#readings">Chain evidence →</Link> },
     ]
   }
 
   return (
     <Shell wide={false}>
       <PageMeta title={e ? `Edition · ${fmtDay(e.day, true)}` : "Edition"} canonical="/editions" image={`${location.origin}/v1/explorer/cards/edition.png?capture=${CAPTURE_ID}`} />
-      <Crumb items={[["AAN-TV", "/"], "Editions", e ? fmtDay(e.day, true) : "this edition"]} />
       <EditionStrip items={editions.data?.items ?? []} loading={editions.loading} error={editions.error} />
 
       {edition.loading ? <div className="mt-4 grid gap-3"><Skel className="h-12 w-3/4" /><Skel className="h-24 w-full" /><ListSkeleton rows={3} /></div>
         : !e ? <div className="mt-6"><Unavailable what="This edition" why={edition.error ?? "it was not returned"} /></div>
         : <>
-          <header className="mt-4">
-            <h1 className="font-display text-[clamp(36px,5vw,56px)] leading-[0.92] text-bone"><Letters text={e.title} /></h1>
-            <div className="mt-2 flex items-start gap-1">
-              <p className="max-w-[80ch] text-[16px] leading-relaxed text-bone">{e.lede}</p>
-              <Info label="An edition">One edition per accepted capture, published the morning after the day it reports. It is written once, when its capture is accepted, and never edited; corrections are published as dated notes. Method {e.method}.</Info>
+          <header className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+            <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-[clamp(36px,5vw,56px)] leading-[0.95] text-bone">
+              {e.title}
+              <span className="inline-flex items-center font-mono text-[13px] text-bone-2">Edition #{n(e.number)}<Info label="An edition">One frozen record per accepted capture. The edition covers the preceding UTC day. Method {e.method}.</Info></span>
+            </h1>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12px] text-bone-2 sm:block sm:text-right">
+              <div>Captured {stamp(e.captured_at)}</div>
+              {e.check && <div>Next check ~{fmtDay(e.check.next_check_at.slice(0,10))} {e.check.next_check_at.slice(11,16)} UTC</div>}
             </div>
           </header>
 
@@ -253,27 +249,30 @@ export function EditionsPage() {
             <Quiet e={e} />
           </div>
 
-          <div className="mt-4 grid gap-px overflow-hidden rounded-sm border border-border bg-border lg:grid-cols-3">
+          <div className="mt-4 divide-y divide-border border-y border-border lg:grid lg:grid-cols-3 lg:divide-x lg:divide-y-0">
             {CALLS.map(([key, title, to, Icon]) => {
               const rows = callsOf(e)[key]
-              return <section key={key} aria-labelledby={`call-${key}`} className="group min-w-0 bg-card p-4 transition-colors hover:bg-secondary">
+              return <section key={key} aria-labelledby={`call-${key}`} className="min-w-0 py-3 lg:px-4 lg:first:pl-0 lg:last:pr-0">
                 <h2 id={`call-${key}`} className="flex items-center gap-2 text-[18px] text-bone">
                   <Icon size={18} weight="light" className="shrink-0 text-bone-3" aria-hidden />
                   <Link className="hover:underline" to={to}>{title}</Link>
-                  <span className="num ml-auto font-mono text-[12px] text-bone-2">{rows.length ? plural(rows.length, "item") : "quiet"}</span>
                 </h2>
                 {rows.length ? <Lines rows={rows} /> : <div className="mt-2"><QuietState glyph="rosette">{e.calls ? "nothing moved since the previous check" : "no call was stored with this edition"}</QuietState></div>}
               </section>
             })}
           </div>
 
-          <Tabs defaultValue="day" className="mt-6 gap-0">
+          <details className="mt-3">
+            <summary className="w-fit cursor-pointer font-mono text-[13px] text-bone-2 hover:text-bone">Full edition text</summary>
+            <p className="mt-2 max-w-[72ch] text-[15px] leading-relaxed text-bone">{e.lede}</p>
+          </details>
+          <Tabs defaultValue="day" className="mt-5 gap-0">
             <TabsList className="h-auto max-w-full flex-wrap justify-start rounded-md bg-secondary p-0.5 group-data-[orientation=horizontal]/tabs:h-auto">
-              {TABS.map(([k, l]) => <TabsTrigger key={k} value={k} className="h-7 flex-none px-2.5 font-mono text-[12px] data-[state=active]:bg-card">{l}</TabsTrigger>)}
+              {TABS.map(([k, l]) => <TabsTrigger key={k} value={k} className="h-9 flex-none px-1.5 font-mono text-[12px] data-[state=active]:bg-card sm:h-8 sm:px-3">{l}</TabsTrigger>)}
             </TabsList>
 
             <TabsContent value="day" className="mt-4">
-              {e.on_day.quiet ? <QuietState glyph="tape">nothing recorded on the day: no messages, announcements, review decisions or registrations</QuietState>
+              {e.on_day.quiet ? <QuietState glyph="tape">No messages, announcements, reviews or registrations on {fmtDay(e.day)}.</QuietState>
                 : <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
                   <div>
                     <div className="label flex items-center gap-1">Messages, by program that received them<Link className="ml-auto underline" to={records("interaction")}>every message of the day</Link></div>

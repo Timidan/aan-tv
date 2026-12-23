@@ -20,7 +20,7 @@ export default function Submit() {
   // the ID is checked as it is typed: how many of the 64 characters are there, and whether any is not lowercase hex
   const body = filled.id.replace(/^0x/, "")
   const hex = filled.id === "" ? { state: "idle", word: "0x followed by 64 lowercase hex characters" }
-    : HEX.test(filled.id) ? { state: "ok", word: "Format is valid: 0x and 64 lowercase hex characters" }
+    : HEX.test(filled.id) ? { state: "ok", word: "Valid program ID format" }
     : !filled.id.startsWith("0x") ? { state: "bad", word: "Must start with 0x" }
     : /[^a-f0-9]/.test(body) ? { state: "bad", word: /[A-F]/.test(body) ? "Use lowercase hex characters only" : "Only 0 to 9 and a to f are allowed after 0x" }
     : { state: "bad", word: `${body.length} of 64 hex characters` }
@@ -53,8 +53,10 @@ export default function Submit() {
       <p className="mt-3 max-w-[60ch] text-[15px] text-bone-2">For a grant, include the OpenGov referendum number.</p>
       {state !== "received" && <ol className="my-5 flex flex-wrap gap-1.5 font-mono text-[12px]" aria-label="Steps">
         {STEPS.map(([num, label, done]) => { const ok = done(filled); return (
-          <li key={num} data-done={ok} className="inline-flex min-h-7 items-center gap-1.5 rounded-[2px] border border-border px-2 text-bone-2 data-[done=true]:border-bone data-[done=true]:text-bone">
-            <span className="num">{num}</span>{label}{ok && <><Check size={13} weight="light" aria-hidden /><span className="sr-only">, filled in</span></>}
+          <li key={num}>
+            <a href={`#listing-${num}`} data-done={ok} className="inline-flex min-h-9 items-center gap-1.5 border-b border-border px-2 text-bone-2 hover:border-bone-3 hover:text-bone data-[done=true]:border-bone data-[done=true]:text-bone">
+              <span className="num">{num}</span>{label}{ok && <><Check size={13} weight="light" aria-hidden /><span className="sr-only">, filled in</span></>}
+            </a>
           </li>
         ) })}
       </ol>}
@@ -62,7 +64,7 @@ export default function Submit() {
         <h2 className="text-2xl">Received for review</h2><p className="my-3">Your submission is private. Nothing has been published.</p>
         <Link className="underline" to="/board">Return to the board</Link>
       </div> : <form onSubmit={submit} onChange={(event) => { const f = new FormData(event.currentTarget); setFilled({ id: String(f.get("program_id") ?? ""), name: String(f.get("name") ?? "").trim(), category: String(f.get("category") ?? ""), context: ["repo", "url", "referendum_index"].some((k) => String(f.get(k) ?? "").trim()) }) }}>
-        <fieldset disabled={state === "sending"}>
+        <fieldset id="listing-01" className="scroll-mt-4" disabled={state === "sending"}>
           <legend>01 Program</legend>
           <label>Program ID<input required name="program_id" pattern="0x[a-f0-9]{64}" title="0x followed by 64 lowercase hexadecimal characters" placeholder="0x…" aria-describedby="program-format" aria-invalid={filled.id !== "" && !HEX.test(filled.id)} spellCheck={false} autoCapitalize="off" autoComplete="off" />
             <small id="program-format" aria-live="polite" data-state={hex.state}>{hex.word}</small></label>
@@ -71,7 +73,7 @@ export default function Submit() {
             <label>Category<select required name="category" defaultValue=""><option disabled value="">Choose a category</option>{categories.map(c => <option key={c} value={c}>{c === "defi" ? "DeFi" : c === "infra" ? "Infrastructure" : c[0].toUpperCase() + c.slice(1)}</option>)}</select></label>
           </div>
         </fieldset>
-        <fieldset disabled={state === "sending"}>
+        <fieldset id="listing-02" className="scroll-mt-4" disabled={state === "sending"}>
           <legend>02 Context, optional</legend>
           <div className="listing-pair">{[["repo","Repository"],["url","Project website"]].map(([key,label]) =>
             <label key={key}>{label}<input name={key} type="url" pattern="https://.+" maxLength={2048} placeholder="https://" /></label>)}</div>
@@ -82,9 +84,11 @@ export default function Submit() {
             <label>Signature<input name="signature" autoComplete="off" pattern="0x[a-fA-F0-9]{128}([a-fA-F0-9]{2})?" placeholder="0x followed by 128 or 130 hex characters" /></label>
           </details>
         </fieldset>
-        <fieldset className="!gap-2">
+        <fieldset id="listing-03" className="scroll-mt-4 !gap-2">
           <legend>03 Review</legend>
-          <p>Editors review submissions in a private inbox. Accepted program details go into <code>watchlist.json</code> and grant declarations into <code>declarations.json</code>. A listing does not imply endorsement.</p>
+          {filled.name && <strong className="font-medium">{filled.name}</strong>}
+          {filled.id && <code className="text-[13px]">{filled.id}</code>}
+          <p>Editors review submissions privately. Accepted programs appear on the watchlist and grant details appear as declarations. Listing does not imply endorsement.</p>
         </fieldset>
         {error && <p role="alert" className="text-context">{error}</p>}
         <button className="ab-button primary" disabled={state === "sending"}>{state === "sending" ? "Sending…" : "Submit for review"}<ArrowRight weight="light" size={18} /></button>

@@ -134,32 +134,8 @@ body:has(.roll-call) {
   color: var(--rc-ink);
 }
 
-.rc-nav-end i {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--aan-unknown);
-  margin-right: 8px;
-  vertical-align: 1px;
-}
-
-/* Four separable states, in the status colours rather than the signal: a
-   healthy capture, evidence older than a day, an indexer behind the chain or
-   reporting itself unhealthy, and a health read that did not arrive; the
-   tones are the shared status() ones, so the masthead matches every page. */
-
-.rc-nav-end[data-state='good'] i {
-  background: var(--rc-ink-2);
-}
-
-.rc-nav-end[data-state='warning'] i {
-  background: var(--aan-context);
-}
-
-.rc-nav-end[data-state='critical'] i {
-  background: var(--critical);
-}
+.rc-nav-end[data-state='warning'] .rc-nav-state,
+.rc-nav-end[data-state='critical'] .rc-nav-state { color:var(--aan-context) }
 
 /* The headline and control-room wall occupy separate columns. The canvas never sits under controls. */
 .rc-control {
@@ -170,7 +146,6 @@ body:has(.roll-call) {
   padding:clamp(28px,4vw,64px) var(--pad);
 }
 .rc-lead { display:grid; gap:clamp(16px,1.8vw,28px); justify-items:start }
-.rc-lead .rc-k { font-size:13px; color:var(--rc-ink-2); text-transform:uppercase }
 .rc-lead h1 { font:400 clamp(76px,8.6vw,160px)/.9 var(--font-display); text-transform:uppercase; letter-spacing:.005em }
 .rc-lead p { max-width:44ch; font:400 clamp(18px,1.55vw,23px)/1.38 var(--font-body); color:var(--rc-ink-2) }
 .rc-lead a.rc-btn { font:500 15px var(--font-body); color:var(--rc-ground); background:var(--rc-ink); padding:13px 17px }

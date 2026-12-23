@@ -93,27 +93,10 @@
   .label { @apply font-mono text-[12px] text-bone-3; }
 }
 
-@keyframes ignite { from { background: var(--aan-rule); } to { background: var(--aan-vermilion); } }
-/* One ignition on mount, no loop (DESIGN.md motion). */
-.live-dot { width: 8px; height: 8px; background: var(--aan-vermilion); display: inline-block; }
-@media (prefers-reduced-motion: no-preference) { .live-dot { animation: ignite var(--dur-ignite) var(--ease-out) 1; } }
-
 /* A row that may scroll sideways on a narrow screen keeps the gesture and loses the bar: the section nav is a row of
    tabs, and a scrollbar under it reads as a second control. */
 .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
-
-/* One resolve each time a freshness check answers, on the dot that already carries the state (DESIGN.md's
-   live-channel ignition). It runs once per answer, keeps the state's own colour, and never pulses while idle. */
-@keyframes resolve { from { opacity: 0.15; } to { opacity: 1; } }
-@media (prefers-reduced-motion: no-preference) { .sync-dot { animation: resolve var(--dur-ignite) var(--ease-out) 1; } }
-
-/* Evidence state of a captured source, always beside a word that names it. */
-.status-dot { width: 8px; height: 8px; display: inline-block; flex: none; background: var(--aan-unknown); }
-.status-dot[data-tone="good"] { background: var(--good); }
-.status-dot[data-tone="warning"] { background: var(--warning); }
-.status-dot[data-tone="critical"] { background: var(--critical); }
-.status-dot[data-tone="unknown"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--aan-bone-3); }
 
 :focus-visible { outline: 2px solid var(--aan-bone); outline-offset: 2px; }
 /* Recharts makes the plot focusable so it can be walked with the arrow keys. A pointer click focuses it too, which

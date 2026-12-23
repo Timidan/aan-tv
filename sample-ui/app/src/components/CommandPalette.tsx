@@ -3,9 +3,8 @@ import { useNavigate } from "react-router"
 import { Dialog } from "radix-ui"
 import { Broadcast, Check, Command, Copy, MagnifyingGlass } from "@phosphor-icons/react"
 import { ActorMark } from "@/components/marks/ActorMark"
-import { D, STORAGE_STATE, ageOf, n, participants, programs, short, storageKey } from "@/lib/data"
+import { D, STORAGE_STATE, ageOf, n, participants, programs, short, storageKey, stateWord } from "@/lib/data"
 import { useTreasury } from "@/lib/treasury"
-import { stateWord } from "@/components/chain-strip"
 import { setTheme, useTheme } from "@/components/ThemeToggle"
 
 type PaletteItem = {
@@ -52,9 +51,9 @@ export function CommandPalette() {
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80" />
         {/* there is no Dialog.Trigger, so focus is handed back by hand to whatever held it before the palette opened */}
-        <Dialog.Content aria-describedby={undefined} onOpenAutoFocus={() => { back.current = document.activeElement as HTMLElement | null }} onCloseAutoFocus={(e) => { e.preventDefault(); back.current?.focus() }} className="fixed inset-x-4 top-[10vh] z-50 mx-auto max-w-[760px] overflow-hidden border border-border bg-card shadow-2xl">
+        <Dialog.Content aria-describedby={undefined} onOpenAutoFocus={() => { back.current = document.activeElement as HTMLElement | null }} onCloseAutoFocus={(e) => { e.preventDefault(); back.current?.focus() }} className="fixed inset-x-4 top-[10vh] z-50 mx-auto max-w-[760px] overflow-hidden border border-border bg-card">
           <Dialog.Title className="sr-only">{PALETTE_TITLE}</Dialog.Title>
           {/* the body mounts on each open, so every open starts from an empty query */}
           <PaletteBody close={() => setOpen(false)} />

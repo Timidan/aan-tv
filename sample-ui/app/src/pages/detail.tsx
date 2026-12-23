@@ -817,7 +817,7 @@ function Copy({ text }: { text: string }) {
 const Hash = ({ h }: { h: string }) => <span className="[overflow-wrap:anywhere]">{h}<Copy text={h} /></span>
 const Outcome = ({ status }: { status: string }) => {
   const ok = status === "Success"
-  return <span className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 font-mono text-[12px] ${ok ? "border-good text-good" : "border-critical text-critical"}`}><span className="status-dot" data-tone={ok ? "good" : "critical"} />{status}</span>
+  return <span className={`font-mono text-[12px] ${ok ? "text-good" : "text-critical"}`}>{status}</span>
 }
 /** What a recorded event in the message's extrinsic says, in words; an event this page has no words for keeps its name only. */
 const eventWords = (e: ChainEvent, x: { caller: string; callee: string }, mid: string, sender: string, recipient: string) => {

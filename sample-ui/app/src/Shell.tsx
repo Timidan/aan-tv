@@ -1,5 +1,4 @@
 import { Link, NavLink } from "react-router"
-import { motion } from "motion/react"
 import { ArrowSquareOut } from "@phosphor-icons/react"
 import { CAPTURE_ID, CAPTURE_PINNED } from "@/lib/api"
 import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
@@ -8,25 +7,10 @@ import { ThemeToggle } from "@/components/ThemeToggle"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ActorMark } from "@/components/marks/ActorMark"
 import { Mark } from "@/components/Mark"
-import { Letters, Magnet } from "@/components/motion"
-import { D, ageOf, fmtDateTime, n } from "@/lib/data"
+import { Letters } from "@/components/motion"
+import { D, ageOf, fmtDateTime, indexerStatus, n } from "@/lib/data"
 
 import { NAV } from "@/lib/board"
-
-const DAY = 86400000
-/** Health is a boolean captured with the rest of the evidence, not a live probe: say so, and
- * separate a healthy capture, stale evidence, an indexer behind the chain, and an unhealthy read.
- * The header and the footer both print from this, so the square and its words always agree. */
-export function status() {
-  const h = D.sources.health
-  const at = h?.fetched_at ?? D.capture?.health_fetched_at
-  const t = at ? Date.parse(at) : NaN
-  const stale = Number.isFinite(t) && Date.now() - t >= DAY
-  const behind = !!h && h.lag > h.maxLag
-  if (!h) return { tone: "unknown", word: "health read unavailable", flags: "", age: "" }
-  if (!h.ok) return { tone: "critical", word: "unhealthy", flags: "", age: ageOf(at) }
-  return { tone: stale || behind ? "warning" : "good", word: "healthy", flags: `${stale ? "\u00a0· stale" : ""}${behind ? "\u00a0· behind chain head" : ""}`, age: ageOf(at) }
-}
 
 /** Header, container and footer for every page after the landing. */
 const SITE_DESCRIPTION = "Vara’s independent Activity Board. Follow programs, agents, Vara.eth and treasury-funded builds through finalized chain readings and frozen editions."
@@ -52,16 +36,15 @@ export function PageMeta({ title, description = SITE_DESCRIPTION, canonical, ima
   )
 }
 
-/** The header's one status line: the indexer's state at capture and how old the capture is. The dot resolves once
- *  each time the freshness check answers (DESIGN.md's live-channel ignition); it never loops and never pulses while
- *  idle. The check itself only speaks when it fails, in a hollow dot, so our failure is never read as the source's. */
+/** The read was taken at capture. The freshness probe has its own failure state. */
 export function StatusLine() {
-  const st = status()
-  const { checkedAt, error } = useFreshness()
+  const st = indexerStatus()
+  const { error } = useFreshness()
   return (
-    <span className="inline-flex items-center gap-2">
-      <i key={checkedAt ?? "first"} className="status-dot sync-dot" data-tone={error ? "unknown" : st.tone} aria-hidden />
-      <span>{`Indexer ${st.word}`}{st.flags}{st.age && <>{"\u00a0· "}<span className="whitespace-nowrap">captured {st.age}</span></>}{error && <span className="text-bone-3">{"\u00a0· our freshness check failed"}</span>}</span>
+    <span className="text-right font-mono text-[12px] leading-snug text-bone-2">
+      Indexer {st.word}{st.flags}
+      {st.age && <span className="block">Captured {st.age}</span>}
+      {error && <span className="block text-context">Freshness check failed</span>}
     </span>
   )
 }
@@ -83,42 +66,28 @@ export function CaptureBanner() {
 export function Shell({ children, wide = true }: { children: React.ReactNode; wide?: boolean }) {
   return (
     <TooltipProvider delayDuration={150}>
-      <div className={`min-h-screen pb-24 md:pb-16 ${wide ? "px-[clamp(16px,2.5vw,40px)]" : "mx-auto max-w-[1280px] px-[clamp(16px,2.5vw,40px)]"}`}>
+      <div className={`min-h-dvh pb-24 md:pb-16 ${wide ? "px-[clamp(16px,2.5vw,40px)]" : "mx-auto max-w-[1280px] px-[clamp(16px,2.5vw,40px)]"}`}>
         <CaptureBanner />
         <a href="#main" className="skip-link">Skip to content</a>
         {/* phones: one row of logo, search and theme; the sections move to a tab bar along the bottom edge */}
-        <header className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-3 py-3 md:grid-cols-1 md:py-4 xl:grid-cols-[1fr_auto_1fr] xl:gap-6">
-          <Link to="/" className="inline-flex items-center gap-[0.4em] justify-self-start whitespace-nowrap font-display text-[24px] leading-none text-bone md:text-[30px]"><Mark className="h-[0.8em] w-[0.8em]" />AAN<i className="mx-[3px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</Link>
-          <nav aria-label="Sections" className="no-scrollbar fixed inset-x-0 bottom-0 z-40 flex items-stretch gap-1 overflow-x-auto border-t border-border bg-card px-1 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] md:static md:rounded-sm md:border md:p-1">
+        <header className="flex items-center gap-3 border-b border-border py-3 md:gap-4 md:py-0 lg:gap-7">
+          <Link to="/" aria-label="AAN-TV" className="inline-flex shrink-0 items-center gap-2 font-display text-[26px] leading-none text-bone md:text-[30px]">
+            <Mark className="size-[0.84em]" /><span>AAN<i className="mx-[2px] inline-block h-[0.11em] w-[0.42em] bg-vermilion align-middle" />TV</span>
+          </Link>
+          <nav aria-label="Sections" className="fixed inset-x-0 bottom-0 z-40 flex border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:static md:gap-4 md:border-0 md:bg-transparent md:pb-0 lg:gap-6">
             {NAV.map(([to, label, Icon]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => `relative flex flex-1 flex-col items-center gap-1.5 rounded-[2px] px-1 py-2 font-mono text-[11px] min-[360px]:text-[12px] md:py-2.5 leading-none transition-colors sm:px-3 sm:text-[13px] xl:min-w-[120px] xl:flex-none xl:px-5 ${isActive ? "text-bone" : "text-bone-2 hover:bg-secondary hover:text-bone"}`}>
-                {({ isActive }) => (
-                  <>
-                    <Magnet className="flex-col items-center gap-1.5"><Icon size={22} weight="light" /><span>{label}</span></Magnet>
-                    {isActive && (
-                      <motion.span
-                        layoutId="masthead-active-indicator"
-                        transition={{ type: "spring", stiffness: 380, damping: 32 }}
-                        className="absolute inset-x-2 top-0 h-[2px] bg-bone md:top-auto md:bottom-0"
-                      />
-                    )}
-                  </>
-                )}
+              <NavLink key={to} to={to} className={({ isActive }) => `flex min-h-15 flex-1 flex-col items-center justify-center gap-1.5 border-t-2 font-mono text-[11px] leading-none min-[360px]:text-[12px] md:flex-none md:flex-row md:border-t-0 md:border-b-2 md:text-[13px] ${isActive ? "border-current text-bone" : "border-transparent text-bone-2 hover:text-bone"}`}>
+                <Icon weight="light" aria-hidden className="size-5 md:size-4" />{label}
               </NavLink>
             ))}
           </nav>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-[13px] text-bone-2 xl:justify-end xl:justify-self-end xl:text-right">
-            {/* search and the theme switch stay on one line; the status reading may wrap below them */}
-            <div className="flex w-full min-w-0 items-center gap-2 md:w-auto">
-            {/* one search: the field opens the palette, which finds pages, programs and agents by name or address */}
-            <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} className="flex h-9 min-w-0 flex-1 items-center justify-between gap-3 rounded-md border border-border bg-card px-2 font-mono text-[14px] text-bone-3 transition-colors hover:border-bone-3 hover:text-bone md:h-7 md:w-56 md:flex-none md:text-[13px]">
-              <span className="truncate"><span className="sm:hidden">Search</span><span className="hidden sm:inline">Handle or address</span></span>
+          <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 md:flex-initial">
+            <span className="mr-3 hidden lg:flex"><StatusLine /></span>
+            <button type="button" onClick={openPalette} aria-label={PALETTE_TITLE} className="flex h-9 min-w-0 flex-1 items-center justify-between gap-2 rounded-md border border-border bg-card px-2 font-mono text-[13px] text-bone-2 hover:border-bone-3 hover:text-bone md:w-36 xl:w-54">
+              <span className="xl:hidden">Search</span><span className="hidden xl:inline">Handle or address</span>
               <kbd className="hidden shrink-0 whitespace-nowrap rounded border border-border px-1 py-0.5 text-[10px] sm:inline-block">{PALETTE_KEY}</kbd>
             </button>
-            <ThemeToggle className="grid size-9 shrink-0 place-items-center md:size-7 rounded-md border border-border text-bone-2 transition-colors hover:border-bone-3 hover:text-bone" />
-            </div>
-            {/* phones read the capture state in the footer */}
-            <span className="hidden md:inline"><StatusLine /></span>
+            <ThemeToggle className="grid size-9 shrink-0 place-items-center rounded-md border border-border text-bone-2 hover:border-bone-3 hover:text-bone" />
           </div>
         </header>
         <main id="main">{children}</main>
@@ -132,7 +101,7 @@ const EVIDENCE = [["/submit", "List a program"], ["/programs", "Programs"], ["/n
 
 /** One footer for every page: the capture stamp with the evidence links, then the independence line. */
 export function Footer({ className = "" }: { className?: string }) {
-  const st = status()
+  const st = indexerStatus()
   const h = D.sources.health
   const cap = Date.parse(D.capture?.boundary ?? "")
   const link = "text-bone-2 underline-offset-4 transition-colors hover:text-bone hover:underline"
@@ -140,7 +109,7 @@ export function Footer({ className = "" }: { className?: string }) {
     <footer className={`border-t border-border ${className}`}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 py-3 font-mono text-[12px]">
         <span className="text-bone">Captured {Number.isFinite(cap) ? `${fmtDateTime(cap).slice(0, 16)} UTC` : "time unavailable"}{Number.isFinite(cap) && <span className="whitespace-nowrap text-bone-3">{"\u00a0· "}{ageOf(D.capture.boundary)}</span>}</span>
-        <span className="flex items-center gap-2 text-bone-2"><i className="status-dot" data-tone={st.tone} aria-hidden />{`indexer ${st.word}${st.flags}`}{h && `\u00a0· lag ${n(h.lag)}`}</span>
+        <span className="flex items-center gap-2 text-bone-2">{`indexer ${st.word}${st.flags}`}{h && `\u00a0· lag ${n(h.lag)}`}</span>
         {D.sources.chain?.finalized_block != null ? <Link to={`/chain?block=${D.sources.chain.finalized_block}`} className={link}>block {n(D.sources.chain.finalized_block)}</Link> : "block unavailable"}
         <Link to={`${location.pathname}?capture=${CAPTURE_ID}`} className={link} title="A link that keeps showing this capture after newer ones are accepted">Link to this capture</Link>
         <nav aria-label="Evidence" className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">{EVIDENCE.map(([to, l]) => <Link key={to} to={to} className={link}>{l}</Link>)}<a href="https://x.com/aantvx" className={link} target="_blank" rel="noopener">@aantvx<span className="sr-only"> on X (opens in a new tab)</span></a></nav>
@@ -156,7 +125,7 @@ export function Footer({ className = "" }: { className?: string }) {
 /** `mark` puts the entity's generated mark before the last item, on dossier pages. */
 export function Crumb({ items, mark }: { items: (string | [string, string])[]; mark?: { id: string; asProgram?: boolean } }) {
   return (
-    <nav aria-label="Breadcrumb" className="mt-2 font-mono text-[13px] text-bone-2">
+    <nav aria-label="Breadcrumb" className="mt-4 font-mono text-[13px] text-bone-2">
       <ol className="flex flex-wrap items-center gap-x-1">
         {items.map((it, i) => (
           <li key={i} className="flex items-center gap-x-1">

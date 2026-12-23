@@ -19,7 +19,7 @@ export function Info({ label, children }: { label: string; children: React.React
       <TooltipTrigger asChild>
         <button type="button" aria-label={`How ${label.toLowerCase()} is read`} className="-my-1 grid size-6 shrink-0 place-items-center rounded-[2px] font-mono text-[12px] leading-none text-bone-3 hover:text-bone">?</button>
       </TooltipTrigger>
-      <TooltipContent side="bottom" className="max-w-sm font-sans text-[13px] leading-relaxed">{children}</TooltipContent>
+      <TooltipContent side="bottom" className="max-w-[min(24rem,calc(100vw-16px))] font-sans text-[13px] leading-relaxed">{children}</TooltipContent>
     </Tooltip>
   )
 }
