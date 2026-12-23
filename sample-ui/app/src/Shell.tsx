@@ -153,7 +153,7 @@ export function Footer({ links }: { links?: boolean }) {
       <div>
         {(mixed || !LIVE.test(pathname)) && <p>{mixed ? "Daily counts: " : <b>Captured </b>}<b>{fmtMoment(D.capture.boundary)}</b>{block != null ? <>, at <Link to={`/chain?block=${block}`} className="lk-link" data-tip={at == null ? undefined : momentTip(at)}>block {n(block)}</Link></> : ", block unavailable"}{mixed && ". The rest is live"}. <Link to={`${location.pathname}?capture=${CAPTURE_ID}`} className="lk-link">Link to this capture</Link></p>}
         {error && <p role="status">Could not check for a newer capture</p>}
-        {PRICE && <p>1 VARA is {onePrice()} on {PRICE.source === "coingecko" ? "CoinGecko" : PRICE.source}, read {PRICE.stale ? <>{fmtMoment(PRICE.read_at)}. No newer price could be read</> : <Ago ts={Date.parse(PRICE.read_at)} />}.</p>}
+        {PRICE && <p>1 VARA is {onePrice()} on {PRICE.source === "coingecko" ? <A to="https://www.coingecko.com/en/coins/vara-network">CoinGecko</A> : PRICE.source}, read {PRICE.stale ? <>{fmtMoment(PRICE.read_at)}. No newer price could be read</> : <Ago ts={Date.parse(PRICE.read_at)} />}.</p>}
       </div>
       <nav aria-label="More">{links && OTHER.map(([to, l]) => <Link key={to} to={to} className="lk-link">{l}</Link>)}<A to="https://x.com/aantvx">@aantvx<span className="sr-only"> on X</span></A></nav>
       {links && <span className="lk-logo"><Mark /><span>AAN-TV</span></span>}
