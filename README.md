@@ -150,6 +150,10 @@ The live index has its own origin, `https://aan-live.timidan.xyz`. The app's `ve
 `/v1/live/*` to it: through a rewrite the stream would be cut off, and every reader would count as one address.
 The app itself skips that redirect: its build command there sets `VITE_LIVE_ORIGIN`. Without it the app asks its own origin.
 
+Keep the `accept-encoding: identity` transform in `vercel.json`: without it the edge stores the format the first
+reader asked for and gives it to everyone. Only `routes` can set it, and `routes` cannot be mixed with `rewrites`,
+`redirects` or `headers`.
+
 Deploy the web app after the API and the live index. Use the existing Vercel project with Root Directory
 `sample-ui/app` and production `VITE_INTAKE_ORIGIN=https://aan-intake.timidan.xyz`.
 The app's `vercel.json` rewrites the read routes and `/intake/listings`. Corrections
