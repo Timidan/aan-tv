@@ -220,6 +220,7 @@ async function applyMigration(
 export async function openEvidenceWriter(
   path: string,
   mode: EvidenceWriterMode = 'open-or-create',
+  options: { verify: boolean } = { verify: true },
 ): Promise<Database.Database> {
   const exists = await pathExists(path);
   if (!exists && mode === 'existing') {
@@ -241,7 +242,7 @@ export async function openEvidenceWriter(
       validatedSchemaVersion(database, { allow_empty: false });
     }
     database.pragma('journal_mode = WAL');
-    verifyIntegrity(database);
+    if (options.verify) verifyIntegrity(database);
     return database;
   } catch (error) {
     database.close();

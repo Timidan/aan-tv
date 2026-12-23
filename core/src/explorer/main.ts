@@ -83,7 +83,7 @@ if (command === 'import') {
   try { await db.backup(resolve(values.out)); } finally {db.close();}
   console.log('SQLite backup complete; immutable source packs remain in '+join(root,'raw'));
 } else if (command === 'serve') {
-  const db=await openEvidenceWriter(database);db.close();
+  const db=await openEvidenceWriter(database,'open-or-create',{verify:false});db.close(); // the read server checks the whole file when it opens it; once is enough
   const secretPath=join(root,'intake-secret');
   try {await writeFile(secretPath,randomBytes(32),{flag:'wx',mode:0o600});} catch(e) {if ((e as NodeJS.ErrnoException).code!=='EEXIST') throw e;}
   const port=Number(values.port??'3111'), intakePort=Number(values['intake-port']);
