@@ -21,7 +21,7 @@ const HEARTBEAT = 20; // ticks
 const line = (event: string, data: unknown, rev: number) => `id: ${rev}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
 /** Who a stream counts against, without the port some proxies add. Whoever has one IPv6 address has the 2^64 around it. */
-function networkOf(name: string): string {
+export function networkOf(name: string): string {
   const ip = name.replace(/^\[(.+)\](?::\d+)?$/, '$1').replace(/^([\d.]+):\d+$/, '$1');
   if (isIP(ip) !== 6) return ip;
   const { address } = new SocketAddress({ address: ip.replace(/%.*/, ''), family: 'ipv6' }); // one address can be written in many ways

@@ -146,8 +146,8 @@ client address from the trusted proxy. The API reads the app's `index.html` from
 | `/intake/*` | `aan-api:3112` |
 | `/v1/live/*`, unbuffered | `aan-live:3113` |
 
-The live index has its own origin, `https://aan-live.timidan.xyz`. The app's `vercel.json` rewrites
-`/v1/live/*` to it and redirects `/v1/live/stream`, so that a browser holds its stream with the server itself.
+The live index has its own origin, `https://aan-live.timidan.xyz`. The app's `vercel.json` redirects
+`/v1/live/*` to it: through a rewrite the stream would be cut off, and every reader would count as one address.
 
 Deploy the web app after the API and the live index. Use the existing Vercel project with Root Directory
 `sample-ui/app` and production `VITE_INTAKE_ORIGIN=https://aan-intake.timidan.xyz`.

@@ -7,8 +7,7 @@
 # network: any other container on it could name an address of its choice. With a CDN in front, add the
 # CDN's published ranges, separated by commas, or all visitors count as one. Have the proxy replace the
 # X-Forwarded-For it is sent by anybody but the CDN.
-# The live index has no limit on requests: set one at the proxy for /v1/live/*, about 10 a second for
-# each address with a burst of 40.
+# It limits requests by the same address.
 # Proxy /intake/* to aan-api:3112 and /v1/live/* to aan-live:3113, unbuffered. Forward the other
 # /v1/*, /board, /submit, /treasury, /referenda/:index, /grants/:id, /editions, /programs/:key,
 # /agents/:key and /interactions/:id to aan-api:3111, keeping the path and query string.

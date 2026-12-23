@@ -11,6 +11,7 @@ import { registerExplorerRoutes } from '../explorer/routes.js';
 import { registerChainRoutes } from '../chain/routes.js';
 import { registerMessageRoutes } from '../live/messages-routes.js';
 import { registerDeeds } from '../live/deeds.js';
+import { registerLimit } from '../live/limit.js';
 import { registerPairs } from '../live/pairs.js';
 import { registerStateRoutes } from '../live/state-routes.js';
 import { openLiveReader } from '../live/store.js';
@@ -109,6 +110,7 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   if (options.live_database_path) {
     const live = openLiveReader(options.live_database_path);
     server.addHook('onClose', async () => { live.close(); });
+    registerLimit(server);
     registerMessageRoutes(server, live);
     registerPairs(server, live);
     registerDeeds(server, live);

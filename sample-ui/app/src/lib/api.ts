@@ -21,11 +21,11 @@ export async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<
 }
 /** True when the server was away, false when it answered that there is no such thing. */
 export const away = (error: string | null) => !!error?.startsWith('The server ')
-/** Reads until it works: after a failure again in 5, 10, 20 and 40 seconds, then once a minute, and at once when the reader asks (`aan:again`). A 4xx is an answer, so it is not asked again. `read` has to reject when it fails. */
+/** Reads until it works: after a failure again in 5, 10, 20 and 40 seconds, then once a minute, and at once when the reader asks (`aan:again`). A 4xx is an answer, so it is not asked again, but a 429 only means too fast. `read` has to reject when it fails. */
 export function keepReading(read: () => Promise<unknown>) {
   let tries = 0, failed = false, shut = false, later: ReturnType<typeof setTimeout> | undefined
   const now = () => { clearTimeout(later); return read().then(() => { tries = 0; failed = false }, (error: { status?: number }) => {
-    failed = !(error.status && error.status < 500)
+    failed = !(error.status && error.status < 500 && error.status !== 429)
     if (failed && !shut) later = setTimeout(next, Math.min(5000 * 2 ** tries++, 60_000))
   }) }
   const next = () => { if (document.hidden) later = setTimeout(next, 60_000); else void now() }, ask = () => { if (failed) { tries = 0; void now() } }

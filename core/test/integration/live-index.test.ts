@@ -28,7 +28,7 @@ test('reads real blocks newest first and tells answered, failed, expired and not
   indexRun(db, 38522580, 38522595, [failed!, broken, expired!], (line) => log.push(line));
   indexRun(db, 38522566, 38522579, [answered!], (line) => log.push(line));
   const server = await createReadServer({
-    live_database_path: path, publication_root: root, operational_status_path: join(root, 'none.json'), trusted_public_key: [], public_base_url: 'http://127.0.0.1', cors_origin: 'http://127.0.0.1',
+    live_database_path: path, publication_root: root, operational_status_path: join(root, 'none.json'), trusted_public_key: [], public_base_url: 'http://127.0.0.1', cors_origin: 'http://127.0.0.1', trust_proxy: ['127.0.0.1'],
   });
   const get = async <T>(url: string) => (await server.inject('/v1/live' + url)).json() as T;
   try {
@@ -48,6 +48,12 @@ test('reads real blocks newest first and tells answered, failed, expired and not
     expect(detail.steps.map(({ block, label }) => [block, label])).toEqual([
       [38522566, 'Queued'], [38522566, 'Sent a message'], [38522566, 'Replied'], [38522595, 'A message it sent expired unread'],
     ]);
+
+    // One visitor who asks without end is refused, whatever address it claims to come from; the next one is not.
+    const ask = async (from: string) => (await server.inject({ url: '/v1/live/messages', headers: { 'x-forwarded-for': from } })).statusCode;
+    const asked: number[] = [];
+    for (let i = 0; i < 60; i++) asked.push(await ask(`10.0.0.${i}, 9.9.9.9`));
+    expect([asked[0], asked.at(-1), await ask('9.9.9.8')]).toEqual([200, 429, 200]);
   } finally {
     await server.close();
     db.close();

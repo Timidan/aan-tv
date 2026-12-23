@@ -38,7 +38,7 @@ const LIVE = [
   ['/v1/live/tokens', 'List the tokens on Vara', 'Every program that answers as a token, with its own name for itself and how much of it there is (`supply`, in its smallest unit). `bridged.held` is what the bridge holds on Ethereum for a token it made on Vara.'],
   ['/v1/live/interfaces/{id}', 'Name a method', 'The services and functions behind an interface id, and the code that publishes them.'],
   ['/v1/live/codes/{id}/idl', 'Read a published interface', 'Its text, as published.'],
-  ['/v1/live/stream', 'Be told as it happens', 'Server-sent events: `message`, `activity`, `head`, which is a new block, and `turns`: who made each new block and what it holds, with the last 60 blocks and the count of each validator when you connect. Send the `rev` of a page as `after` to go on from it. A client that reconnects with the last event id is sent what it missed. After more than 300 rows it gets `reload` instead: read the lists again. Ten streams at a time from one IP address. One more is answered 429. The address sends you on to another one, so follow redirects: `curl -L`.'],
+  ['/v1/live/stream', 'Be told as it happens', 'Server-sent events: `message`, `activity`, `head`, which is a new block, and `turns`: who made each new block and what it holds, with the last 60 blocks and the count of each validator when you connect. Send the `rev` of a page as `after` to go on from it. A client that reconnects with the last event id is sent what it missed. After more than 300 rows it gets `reload` instead: read the lists again. Ten streams at a time from one IP address. One more is answered 429.'],
   ['/v1/live/feed.xml', 'Follow it in a feed reader', 'RSS. `kind` is `waiting`, `messages` or `activity`. `address` (hex or SS58) keeps one address.'],
   ['/v1/live/calendar.ics', 'Put closing times in a calendar', 'Everything open that has one, at its estimated time. `who` (hex or SS58) keeps one address.'],
 ]
@@ -81,7 +81,7 @@ export function ApiPage() {
   const [tab, setTab] = useTab(TABS.map((t) => t[0]), { provenance: "sources" })
   const origin = window.location.origin
   const guide = `${origin}/llms.txt`
-  const request = `curl --fail '${origin}${FIRST}'`
+  const request = `curl --fail --location '${origin}${FIRST}'`
   const [answer, setAnswer] = useState<{ text?: string; error?: string }>(), [running, setRunning] = useState(false)
   async function run() {
     if (running) return
@@ -113,7 +113,8 @@ export function ApiPage() {
             <div className="grid gap-3 border-t border-[var(--rule)] pt-4 *:max-w-[80ch]">
             <p>Messages, activity, programs and bridge transfers come in pages of <code>items</code>, <code>next</code> and <code>total</code>. Send <code>next</code> back as <code>before</code> for the page after it. <code>limit</code> is 1 to 200, and 50 if you leave it out. <code>total</code> is null for messages over more than 31 days with no address named. Pages of messages and activity add <code>read</code>, the blocks that were read: outside them, no row means not read.</p>
             <p>To keep a copy of the messages or the activity up to date, send the highest <code>rev</code> you hold as <code>after</code>. You get what was added or changed since, oldest change first.</p>
-            <p>Amounts are text in the smallest unit: 1 VARA is <code>"1000000000000"</code>. Times are milliseconds since 1970. An address is 0x and 64 hex digits. SS58 works where it is named. An error is JSON too, and its <code>detail</code> says what was wrong: 400 for a request that cannot be answered, 404 for an id that is not held, 503 for what was not read yet.</p>
+            <p>Amounts are text in the smallest unit: 1 VARA is <code>"1000000000000"</code>. Times are milliseconds since 1970. An address is 0x and 64 hex digits. SS58 works where it is named. An error is JSON too, and its <code>detail</code> says what was wrong: 400 for a request that cannot be answered, 404 for an id that is not held, 429 for asking too fast, 503 for what was not read yet.</p>
+            <p>These addresses redirect to the live server, so let your client follow redirects. One IP address can ask 15 times a second, or 5 times for messages, activity, addresses and counts.</p>
             </div>
           </Panel>
           <Panel title="The agent season, once a day" about="A capture is a daily copy of the full list of agents and programs.">
