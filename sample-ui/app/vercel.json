@@ -4,33 +4,27 @@
   "installCommand": "npm ci",
   "buildCommand": "VITE_LIVE_ORIGIN=https://aan-live.timidan.xyz npm run build",
   "outputDirectory": "dist",
-  "redirects": [{ "source": "/v1/live/:path*", "destination": "https://aan-live.timidan.xyz/v1/live/:path*", "permanent": false }],
-  "rewrites": [
-    { "source": "/v1/:path*", "destination": "https://aan-api.timidan.xyz/v1/:path*" },
-    { "source": "/board", "destination": "https://aan-api.timidan.xyz/board" },
-    { "source": "/submit", "destination": "https://aan-api.timidan.xyz/submit" },
-    { "source": "/intake/listings", "destination": "https://aan-intake.timidan.xyz/intake/listings" },
-    { "source": "/editions", "destination": "https://aan-api.timidan.xyz/editions" },
-    { "source": "/programs/:key", "destination": "https://aan-api.timidan.xyz/programs/:key" },
-    { "source": "/agents/:key", "destination": "https://aan-api.timidan.xyz/agents/:key" },
-    { "source": "/interactions/:id", "destination": "https://aan-api.timidan.xyz/interactions/:id" },
-    { "source": "/treasury", "destination": "https://aan-api.timidan.xyz/treasury" },
-    { "source": "/referenda/:index", "destination": "https://aan-api.timidan.xyz/referenda/:index" },
-    { "source": "/grants/:id", "destination": "https://aan-api.timidan.xyz/grants/:id" },
-    { "source": "/((?!assets/).*)", "destination": "/index.html" }
-  ],
-  "headers": [
+  "routes": [
+    { "src": "/v1/live(/.*)?", "status": 307, "headers": { "Location": "https://aan-live.timidan.xyz/v1/live$1" } },
     {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "Vary", "value": "Accept-Encoding, Origin" },
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "Permissions-Policy", "value": "camera=(), geolocation=(), microphone=(), payment=(), usb=()" }
-      ]
+      "src": "/.*",
+      "headers": {
+        "X-Content-Type-Options": "nosniff",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "Permissions-Policy": "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+      },
+      "continue": true
     },
-    { "source": "/((?!assets/|v1/).*)", "headers": [{ "key": "Link", "value": "<https://aan-live.timidan.xyz>; rel=preconnect; crossorigin" }] },
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] }
+    { "src": "/(?!assets/|v1/).*", "headers": { "Link": "<https://aan-live.timidan.xyz>; rel=preconnect; crossorigin" }, "continue": true },
+    { "src": "/assets/.*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" }, "continue": true },
+    { "handle": "filesystem" },
+    {
+      "src": "/(v1(?:/.*)?|board|submit|editions|treasury|(?:programs|agents|interactions|referenda|grants)/[^/]+)",
+      "dest": "https://aan-api.timidan.xyz/$1",
+      "transforms": [{ "type": "request.headers", "op": "set", "target": { "key": "accept-encoding" }, "args": "identity" }]
+    },
+    { "src": "/intake/listings", "dest": "https://aan-intake.timidan.xyz/intake/listings" },
+    { "src": "/(?!assets/).*", "dest": "/index.html" }
   ]
 }
