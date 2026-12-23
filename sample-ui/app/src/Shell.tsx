@@ -1,7 +1,7 @@
 import { Link, NavLink, useLocation } from "react-router"
 import { Dialog, DropdownMenu } from "radix-ui"
 import { DotsThree, MagnifyingGlass } from "@phosphor-icons/react"
-import { CAPTURE_ID, CAPTURE_PINNED } from "@/lib/api"
+import { CAPTURE_ID, CAPTURE_PINNED, FROM_COPY } from "@/lib/api"
 import { PALETTE_KEY, PALETTE_TITLE, openPalette } from "@/components/CommandPalette"
 import { useFreshness, useOnline } from "@/lib/freshness"
 import { useHead } from "@/lib/heart"
@@ -47,6 +47,7 @@ export function CaptureBanner() {
   return (
     <>
       {!online && <p role="status" className="lk-notice">You are offline. These are the last numbers that were read; new ones come by themselves when you are connected again.</p>}
+      {FROM_COPY && !latest && online && <p role="status" className="lk-notice">Our server is away. The daily figures are from {fmtMoment(D.capture.boundary)}, {ageOf(D.capture.boundary)}.</p>}
       {latest?.refresh?.state === "failed" && <p role="status" className="lk-notice" data-bad>The latest refresh failed. Showing the last accepted capture.</p>}
       {problem && <p role="status" className="lk-notice" data-bad>{problem}</p>}
       {latest && latest.capture_id !== CAPTURE_ID && (CAPTURE_PINNED

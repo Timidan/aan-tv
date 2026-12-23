@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import './index.css'
 import { initializeData, setPrice } from './lib/data'
-import { CAPTURE_ID, away, fetchJson, keepReading, setCapture } from './lib/api'
+import { CAPTURE_ID, away, fetchJson, keepReading, openCopy, setCapture } from './lib/api'
 import { BootFrame, BootSkeleton } from './components/skeleton'
 
 function Bootstrap() {
@@ -13,10 +13,14 @@ function Bootstrap() {
     let active = true
     async function start() {
       const pinned = new URLSearchParams(location.search).get('capture')
-      if (pinned) setCapture(pinned, true) // a shared link names its capture; the id is validated before it reaches a URL
-      else setCapture((await fetchJson<{capture_id:string}>('/v1/explorer/current')).capture_id)
       const price = fetchJson<{ usd: number; read_at: string; source: string; stale: boolean }>('/v1/explorer/price', AbortSignal.timeout(4_000)).catch(() => null)
-      const data = await fetchJson<unknown>(`/v1/explorer/catalog?capture=${CAPTURE_ID}`)
+      const read = async () => {
+        if (pinned) setCapture(pinned, true) // a shared link names its capture; the id is validated before it reaches a URL
+        else setCapture((await fetchJson<{capture_id:string}>('/v1/explorer/current')).capture_id)
+        return fetchJson<unknown>(`/v1/explorer/catalog?capture=${CAPTURE_ID}`)
+      }
+      // a link to one capture is never answered with another
+      const data = await read().catch(e => { if (pinned || e.status < 500) throw e; return openCopy().catch(() => { throw e }) })
       setPrice(await price)
       if (!active) return
       initializeData(data)

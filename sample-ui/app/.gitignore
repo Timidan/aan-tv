@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# the daily figures that a build on Vercel puts beside the app (last-good.mjs)
+public/last-good.json

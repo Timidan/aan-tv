@@ -150,6 +150,10 @@ The live index has its own origin, `https://aan-live.timidan.xyz`. The app's `ve
 `/v1/live/*` to it: through a rewrite the stream would be cut off, and every reader would count as one address.
 The app itself skips that redirect: its build command there sets `VITE_LIVE_ORIGIN`. Without it the app asks its own origin.
 
+While the API is away the pages open with the daily figures that were published with the site: `last-good.mjs` saves them
+at each build on Vercel, so that copy is as old as the last publish. Browsers get the app's own `index.html` on every page
+address; only requests without `Sec-Fetch-Dest`, such as link previews, are sent to the API for a page's title and card.
+
 Keep the `accept-encoding: identity` transform in `vercel.json`: without it the edge stores the format the first
 reader asked for and gives it to everyone. Only `routes` can set it, and `routes` cannot be mixed with `rewrites`,
 `redirects` or `headers`.

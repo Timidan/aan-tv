@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
   "installCommand": "npm ci",
-  "buildCommand": "VITE_LIVE_ORIGIN=https://aan-live.timidan.xyz npm run build",
+  "buildCommand": "node last-good.mjs && VITE_LIVE_ORIGIN=https://aan-live.timidan.xyz npm run build",
   "outputDirectory": "dist",
   "routes": [
     { "src": "/v1/live(/.*)?", "status": 307, "headers": { "Location": "https://aan-live.timidan.xyz/v1/live$1" } },
@@ -20,7 +20,13 @@
     { "src": "/assets/.*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" }, "continue": true },
     { "handle": "filesystem" },
     {
-      "src": "/(v1(?:/.*)?|board|submit|editions|treasury|(?:programs|agents|interactions|referenda|grants)/[^/]+)",
+      "src": "/(v1(?:/.*)?)",
+      "dest": "https://aan-api.timidan.xyz/$1",
+      "transforms": [{ "type": "request.headers", "op": "set", "target": { "key": "accept-encoding" }, "args": "identity" }]
+    },
+    {
+      "src": "/(board|submit|editions|treasury|(?:programs|agents|interactions|referenda|grants)/[^/]+)",
+      "missing": [{ "type": "header", "key": "sec-fetch-dest" }],
       "dest": "https://aan-api.timidan.xyz/$1",
       "transforms": [{ "type": "request.headers", "op": "set", "target": { "key": "accept-encoding" }, "args": "identity" }]
     },

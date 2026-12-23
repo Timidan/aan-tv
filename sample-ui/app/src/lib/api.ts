@@ -7,6 +7,13 @@ export let CAPTURE_ID = ''
 /** true when the id came from a ?capture= link rather than /current */
 export let CAPTURE_PINNED = false
 export const setCapture = (id: string, pinned = false) => { if (!/^capture_[a-f0-9]{64}$/.test(id)) throw new Error('Invalid capture id'); CAPTURE_ID = id; CAPTURE_PINNED = pinned }
+/** true when the API was away and the page opened with the figures that were published with the site (last-good.mjs) */
+export let FROM_COPY = false
+export async function openCopy(): Promise<unknown> {
+  const copy = await fetchJson<{ capture_id: string; catalog: unknown }>('/last-good.json')
+  setCapture(copy.capture_id); FROM_COPY = true
+  return copy.catalog
+}
 export const explorerUrl = (path: string) => `/v1/explorer${path}${path.includes('?') ? '&' : '?'}capture=${CAPTURE_ID}`
 /** A server that has not answered after 15 seconds counts as away. */
 export async function fetchJson<T>(path: string, signal?: AbortSignal): Promise<T> {
