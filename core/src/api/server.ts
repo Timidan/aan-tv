@@ -94,6 +94,15 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
     }
   });
 
+  // Text shrinks to a fifth on its way out; pictures, archives and the live stream pass as they are.
+  server.addHook('onSend', async (request, reply, payload) => {
+    if (!(typeof payload === 'string' || Buffer.isBuffer(payload)) || payload.length < 1_024 || !/json|text|xml/.test(String(reply.getHeader('content-type')))) return payload;
+    reply.header('vary', options.cors_origin ? 'Origin, Accept-Encoding' : 'Accept-Encoding');
+    if (!/\bgzip\b/.test(String(request.headers['accept-encoding'] ?? ''))) return payload;
+    reply.header('content-encoding', 'gzip');
+    return squeeze(payload);
+  });
+
   server.options('/*', async (request, reply) => {
     reply.header('access-control-allow-methods', 'GET, HEAD, OPTIONS');
     reply.header('access-control-allow-headers', 'If-None-Match, Content-Type');
@@ -116,13 +125,6 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
     const live = openLiveReader(options.live_database_path);
     server.addHook('onClose', async () => { live.close(); });
     registerLimit(server);
-    server.addHook('onSend', async (request, reply, payload) => { // the answers shrink to a fifth; the stream is no string and passes as it is
-      if (typeof payload !== 'string' || payload.length < 1_024) return payload;
-      reply.header('vary', 'Origin, Accept-Encoding');
-      if (!/\bgzip\b/.test(String(request.headers['accept-encoding'] ?? ''))) return payload;
-      reply.header('content-encoding', 'gzip');
-      return squeeze(payload);
-    });
     registerMessageRoutes(server, live);
     registerPairs(server, live);
     registerDeeds(server, live);

@@ -3,6 +3,7 @@ import { Ajv } from 'ajv';
 import { generateKeyPairSync } from 'node:crypto';
 import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { gunzipSync } from 'node:zlib';
 
 import { createReadServer } from '../../../src/api/server.js';
 import {
@@ -129,6 +130,10 @@ describe('publication-bound read server', () => {
     });
     expect(conditional.statusCode).toBe(304);
     expect(conditional.body).toBe('');
+
+    const small = await server.inject({ method: 'GET', url: '/v1/network', headers: { 'accept-encoding': 'gzip' } });
+    expect(small.headers['content-encoding']).toBe('gzip');
+    expect(gunzipSync(small.rawPayload).toString()).toBe(response.body);
   });
 
   it('pins parallel evidence requests and collection cursors to their selected publication', async () => {
@@ -485,7 +490,7 @@ describe('publication-bound read server', () => {
       headers: { origin: 'https://example.invalid' },
     });
     expect(origin.headers['access-control-allow-origin']).toBeUndefined();
-    expect(origin.headers.vary).toBe('Origin');
+    expect(origin.headers.vary).toBe('Origin, Accept-Encoding');
   });
 
   it('withholds a file whose bytes changed after the Publication was verified', async () => {
