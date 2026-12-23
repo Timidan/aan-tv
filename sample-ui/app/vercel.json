@@ -4,7 +4,9 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [{ "source": "/v1/live/stream", "destination": "https://aan-live.timidan.xyz/v1/live/stream", "permanent": false }],
   "rewrites": [
+    { "source": "/v1/live/:path*", "destination": "https://aan-live.timidan.xyz/v1/live/:path*" },
     { "source": "/v1/:path*", "destination": "https://aan-api.timidan.xyz/v1/:path*" },
     { "source": "/board", "destination": "https://aan-api.timidan.xyz/board" },
     { "source": "/submit", "destination": "https://aan-api.timidan.xyz/submit" },

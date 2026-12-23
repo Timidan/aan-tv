@@ -42,11 +42,13 @@ path and the actual proxy network CIDR. Example values follow.
 AAN_PUBLIC_ORIGIN=https://aan-tv.vercel.app
 AAN_STATE_DIR=/srv/aan-tv/state
 AAN_TRUSTED_PROXY=172.20.0.0/16
+AAN_LIVE_TRUSTED_PROXY=172.20.0.2
 AAN_VARA_RPC=https://rpc.vara.network
 AAN_ETH_RPC=https://ethereum-rpc.publicnode.com
 ```
 
-The last two settings apply to Pulse only. Vara defaults to the public RPC. Omit
+The last two settings apply to Pulse only. `AAN_LIVE_TRUSTED_PROXY` names the proxy hops
+between a visitor and the live index, separated by commas; `compose.yaml` says why it must be exact. Vara defaults to the public RPC. Omit
 `AAN_ETH_RPC` to skip the Ethereum Router check.
 
 ```bash
@@ -121,6 +123,17 @@ sudo systemctl enable --now aan-explorer-pulse.timer
 systemctl list-timers aan-explorer-pulse.timer
 ```
 
+### Start the live index
+
+`live` follows Vara's finalized blocks and serves `/v1/live/*`. Its file, `live/live.sqlite` under the
+state path, holds public chain data only and can be rebuilt: filling 30 days from the archive node takes
+about three hours. Create the directory with the same owner first. It restarts apart from the API.
+
+```bash
+install -d /srv/aan-tv/state/live
+docker compose -f ops/docker/compose.yaml up -d --no-deps live
+```
+
 ### Proxy and Vercel
 
 On `aan-api.timidan.xyz`, preserve paths and query strings and forward the original
@@ -131,8 +144,12 @@ client address from the trusted proxy. The API reads the app's `index.html` from
 |---|---|
 | `/v1/*`, `/board`, `/submit`, `/treasury`, `/referenda/:index`, `/grants/:id`, `/editions`, `/programs/:key`, `/agents/:key`, `/interactions/:id` | `aan-api:3111` |
 | `/intake/*` | `aan-api:3112` |
+| `/v1/live/*`, unbuffered | `aan-live:3113` |
 
-Deploy the web app after the API. Use the existing Vercel project with Root Directory
+The live index has its own origin, `https://aan-live.timidan.xyz`. The app's `vercel.json` rewrites
+`/v1/live/*` to it and redirects `/v1/live/stream`, so that a browser holds its stream with the server itself.
+
+Deploy the web app after the API and the live index. Use the existing Vercel project with Root Directory
 `sample-ui/app` and production `VITE_INTAKE_ORIGIN=https://aan-intake.timidan.xyz`.
 The app's `vercel.json` rewrites the read routes and `/intake/listings`. Corrections
 use the intake origin directly. From the repository root on the release workstation,

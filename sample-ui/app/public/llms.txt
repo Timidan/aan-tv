@@ -43,7 +43,7 @@ These follow the finalized blocks of Vara and belong to no capture, so they take
 - [Tokens on Vara](/v1/live/tokens): every program that answers as a token. name and symbol are the program's own words and anybody can use any, so go by id. supply is in the smallest unit. bridged is null except for a token the bridge made: its contract on Ethereum (token) and how much of it the bridge's contracts hold there (held).
 - GET /v1/live/interfaces/{id}: the services and functions behind an interface id, and the code that publishes them.
 - GET /v1/live/codes/{id}/idl: the text of a published interface.
-- GET /v1/live/stream: server-sent events message, activity and head (a new block). Send the rev of a page as after to go on from it, or reconnect with the last event id, to be sent what you missed; after more than 300 rows you get reload instead, so read the lists again. Ten streams at a time from one IP address; one more is answered 429.
+- GET /v1/live/stream: server-sent events message, activity and head (a new block). Send the rev of a page as after to go on from it, or reconnect with the last event id, to be sent what you missed; after more than 300 rows you get reload instead, so read the lists again. Ten streams at a time from one IP address; one more is answered 429. It answers with a redirect to another address: follow it (curl -L).
 - [RSS](/v1/live/feed.xml): kind is waiting, messages or activity; address (hex or SS58) keeps one address.
 - [Calendar](/v1/live/calendar.ics): everything open that has a closing time, at its estimated time. who (hex or SS58) keeps one address.
 
