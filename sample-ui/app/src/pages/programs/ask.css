@@ -1,0 +1,23 @@
+/* "Ask this program": what can be asked at the left, its blanks and the answer at the right. */
+.ak { display: grid; gap: 20px; min-height: 340px; align-content: start; outline: none; }
+@media (width >= 60rem) { .ak[data-two] { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 20px 40px; } }
+.ak-side { display: grid; align-content: start; gap: 12px; min-width: 0; } .ak-side h3 { font-size: 15px; font-weight: 700; } .ak-side > p { font-size: 14px; color: var(--soft); }
+.ak-list { display: grid; align-content: start; gap: 16px; }
+.ak-list label { position: relative; display: block; min-height: 40px; padding: 8px 10px; border-radius: var(--round-in); text-align: left; font: inherit; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; cursor: pointer; }
+.ak-list b { font-weight: 400; } .ak-list small { display: block; font-size: 14px; color: var(--soft); } .ak-list h4 { padding: 0 10px 2px; font-size: 14px; color: var(--soft); }
+@media (hover: hover) { .ak-list label:hover { background: var(--under); } } .ak-list label:has(:checked) { background: var(--under); box-shadow: inset 0 0 0 2px var(--ink); } .ak-list :checked + b { font-weight: 700; }
+.ak-list label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: -5px; }
+@media (width >= 60rem) { .ak-pick { display: none; } .ak-list { max-height: 560px; overflow-y: auto; padding: 8px 10px 8px 0; scrollbar-color: auto; box-shadow: inset 0 1px 0 var(--rule), inset 0 -1px 0 var(--rule); }
+  /* a bar that is always there says that the list goes on */
+  .ak-list::-webkit-scrollbar { width: 10px; } .ak-list::-webkit-scrollbar-track { background: var(--under); } .ak-list::-webkit-scrollbar-thumb { background: var(--soft); border-radius: 5px; } }
+@media (width < 60rem) { .ak-side { display: none; } }
+.ak-form { display: grid; gap: 18px; align-content: start; min-width: 0; } .ak-form > header h3 { font-size: 18px; font-weight: 700; width: fit-content; } .ak-form > header p { font-size: 15px; color: var(--soft); max-width: 70ch; }
+.ak-form .lk-field { max-width: 560px; } .ak-form .lk-field > span, .ak-form legend { font-weight: 700; font-size: 15px; }
+.ak-set { display: grid; gap: 14px; justify-items: start; min-width: 0; max-width: 560px; } .ak-set > * { width: 100%; } .ak-set > :is(legend, .lk-tabs, .lk-key) { width: fit-content; } .ak-set > legend { margin-bottom: 6px; }
+.ak-in { display: grid; gap: 14px; padding-left: 16px; box-shadow: inset 2px 0 0 var(--rule); }
+.ak-one { display: grid; gap: 8px; justify-items: start; } .ak-one > :first-child { width: 100%; }
+.ak-bad { font-size: 14px; font-weight: 700; color: var(--critical); }
+.ak-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; font-size: 15px; }
+.ak-said { display: grid; gap: 12px; min-width: 0; padding-top: 18px; box-shadow: 0 -1px 0 var(--rule); } .ak-said[data-old] { opacity: .5; }
+.ak-big { font-size: 30px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; } .ak-text { font-size: 16px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 72ch; }
+@media (width < 48rem), (pointer: coarse) { .ak .lk-well { font-size: 16px; } .ak-list label { min-height: 44px; } }

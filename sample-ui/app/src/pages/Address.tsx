@@ -18,6 +18,7 @@ import { STATES, eras } from "@/lib/plain"
 import { subscan } from "@/lib/vara"
 import { Bad, Got } from "./network/panels"
 import { faults } from "./network/say"
+import { Ask } from "./programs/Ask"
 import { doesWhat, onlyMade } from "./programs/heads"
 import { STATUS, usePages } from "./programs/pages"
 import { known as knownDeed } from "./programs/sentence"
@@ -109,6 +110,7 @@ export function OneThing({ id, asProgram = false, read, crumb, season }: { id: H
     ...(quiet && p ? [["What it is made of", <MadeOf p={p} ss58={v.ss58} status={status} />] as [string, ReactNode]] : []),
   ]
 
+  const canAsk = asProgram && p?.status === "active" && p.has_interface && !!p.code_id
   const top = <>
     <PageMeta title={season ? `${name}, ${asProgram ? "program" : "agent"}` : name} description={season?.meta.description} canonical={season?.meta.canonical ?? `/${asProgram ? "programs" : "address"}/${id}`} image={season?.meta.image} />
     <Crumb items={[["AAN-TV", "/"], own && !season ? ["Staking", "/staking"] : v?.pool ? ["Staking pools", "/staking?of=pools"] : crumb, name]} />
@@ -118,7 +120,7 @@ export function OneThing({ id, asProgram = false, read, crumb, season }: { id: H
     <Shell>
       {top}
       <PageHead title={typeof title === "string" && !named && title.includes(name) ? <span data-tip={id}>{headline(title)}</span> : title}
-        sub={<>{what}<span className="ot-id">{named && <span data-tip={id}>{short(id)}</span>}<Copy text={id} label="Copy address" />{season?.links}</span></>} aside={now && !(quiet && span === "30") ? <SpanChoice value={stretch ? "" as never : chosen} onChange={setSpan} /> : undefined} />
+        sub={<>{what}<span className="ot-id">{named && <span data-tip={id}>{short(id)}</span>}<Copy text={id} label="Copy address" />{canAsk && <Jump className="lk-link" to="ask">Ask this program</Jump>}{season?.links}</span></>} aside={now && !(quiet && span === "30") ? <SpanChoice value={stretch ? "" as never : chosen} onChange={setSpan} /> : undefined} />
       {season && <div className="mb-4"><Choice label="What the page shows" value={now ? "now" : "season"} options={[["now", "Now"], ["season", "The agents’ season"]]} onChange={(x) => setParams((q) => { q.set("show", x); return q }, { replace: true, preventScrollReset: true })} /></div>}
       {!now ? season!.panels : <div className="lk-grid" aria-busy={busy}>
         {single ? null : quiet ? own && <><Panel title="Its work, every half day" span={8}><Work v={own} read={validators!} /></Panel><Panel title="Facts" span={4}>{facts}</Panel></> : <>
@@ -135,6 +137,7 @@ export function OneThing({ id, asProgram = false, read, crumb, season }: { id: H
         {v && !quiet && p && <Panel title="What it is made of"><MadeOf p={p} ss58={v.ss58} status={status} /></Panel>}
         {v && !p && (!quiet || own) && <Panel title="Exact ids">{ids}</Panel>}
       </div>}
+      {canAsk && <div className="lk-grid"><Ask id={id} code={p!.code_id!} /></div>}
     </Shell>
   )
 }
