@@ -247,6 +247,41 @@ export interface BridgeSums {
 export interface BridgePage extends Page<BridgeTransfer>, Reading { eth_root_block: number; /** Vara sends nothing. */ paused: boolean; /** Nothing can be finished on Ethereum. */ paused_on_ethereum: boolean; block: number; sums: BridgeSums }
 export interface BridgeOne extends BridgeTransfer { reading: Reading & { block: number } }
 
+/** One event log emitted by the Vara.eth Router contract on Ethereum. */
+export interface VaraEthEvent {
+  block: number;
+  tx_hash: Hex;
+  log_index: number;
+  topic0: Hex | null;
+  topics: Hex[];
+  data: Hex;
+  ts: number | null;
+  etherscan: string;
+}
+
+/** Aggregate Vara.eth Router and WVARA state plus incrementally scanned finalized Router logs. */
+export interface VaraEthReading {
+  router: Hex;
+  wvara: Hex;
+  ethereum_block: number;
+  ethereum_ts: number;
+  paused: boolean;
+  validators: number;
+  validators_threshold: number;
+  programs: number;
+  validated_codes: number;
+  genesis_ms: number;
+  last_batch_ms: number;
+  last_batch_hash: Hex;
+  days_since_last_batch: number;
+  wvara_total_supply_raw: string;
+  wvara_held_by_router_raw: string;
+  scanned_from_block: number | null;
+  scanned_to_block: number | null;
+  events: VaraEthEvent[];
+}
+export interface VaraEth extends Reading, VaraEthReading {}
+
 export interface ValidatorEra {
   id: Hex;
   name: string | null;

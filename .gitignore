@@ -20,6 +20,7 @@ var/
 # Notes, plans and research used while building stay local. Only the README and the asset credits are tracked.
 *.md
 !/README.md
+!/skills/aan-tv/SKILL.md
 !/sample-ui/app/public/room/CREDITS.md
 !/sample-ui/app/public/brand/ATTRIBUTION.md
 !/editorial/**/*.md

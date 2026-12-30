@@ -3,6 +3,8 @@ import { Value } from '@sinclair/typebox/value';
 
 import { ApiProblem, problemDocument } from '../api/errors.js';
 import { Listing, validLinks } from '../explorer/listings.js';
+import { declarationSignMessage, listingSignMessage, verifyVaraSignature } from '../explorer/signatures.js';
+import { DeclarationIntake } from '../explorer/treasury.js';
 import { DisputeSpool } from './spool.js';
 import {
   DisputeIntakeSchema,
@@ -77,8 +79,47 @@ export async function createIntakeServer(
     if (!Value.Check(Listing, item) || !validLinks(item) || !!item.signature !== !!item.signer_address) {
       throw new ApiProblem(400, 'invalid-request', 'Check program, category, HTTPS links and optional signature pair.');
     }
+    let extra: { signature_verified?: boolean; signer_hex?: string | null } = {};
+    if (item.signature && item.signer_address) {
+      const check = await verifyVaraSignature(listingSignMessage(item), item.signature, item.signer_address);
+      if (!check.valid) {
+        throw new ApiProblem(400, 'invalid-request', 'Signature does not match signer_address for this listing.');
+      }
+      extra = { signature_verified: true, signer_hex: check.signer_hex };
+    }
     try {
-      return reply.code(202).send(await spool.list(item, request.ip));
+      return reply.code(202).send(await spool.list(item, request.ip, extra));
+    } catch (error) {
+      if (/rate limit/i.test(String(error))) throw new ApiProblem(429, 'too-many-requests', 'Submission rate limit exceeded.');
+      throw error;
+    }
+  });
+
+  server.post('/intake/declarations', async (request, reply) => {
+    if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers['content-type'] ?? '')) {
+      throw new ApiProblem(415, 'unsupported-media-type', 'Declarations require JSON.');
+    }
+    const item = request.body;
+    if (
+      !Value.Check(DeclarationIntake, item)
+      || (!item.spend_id && item.referendum_index == null)
+      || !Number.isFinite(Date.parse(item.declared_at))
+      || !validLinks({
+        ...(item.declared_repo ? { repo: item.declared_repo } : {}),
+        ...(item.declared_url ? { url: item.declared_url } : {}),
+      })
+    ) {
+      throw new ApiProblem(400, 'invalid-request', 'Check grant reference, declared programs, links, timestamp and signature.');
+    }
+    const check = await verifyVaraSignature(declarationSignMessage(item), item.signature, item.beneficiary);
+    if (!check.valid) {
+      throw new ApiProblem(400, 'invalid-request', 'Signature does not match beneficiary for this declaration.');
+    }
+    try {
+      return reply.code(202).send(await spool.declare(item, request.ip, {
+        signature_verified: true,
+        beneficiary_hex: check.signer_hex,
+      }));
     } catch (error) {
       if (/rate limit/i.test(String(error))) throw new ApiProblem(429, 'too-many-requests', 'Submission rate limit exceeded.');
       throw error;

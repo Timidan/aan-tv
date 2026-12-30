@@ -3,19 +3,42 @@ import type Database from 'better-sqlite3';
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { ApiProblem } from '../api/errors.js';
+import { declarationSignMessage, normalizeAccountHex, verifyVaraSignature } from './signatures.js';
 
 const link = Type.Union([Type.Null(), Type.String({ pattern: '^https?://[^\\s]+$' })]);
+const address = Type.String({ pattern: '^(?:0x[a-fA-F0-9]{64}|[1-9A-HJ-NP-Za-km-z]{46,49})$' });
+const signatureHex = Type.String({ pattern: '^0x[a-fA-F0-9]{128}(?:[a-fA-F0-9]{2})?$' });
+const isoTimestamp = Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$' });
+
+const DeclarationBase = {
+  referendum_index: Type.Optional(Type.Integer({ minimum: 0 })),
+  spend_id: Type.Optional(Type.String({ pattern: '^(spend|proposal|ref)-[0-9]+$' })),
+  declared_programs: Type.Array(Type.String({ pattern: '^0x[a-f0-9]{64}$' }), { uniqueItems: true }),
+  declared_repo: link,
+  declared_url: link,
+  declared_at: isoTimestamp,
+};
+
+export const DeclarationIntake = Type.Object({
+  ...DeclarationBase,
+  beneficiary: address,
+  signature: signatureHex,
+}, { additionalProperties: false });
+export type DeclarationIntakeItem = Static<typeof DeclarationIntake>;
+
 const Declarations = Type.Object({
   schema_version: Type.Literal(1),
   items: Type.Array(Type.Object({
-    referendum_index: Type.Optional(Type.Integer({ minimum: 0 })),
-    spend_id: Type.Optional(Type.String({ pattern: '^(spend|proposal|ref)-[0-9]+$' })),
-    declared_programs: Type.Array(Type.String({ pattern: '^0x[a-f0-9]{64}$' }), { uniqueItems: true }),
-    declared_repo: link, declared_url: link,
-    declared_at: Type.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$' }),
+    ...DeclarationBase,
+    beneficiary: Type.Optional(address),
+    signature: Type.Optional(signatureHex),
+    verified: Type.Optional(Type.Boolean()),
   }, { additionalProperties: false })),
 }, { additionalProperties: false });
-type Declaration = Static<typeof Declarations>['items'][number];
+export type Declaration = Static<typeof Declarations>['items'][number] & {
+  signature_status?: 'verified' | 'invalid' | 'unverified';
+  signer_hex?: string | null;
+};
 
 export async function readDeclarations(path: string): Promise<Declaration[]> {
   let doc: unknown;
@@ -27,7 +50,30 @@ export async function readDeclarations(path: string): Promise<Declaration[]> {
   if (!Value.Check(Declarations, doc) || doc.items.some(d => (!d.spend_id && d.referendum_index == null) || !Number.isFinite(Date.parse(d.declared_at)))) {
     throw new ApiProblem(500, 'internal-error', 'Explorer declarations file is invalid.');
   }
-  return doc.items.sort((a, b) => Date.parse(b.declared_at) - Date.parse(a.declared_at));
+  const verified = await Promise.all(doc.items.map(async (item): Promise<Declaration> => {
+    if (!item.beneficiary || !item.signature) {
+      return { ...item, signature_status: 'unverified', signer_hex: item.beneficiary ? normalizeAccountHex(item.beneficiary) : null };
+    }
+    const check = await verifyVaraSignature(
+      declarationSignMessage({
+        referendum_index: item.referendum_index,
+        spend_id: item.spend_id,
+        beneficiary: item.beneficiary,
+        declared_programs: item.declared_programs,
+        declared_repo: item.declared_repo,
+        declared_url: item.declared_url,
+        declared_at: item.declared_at,
+      }),
+      item.signature,
+      item.beneficiary,
+    );
+    return {
+      ...item,
+      signature_status: check.valid ? 'verified' : 'invalid',
+      signer_hex: check.signer_hex,
+    };
+  }));
+  return verified.sort((a, b) => Date.parse(b.declared_at) - Date.parse(a.declared_at));
 }
 
 type Entry = {
@@ -169,6 +215,7 @@ export function deriveTreasury(capture: Capture, data: TreasurySnapshot) {
       payout_block: e.payout_block ?? null, valid_from_block: e.valid_from_block ?? null, expire_at_block: e.expire_at_block ?? null,
       deadline_estimate: e.deadline_estimate ?? ref?.deadline_estimate ?? null, prior_treasury_count: 0, prior_treasury_raw: '0',
       declared_programs: [] as string[], declared_repo: null as string | null, declared_url: null as string | null,
+      declaration_verified: false, declaration_signature_status: null as 'verified' | 'invalid' | 'unverified' | null,
       post_payout_observed: null as Observed | null,
     };
   }
@@ -264,6 +311,7 @@ export function treasuryRecord(db: Database.Database, capture: Capture & { deriv
   const { schema_version, capture_id, captured_at, finalized_block, limitations } = payload;
   const header = { schema_version, capture_id, captured_at, finalized_block, limitations };
   const timelines = new Map<string, TimelineEvent[]>();
+  let hasUnverifiedDeclaration = false;
   for (const grant of payload.spends) {
     const timeline: TimelineEvent[] = [];
     timelines.set(grant.id, timeline);
@@ -273,13 +321,31 @@ export function treasuryRecord(db: Database.Database, capture: Capture & { deriv
       && (d.spend_id == null || d.spend_id === grant.id) && (d.referendum_index == null || d.referendum_index === grant.referendum_index));
     if (declaration) {
       const { declared_programs, declared_repo, declared_url, declared_at } = declaration;
-      Object.assign(grant, { declared_programs, declared_repo, declared_url });
-      timeline.push({ kind: 'declaration', block: null, ts: declared_at, label: 'Grantee declaration', detail: [...declared_programs, declared_repo, declared_url].filter(Boolean).join(' · ') });
+      const grantBeneficiary = grant.beneficiary ? normalizeAccountHex(grant.beneficiary) : null;
+      const signerHex = declaration.signer_hex ?? (declaration.beneficiary ? normalizeAccountHex(declaration.beneficiary) : null);
+      const sigStatus = declaration.signature_status ?? 'unverified';
+      const matchesBeneficiary = !grantBeneficiary || !signerHex || grantBeneficiary === signerHex;
+      const declaration_verified = sigStatus === 'verified' && matchesBeneficiary;
+      if (!declaration_verified) hasUnverifiedDeclaration = true;
+      Object.assign(grant, {
+        declared_programs,
+        declared_repo,
+        declared_url,
+        declaration_verified,
+        declaration_signature_status: sigStatus,
+      });
+      timeline.push({
+        kind: 'declaration',
+        block: null,
+        ts: declared_at,
+        label: declaration_verified ? 'Verified grantee declaration' : 'Grantee declaration',
+        detail: [...declared_programs, declared_repo, declared_url].filter(Boolean).join(' · '),
+      });
     }
     observe(db, payload, data, grant, timeline);
     timeline.sort((a,b) => a.block !== null && b.block !== null ? a.block - b.block : a.ts && b.ts ? Date.parse(a.ts) - Date.parse(b.ts) : 0);
   }
-  if ([...timelines.values()].some(events => events.some(e => e.kind === 'declaration'))) limitations.push(
+  if (hasUnverifiedDeclaration) limitations.push(
     'Program and link declarations are unverified. Activity counts cover only dated registrations and visible messages to declared programs after a recorded payout. The timeline shows the latest message per program. Beneficiary nonce changes are unavailable.',
   );
   return {

@@ -7,6 +7,7 @@ import { Value } from '@sinclair/typebox/value';
 
 import type { Static } from '@sinclair/typebox';
 import type { Listing } from '../explorer/listings.js';
+import type { DeclarationIntakeItem } from '../explorer/treasury.js';
 import { compareText } from '../evidence/canonical.js';
 import { writePrivateJson } from './atomic.js';
 import {
@@ -187,12 +188,35 @@ export class DisputeSpool {
     return { now, ipHash };
   }
 
-  async list(input: Static<typeof Listing>, ipAddress: string) {
+  async list(input: Static<typeof Listing>, ipAddress: string, extra?: { signature_verified?: boolean; signer_hex?: string | null }) {
     const { now } = await this.#limit(ipAddress);
     const key = receiptStorageKey(receiptToken(this.#random));
     const path = join(this.#root, 'private', 'listings', key + '.json');
     await assertAbsent(path);
-    const receipt = { received_at: now, signature_provided: !!input.signature };
+    const receipt = {
+      received_at: now,
+      signature_provided: !!input.signature,
+      signature_verified: extra?.signature_verified ?? false,
+    };
+    await writePrivateJson(path, {
+      schema_version: 1,
+      ...input,
+      ...(extra?.signer_hex ? { signer_hex: extra.signer_hex } : {}),
+      ...receipt,
+    });
+    return receipt;
+  }
+
+  async declare(input: DeclarationIntakeItem, ipAddress: string, extra: { signature_verified: boolean; beneficiary_hex: string | null }) {
+    const { now } = await this.#limit(ipAddress);
+    const key = receiptStorageKey(receiptToken(this.#random));
+    const path = join(this.#root, 'private', 'declarations', key + '.json');
+    await assertAbsent(path);
+    const receipt = {
+      received_at: now,
+      signature_verified: extra.signature_verified,
+      beneficiary_hex: extra.beneficiary_hex,
+    };
     await writePrivateJson(path, { schema_version: 1, ...input, ...receipt });
     return receipt;
   }

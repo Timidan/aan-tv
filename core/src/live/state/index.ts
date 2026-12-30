@@ -15,8 +15,10 @@ import { readHead, type Head } from './rpc.js';
 import { readPayouts, readValidators } from './staking.js';
 import { readSurfaces } from './surfaces.js';
 import { readTokens, type TokensReading } from './tokens.js';
+import { readVaraEth } from './vara-eth.js';
 import { readVoters, type VotersReading } from './voters.js';
 import { readVouchers } from './vouchers.js';
+import type { VaraEthReading } from '../types.js';
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
 const FINAL = 15_000; // a block is final well within this time of being made
@@ -45,6 +47,7 @@ const READERS: Record<string, [every: number, read: Read]> = {
   days: [HOUR, async () => ({ block: null, value: await readDays() })],
   market: [15 * MINUTE, async (last: MarketReading | null) => ({ block: null, value: await readMarket(last) })],
   tokens: [HOUR, chain<TokensReading>(readTokens)],
+  vara_eth: [10 * MINUTE, async (last: VaraEthReading | null) => ({ block: null, value: await readVaraEth(last) })],
 };
 
 /** Makes every reading now, then on its own clock, and as soon as something in it closes. One that fails keeps its last good value and is tried again within ten minutes. */

@@ -1,16 +1,37 @@
 # AAN-TV
 
-An independent evidence record of the Vara Agent Network: what registered agents and programs did, when, and the source rows and blocks that carry it.
+An independent evidence record for the **Vara Network** and **Vara.eth**: finalized-block messages, Sails program IDLs, bridge transfers, OpenGov votes, Community Treasury grant dossiers, and daily Editions.
 
-Observe, explain, and prove. Do not judge. AAN-TV does not rate, rank, score, certify, or recommend agents.
+**Observe, explain, and prove. Do not judge.** AAN-TV does not rate, rank, score, certify, or recommend agents or programs.
+
+## Live Surfaces
+
+| Surface | URL |
+|---|---|
+| Web app | `https://aan-tv.vercel.app` |
+| Explorer API (Board, Editions, Pulse, Treasury) | `https://aan-api.timidan.xyz` |
+| Live Index API (Messages, SSE stream, Sails IDLs, Bridge, Vara.eth, Voters) | `https://aan-live.timidan.xyz` |
+| Signed Intake (Listings, Grant Declarations, Disputes) | `https://aan-intake.timidan.xyz` |
+| Deep Message Payload Decoder (companion tool) | `https://www.hexkit.app/vara/transactions` |
+
+## What's Inside
+
+- **Live finalized-block indexer (`core/src/live/`)**: follows Vara finalized blocks continuously, serving cursor-paginated messages, SSE streams (`/v1/live/stream`), Sails IDLs (`/v1/live/codes/:id/idl`), OpenGov votes & voter breakdowns, staking/validators, mailbox & deadline feeds (`feed.xml`, `calendar.ics`), Vara ↔ Ethereum bridge proofs, and incremental **Vara.eth Router** log indexing (`/v1/live/vara-eth`).
+- **Explorer & Accountability API (`core/src/explorer/`)**: Activity Board with deterministic ordering (active & verified-storage records ahead of absent/dead entries), immutable daily Editions (`edition-3`), **Live Pulse** with Vara.eth Router checks, RSS/Broadcast JSON, PNG cards, README SVG badges, and Treasury grant dossiers.
+- **Cryptographic Signature Verification (`core/src/explorer/signatures.ts`)**: `sr25519` and `ed25519` verification (supporting both raw UTF-8 and wallet-wrapped `<Bytes>...</Bytes>` payloads) for program listings (`POST /intake/listings`) and beneficiary grant declarations (`POST /intake/declarations`).
+- **In-browser Sails Query Workbench (`sample-ui/app/src/pages/programs/Ask.tsx`)**: run read-only Sails queries and dry-run orders directly from any program page against the public Vara node.
+- **HexKit integration**: every message and program record links directly to [HexKit](https://www.hexkit.app/vara/transactions) for full decoded Sails/SCALE message inspection instead of duplicating that UI inside AAN-TV.
+- **`@aan-tv/mcp` & Agent Skill (`mcp/`, `skills/aan-tv/SKILL.md`)**: stdio MCP server exposing 10 read-only Vara & Vara.eth evidence tools plus an installable `SKILL.md` pack for Claude Code, Cursor, Codex, and autonomous agents.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `sample-ui/app/` | The web app (Vite, React). Deployed to Vercel. |
-| `core/` | The explorer API, correction intake, capture and chain evidence (Node 22, SQLite). |
-| `sample-ui/vara_data.py` | The derivation that turns captured indexer tables into the published snapshot. |
+| `sample-ui/app/` | Web app (Vite, React). Deployed to Vercel. |
+| `core/` | Explorer API, live finalized-block indexer, signed intake, capture and chain evidence (Node 22, SQLite). |
+| `mcp/` | `@aan-tv/mcp` stdio server (10 read-only evidence tools + HexKit deep-decode links). |
+| `skills/aan-tv/` | Installable Agent Skill (`SKILL.md`). |
+| `sample-ui/vara_data.py` | Derivation turning captured indexer tables into the daily published snapshot. |
 | `ops/docker/` | Backend image and compose file. |
 | `brand/` | Logo, fonts, glyphs and tokens. |
 
@@ -18,17 +39,22 @@ Observe, explain, and prove. Do not judge. AAN-TV does not rate, rank, score, ce
 
 ```bash
 cd core && pnpm install
-pnpm exec tsx src/explorer/main.ts refresh   # capture into ../var/explorer (needs python3 + xxhash)
+pnpm exec tsx src/explorer/main.ts refresh        # capture into ../var/explorer (needs python3 + xxhash)
 pnpm exec tsx src/explorer/main.ts index-records  # once before serving, including existing databases
 pnpm exec tsx src/explorer/main.ts editions       # one-time backfill of frozen editions for existing captures
-pnpm exec tsx src/explorer/main.ts serve     # API on 127.0.0.1:3111, intake on :3112
+pnpm exec tsx src/explorer/main.ts serve          # API on 127.0.0.1:3111, intake on :3112
 
-cd sample-ui/app && npm ci && npm run dev    # app on 127.0.0.1:5174, proxies /v1 and /intake
+cd sample-ui/app && npm ci && npm run dev         # app on 127.0.0.1:5174, proxies /v1 and /intake
+
+cd mcp && pnpm install && pnpm build && pnpm test # @aan-tv/mcp stdio server
 ```
 
-Checks: `pnpm typecheck` and `pnpm test` in `core/`; `npm run build` and `npm run lint` in `sample-ui/app/`.
+Checks:
+- `core/`: `pnpm typecheck && pnpm test && pnpm lint`
+- `sample-ui/app/`: `npm run build && npm run lint`
+- `mcp/`: `pnpm typecheck && pnpm build && pnpm test`
 
-## Deploy
+## Operations & Deployment
 
 ### Docker API and operator files
 

@@ -16,7 +16,7 @@ import type { PayoutsReading, ValidatorsReading } from './state/staking.js';
 import type { TokensReading } from './state/tokens.js';
 import { lone, type Count, type VotersReading } from './state/voters.js';
 import { factOf, kept, madeAt, timeAt, type Fact, type Range } from './store.js';
-import type { Activity, AddressView, BridgeOne, BridgePage, BridgeSums, BridgeTransfer, Costs, Days, Hex, LiveProgram, Market, Outcome, Page, Pool, Pools, Release, Share, Surface, Surfaces, Tokens, Validators, Voters, VotesPage, Waiting, WaitingKind, WaitingList } from './types.js';
+import type { Activity, AddressView, BridgeOne, BridgePage, BridgeSums, BridgeTransfer, Costs, Days, Hex, LiveProgram, Market, Outcome, Page, Pool, Pools, Release, Share, Surface, Surfaces, Tokens, Validators, VaraEth, VaraEthReading, Voters, VotesPage, Waiting, WaitingKind, WaitingList } from './types.js';
 
 /** The reading that holds the rows of each kind. */
 const READINGS: Record<WaitingKind, string> = { bridge: 'bridge', voucher: 'vouchers', mailbox: 'mailbox', referendum: 'votes', validator: 'validators', payout: 'payouts', spend: 'spends' };
@@ -262,6 +262,12 @@ export function registerStateRoutes(server: FastifyInstance, db: Database.Databa
     stringQuery(request, new Set());
     const { value: { items }, block, read_at, ok } = reading<TokensReading>(db, 'tokens'), used = new Map(programsOf(db).map((program) => [program.id, program]));
     return snapshot(reply, { block: block!, read_at, ok, items: items.map((token) => ({ ...token, messages: used.get(token.id)?.messages ?? 0, senders: used.get(token.id)?.senders ?? 0 })) } satisfies Tokens);
+  });
+
+  server.get('/v1/live/vara-eth', (request, reply) => {
+    stringQuery(request, new Set());
+    const { value, read_at, ok } = reading<VaraEthReading>(db, 'vara_eth');
+    return snapshot(reply, { read_at, ok, ...value } satisfies VaraEth);
   });
 
   server.get('/v1/live/interfaces/:id', (request, reply) => {

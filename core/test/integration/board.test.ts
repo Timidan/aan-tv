@@ -6,7 +6,12 @@ import { expect, test } from 'vitest';
 import { createReadServer } from '../../src/api/server.js';
 import { createIntakeServer } from '../../src/disputes/server.js';
 import { openEvidenceWriter } from '../../src/evidence/database.js';
+import { Keyring } from '@polkadot/api';
+import { cryptoWaitReady } from '@polkadot/util-crypto';
 import { readWatchlist } from '../../src/explorer/listings.js';
+import { listingSignMessage } from '../../src/explorer/signatures.js';
+
+const toHex = (bytes: Uint8Array) => '0x' + Buffer.from(bytes).toString('hex');
 
 const program = '0x' + 'a'.repeat(64), app = '0x' + 'b'.repeat(64);
 const now = '2026-11-28T06:00:00Z', then = '2026-11-27T06:00:00Z';
@@ -110,14 +115,20 @@ test('listings stay private, enforce the signature pair, origin and shared rate 
     expect((await post({}, 'https://other.test')).statusCode).toBe(403);
     expect((await post({ signature: '0x1234' })).statusCode).toBe(400);
     expect((await post({ url: 'javascript:example' })).statusCode).toBe(400);
-    const response = await post({ signer_address: app, signature: '0x' + 'a'.repeat(128) });
+    expect((await post({ signer_address: app, signature: '0x' + 'a'.repeat(128) })).statusCode).toBe(400);
+    await cryptoWaitReady();
+    const pair = new Keyring({ type: 'sr25519', ss58Format: 137 }).addFromUri('//Alice');
+    const signerHex = toHex(pair.publicKey);
+    const sig = toHex(pair.sign(listingSignMessage(item)));
+    const response = await post({ signer_address: pair.address, signature: sig });
     expect(response.statusCode).toBe(202);
-    expect(response.json().signature_provided).toBe(true);
-    expect(response.body).not.toContain(app);
+    expect(response.json()).toMatchObject({ signature_provided: true, signature_verified: true });
+    expect(response.body).not.toContain(pair.address);
+    expect(response.body).not.toContain(signerHex);
     const dir = join(root, 'private', 'listings'), file = join(dir, (await readdir(dir))[0]!);
     expect((await stat(file)).mode & 0o777).toBe(0o600);
     const text = await readFile(file, 'utf8');
-    expect(JSON.parse(text)).toMatchObject({ ...item, signature_provided: true });
+    expect(JSON.parse(text)).toMatchObject({ ...item, signature_provided: true, signature_verified: true, signer_hex: signerHex });
     expect(text).not.toContain('127.0.0.1');
     for (let i = 0; i < 4; i++) expect((await post()).statusCode).toBe(202);
     expect((await post()).statusCode).toBe(429);

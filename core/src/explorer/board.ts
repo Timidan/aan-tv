@@ -89,7 +89,12 @@ export async function activityBoard(db: Database.Database, root: string, capture
     if (p.registered_at != null && p.registered_at >= start && p.registered_at < end)
       event('agents', 'registration', name + ' registered', '/programs/' + id, null, p.registered_at);
     return { ...row(id, name, p, 'agents'), category: 'agent', registered_at: p.registered_at ?? null };
-  });
+  }).sort((a, b) =>
+    (b.messages_14d ?? -1) - (a.messages_14d ?? -1)
+    || Number(b.storage === 'Active') - Number(a.storage === 'Active')
+    || (a.quiet_days ?? Number.MAX_SAFE_INTEGER) - (b.quiet_days ?? Number.MAX_SAFE_INTEGER)
+    || (b.registered_at ?? -1) - (a.registered_at ?? -1)
+    || compareText(a.id, b.id));
   const ecosystem = watch.filter(w => !data.programs?.[w.id] && (!w.added_at || Date.parse(w.added_at) <= end)).map(w => {
     const item = row(w.id, w.name, w as Program, 'ecosystem');
     const added = w.added_at ? Date.parse(w.added_at) : null;
