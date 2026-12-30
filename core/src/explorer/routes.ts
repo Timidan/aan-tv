@@ -29,8 +29,8 @@ const CorrectionsSchema = Type.Object({
   }, { additionalProperties: false })),
 }, { additionalProperties: false });
 
-export async function registerExplorerRoutes(server: FastifyInstance, databasePath: string, shell?: { web_root?: string; public_base_url: string; corrections_path?: string }): Promise<Database.Database> {
-  const db = await openEvidenceReader(databasePath);
+export async function registerExplorerRoutes(server: FastifyInstance, databasePath: string, shell?: { web_root?: string; public_base_url: string; corrections_path?: string; verify_database?: boolean }): Promise<Database.Database> {
+  const db = await openEvidenceReader(databasePath, { verify: shell?.verify_database ?? true });
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name='explorer_records_visible'").get()) {
     db.close();
     throw new Error('Explorer records index missing: run index-records --root PATH before serving.');

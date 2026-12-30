@@ -21,7 +21,7 @@ import { openLiveStore } from '../live/store.js';
 const { values, positionals } = parseArgs({ allowPositionals: true, options: {
   root: { type:'string', default: '../var/explorer' }, raw: {type:'string'}, derived: {type:'string'},
   origin: {type:'string', default:'http://127.0.0.1:5174'}, 'web-root': {type:'string'}, port: {type:'string'}, 'intake-port': {type:'string',default:'3112'}, host: {type:'string',default:'127.0.0.1'}, 'trust-proxy': {type:'string'},
-  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, block:{type:'string'}, blocks:{type:'string'}, rpc:{type:'string'}, 'eth-rpc':{type:'string'}, days:{type:'string',default:'30'},
+  'trusted-keys': {type:'string'}, 'publication-root': {type:'string'}, out:{type:'string'}, season:{type:'string',default:'1'}, 'max-blocks':{type:'string',default:'200'}, block:{type:'string'}, blocks:{type:'string'}, rpc:{type:'string'}, 'eth-rpc':{type:'string'}, days:{type:'string',default:'30'}, 'verify-db':{type:'boolean',default:false},
 } });
 const root = resolve(values.root);
 const database = join(root,'evidence.sqlite');
@@ -83,12 +83,12 @@ if (command === 'import') {
   try { await db.backup(resolve(values.out)); } finally {db.close();}
   console.log('SQLite backup complete; immutable source packs remain in '+join(root,'raw'));
 } else if (command === 'serve') {
-  const db=await openEvidenceWriter(database,'open-or-create',{verify:false});db.close(); // the read server checks the whole file when it opens it; once is enough
+  const db=await openEvidenceWriter(database,'open-or-create',{verify:false});db.close(); // full integrity scans run on backup/maintenance commands or --verify-db
   const secretPath=join(root,'intake-secret');
   try {await writeFile(secretPath,randomBytes(32),{flag:'wx',mode:0o600});} catch(e) {if ((e as NodeJS.ErrnoException).code!=='EEXIST') throw e;}
   const port=Number(values.port??'3111'), intakePort=Number(values['intake-port']);
   if (![port,intakePort].every(n=>Number.isInteger(n)&&n>0&&n<65536)) throw new Error('Invalid port');
-  const server=await createReadServer({database_path:database,publication_root:values['publication-root']??join(root,'publications'),operational_status_path:join(root,'refresh-status.json'),corrections_path:join(root,'corrections.json'),trusted_public_key:values['trusted-keys']?await loadTrustedPublicKeys(values['trusted-keys']):[],public_base_url:values.origin,...(values['web-root']?{web_root:/^https?:\/\//.test(values['web-root'])?values['web-root']:resolve(values['web-root'])}:{}),cors_origin:values.origin});
+  const server=await createReadServer({database_path:database,verify_database:Boolean(values['verify-db']),publication_root:values['publication-root']??join(root,'publications'),operational_status_path:join(root,'refresh-status.json'),corrections_path:join(root,'corrections.json'),trusted_public_key:values['trusted-keys']?await loadTrustedPublicKeys(values['trusted-keys']):[],public_base_url:values.origin,...(values['web-root']?{web_root:/^https?:\/\//.test(values['web-root'])?values['web-root']:resolve(values['web-root'])}:{}),cors_origin:values.origin});
   const intake=await createIntakeServer({spool_root:join(root,'intake'),rate_limit_secret:await readFile(secretPath),...(values['trust-proxy']?{trust_proxy:values['trust-proxy'].split(',')}:{}),cors_origin:values.origin});
   try {
     await server.listen({host:values.host,port});

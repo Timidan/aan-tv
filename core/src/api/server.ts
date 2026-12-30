@@ -35,6 +35,8 @@ export interface ReadServerOptions {
   web_root?: string;
   cors_origin?: string;
   body_limit_bytes?: number;
+  /** Run full SQLite integrity_check / foreign_key_check on reader open. Defaults to true. */
+  verify_database?: boolean;
 }
 
 function normalizedPublicBaseUrl(value: string): string {
@@ -118,7 +120,12 @@ export async function createReadServer(options: ReadServerOptions): Promise<Fast
   registerFileRoutes(server, reader, { public_base_url: publicBaseUrl });
   registerEditorialRoutes(server, reader, { public_base_url: publicBaseUrl });
   if (options.database_path) {
-    const explorerDatabase = await registerExplorerRoutes(server, options.database_path, { public_base_url: publicBaseUrl, ...(options.web_root ? { web_root: options.web_root } : {}), ...(options.corrections_path ? { corrections_path: options.corrections_path } : {}) });
+    const explorerDatabase = await registerExplorerRoutes(server, options.database_path, {
+      public_base_url: publicBaseUrl,
+      ...(options.web_root ? { web_root: options.web_root } : {}),
+      ...(options.corrections_path ? { corrections_path: options.corrections_path } : {}),
+      ...(options.verify_database !== undefined ? { verify_database: options.verify_database } : {}),
+    });
     registerChainRoutes(server, explorerDatabase);
   }
   if (options.live_database_path) {

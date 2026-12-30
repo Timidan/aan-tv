@@ -250,7 +250,10 @@ export async function openEvidenceWriter(
   }
 }
 
-export async function openEvidenceReader(path: string): Promise<Database.Database> {
+export async function openEvidenceReader(
+  path: string,
+  options: { verify?: boolean } = { verify: true },
+): Promise<Database.Database> {
   if (!await pathExists(path)) {
     throw new Error('Evidence database does not exist: ' + path);
   }
@@ -263,7 +266,7 @@ export async function openEvidenceReader(path: string): Promise<Database.Databas
     database.pragma('foreign_keys = ON');
     database.pragma('busy_timeout = 5000');
     database.pragma('query_only = ON');
-    verifyIntegrity(database);
+    if (options.verify !== false) verifyIntegrity(database);
     return database;
   } catch (error) {
     database.close();
