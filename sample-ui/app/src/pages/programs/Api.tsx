@@ -26,6 +26,7 @@ const LIVE = [
   ['/v1/live/address/{id}', 'Read an address', 'Who it is publicly known to be and where that is said, what waits on it, its balance, its share in a staking pool, its bridge transfers and the validators it backs. Hex or SS58. `share` is null when it has none, and also when `share_read` is false. `pool` is the staking pool whose VARA the address holds.'],
   ['/v1/live/waiting', 'See what is still open', 'The soonest to close first. Narrow with `who` (hex or SS58) and `kind`: `bridge`, `voucher`, `mailbox`, `referendum`, `validator`, `payout` or `spend`. A kind in `unread` was not read: unknown, not none. One in `failed` could not be read the last time, so its rows are older.'],
   ['/v1/live/bridge', 'Follow transfers to Ethereum', 'Newest first, each with its state there. Add a number to read one: `/v1/live/bridge/909`. `state` keeps `ready`, `delivered`, `needs_root` or `unknown`. `sums` counts them all by state and by month. `final` says whether the delivery is in a final Ethereum block, `note` what stands in the way. `delivery` is the call that delivers it, given only while a test under an hour old passed.'],
+  ['/v1/live/vara-eth', 'Read the Vara.eth Router', 'Its state in a final Ethereum block: whether it is paused, its validators, programs and last batch, and the WVARA it holds. `events` are the entries it wrote, newest first, found in the blocks from `scanned_from_block` to `scanned_to_block`. Both are null when those were not read.'],
   ['/v1/live/votes', 'Read every vote', 'All there have been, newest first: what each one asks, whom the treasury would pay, and the votes on it. `open` says where an open one stands: its `stage`, whether it `passes` on the votes so far, what it needs and when it closes.'],
   ['/v1/live/votes/{index}/voters', 'See who voted', 'Wallets, largest first, with their VARA, locks and votes handed to them. `of` names the wallet behind a numbered account. `adds_up` says whether both sides match the chain’s count.'],
   ['/v1/live/pools', 'Read the staking pools', 'Every pool: its members, what it has staked, what it keeps of the rewards in %, how many validators it stood behind in the last era, and how many of those earned nothing (`silent`). Its owner writes its name.'],
@@ -74,6 +75,29 @@ function LiveReach() {
   return <p className="max-w-[72ch]">{s.head === null ? "No block has been read yet." : <>Every final block{s.first_ts !== null && <> since <span data-tip={momentTip(s.first_ts)}>{fmtDay(s.first_ts, true)}</span></>}.{s.read.length > 1 && " Some of them have not been read yet."} {s.stale ? "Reading stopped at block" : "The newest is"} <A data-tip={s.head_ts === null ? undefined : momentTip(s.head_ts)} to={`/chain?block=${s.head}`}>{n(s.head)}</A>{s.head_ts !== null && <>, <Ago ts={s.head_ts} /></>}.</>}</p>
 }
 
+const REPO = "https://github.com/Timidan/aan-tv"
+const MCP = `git clone ${REPO}
+cd aan-tv/mcp && pnpm install && pnpm build
+node dist/index.js`
+const DECLARE = "https://aan-intake.timidan.xyz/intake/declarations"
+/** The text `declarationSignMessage` in core/src/explorer/signatures.ts expects, line for line: change both together. */
+const TO_SIGN = `AAN-TV Grant Declaration v1
+referendum_index: …
+spend_id: 
+beneficiary: 0x…
+declared_programs: 0x…,0x…
+declared_repo: https://…
+declared_url: https://…
+declared_at: 2026-12-31T12:00:00Z`
+const TO_SEND = `{
+  "referendum_index": …,
+  "beneficiary": "kG…",
+  "declared_programs": ["0x…", "0x…"],
+  "declared_repo": "https://…",
+  "declared_url": "https://…",
+  "declared_at": "2026-12-31T12:00:00Z",
+  "signature": "0x…"
+}`
 const FIRST = "/v1/live/messages?limit=1"
 const Pre = ({ children, label }: { children: string; label: string }) => <pre tabIndex={0} aria-label={label} className="lk-code whitespace-pre-wrap [overflow-wrap:anywhere]"><code>{children}</code></pre>
 
@@ -106,6 +130,19 @@ export function ApiPage() {
           <Panel title="Let your agent read it" about="This guide lists what an agent can request and how to get figures from the same reading." span={5}>
             <div className="mt-3 [overflow-wrap:anywhere]"><a className="lk-link" href="/llms.txt">{guide}</a></div>
             <div className="mt-4"><Copy text={guide} label="Copy the address" /></div>
+          </Panel>
+          <Panel title="Give your agent tools" about="MCP is a common way for an agent to use tools. This server runs on your own computer and only reads." span={5}>
+            <p className="mb-1"><code>@aan-tv/mcp</code> has 10: messages, programs, addresses, interfaces, votes and grants, deadlines, the bridge and Vara.eth.</p>
+            <Pre label="How to start it">{MCP}</Pre>
+            <p className="mt-4"><A to={`${REPO}/blob/main/skills/aan-tv/SKILL.md`}>The skill that teaches an agent to use them</A></p>
+            <p className="mt-2">Every message it reads comes with a link to <A to="https://www.hexkit.app/vara/transactions">HexKit</A>, which decodes all of it.</p>
+          </Panel>
+          <Panel title="Say what a grant paid for" about="The wallet a treasury payment is for can name the programs, the code and the page behind it. The signature shows that its owner said so." span={7}>
+            <p className="mb-1">Sign this with the wallet the payment is for. Its address goes in as <code>0x</code> and 64 hex digits, the programs in alphabetical order. What does not apply stays empty, but keep the space after its colon.</p>
+            <Pre label="The text to sign">{TO_SIGN}</Pre>
+            <p className="my-4 [overflow-wrap:anywhere]">Then <code>POST</code> the same details with the signature to <code>{DECLARE}</code></p>
+            <Fold summary="What to send"><Pre label="What to send">{TO_SEND}</Pre></Fold>
+            <p className="mt-4">A signature that does not match is answered 400, one that does 202. An editor reads it before it appears on the payment’s page.</p>
           </Panel>
           <Panel title="Live, as it happens">
             <div className="mb-4"><LiveReach /></div>

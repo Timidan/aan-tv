@@ -23,6 +23,13 @@ function refHref(e: TimelineEntry) {
 const web = (url: string) => (/^https?:\/\//.test(url) ? <A to={url}>{url.replace(/^https?:\/\/(www\.)?/, "")}</A> : url)
 const AFTER: Record<End, SpendStatus> = { passed: "approved", failed: "rejected", never: "timed_out", stopped: "cancelled", unknown: "unknown" }
 
+/** Whose word a declaration is. A good signature of some other wallet is not the receiver's. */
+function Signed({ g }: { g: GrantPayload["grant"] }) {
+  const state = g.declaration_signature_status
+  if (!state) return null
+  return <li>{g.declaration_verified ? <><b>Signed</b> by the wallet the payment is for</> : state === "invalid" ? <><Word tone="failed">Signature does not match</Word> these details</> : state === "verified" ? <><b>Signed by another wallet</b>, not the one the payment is for</> : <><b>Not signed</b> by the wallet the payment is for</>}</li>
+}
+
 /** Everything dated on this payment: the chain's own events, and what the receiver said. */
 function Events({ data }: { data: GrantPayload }) {
   const [show, setShow] = useState("all"), pay = data.grant.payout_block
@@ -82,6 +89,7 @@ function One({ data, v, fallback, live }: { data: GrantPayload; v: Vote | undefi
         {!said ? <p className="text-soft">{fallback ? "Not read." : "Nothing was named."}</p> : <ul className="tr-words">
           {g.declared_programs.map((p) => <li key={p}><Link to={`/programs/${p}`} className="hover:underline underline-offset-4"><Party id={p} asProgram /></Link></li>)}
           {g.declared_repo && <li>Code: {web(g.declared_repo)}</li>}{g.declared_url && <li>Page: {web(g.declared_url)}</li>}
+          <Signed g={g} />
         </ul>}
       </Panel>
       {data.timeline.some((e) => !["submitted", "decided", "payout"].includes(e.kind)) && <Events data={data} />}

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "MCP server for querying live Vara Network & Vara.eth evidence from AAN-TV, with HexKit deep-decode links.",
   "type": "module",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "engines": {
     "node": ">=22.0.0"
   },

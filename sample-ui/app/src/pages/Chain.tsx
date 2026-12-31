@@ -12,7 +12,7 @@ import { span } from "@/components/waiting/words"
 import { A, Button, Columns, Copy, Facts, Figure, Fold, NotRead, PageHead, Panel, Skeleton, Table, Unavailable, type Column } from "@/look"
 import { useJson } from "@/lib/api"
 import { D, about, dollars as inDollars, fmtDay, fmtMoment, momentTip, sumTip, n, plural, rule, vara, varaNumber, words } from "@/lib/data"
-import { useLive, type Activity, type LiveMessage, type LiveStatus, type Rows, type VotesPage } from "@/lib/live"
+import { useLive, type Activity, type LiveMessage, type LiveStatus, type Rows, type VaraEth, type VotesPage } from "@/lib/live"
 import { subscan, varaExplorer } from "@/lib/vara"
 import { Locked, Services } from "./chain/panels"
 import { useHeld } from "./treasury/parts"
@@ -21,7 +21,17 @@ type Json = Record<string, unknown>
 type Anchor = readonly [block: number, ts: number]
 const WEEK = 7 * 86_400_000, text = (v: unknown) => (v == null ? "not recorded" : typeof v === "object" ? JSON.stringify(v) : String(v)), dollars = (raw: string | null | undefined) => inDollars(varaNumber(raw ?? null))
 const rowsOf = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is Json => !!x && typeof x === "object" && !Array.isArray(x)) : [])
-const c = D.chain, eth = D.vara_eth?.available ? D.vara_eth : null, sup = c?.supply
+const c = D.chain, captured = D.vara_eth?.available ? D.vara_eth : null, sup = c?.supply
+/** The live reading of Vara.eth in the shape of the daily one. */
+const ethOf = (v: VaraEth) => ({ ...v, block: { number: v.ethereum_block, timestamp: v.ethereum_ts / 1000 }, wrapped_vara_matches: captured?.wrapped_vara_matches, wvara: { address: v.wvara, decimals: 12, total_supply_raw: v.wvara_total_supply_raw, held_by_router_raw: v.wvara_held_by_router_raw } })
+
+/** What the Router wrote down on Ethereum, and in which blocks that was looked for. */
+function RouterLogs({ v }: { v: VaraEth }) {
+  if (v.scanned_from_block === null || v.scanned_to_block === null) return <NotRead what="What the Router reported on Ethereum" />
+  const blocks = `Ethereum blocks ${n(v.scanned_from_block)} to ${n(v.scanned_to_block)}`
+  return v.events.length ? <Fold summary={`${n(v.events.length)} ${v.events.length === 1 ? "entry" : "entries"} from the Router, read to Ethereum block ${n(v.scanned_to_block)}`}><ul className="lk-rows">{v.events.map((e) => <li key={`${e.tx_hash}${e.log_index}`}><A to={e.etherscan}>Ethereum block {n(e.block)}</A>{e.ts !== null && <Moment ts={e.ts}>{fmtMoment(e.ts)}</Moment>}</li>)}</ul></Fold>
+    : <p>The Router reported nothing in {blocks}.</p>
+}
 
 /** Blocks whose time was read, oldest first, and the straight line between two of them. */
 function clock(status: LiveStatus | null) {
@@ -89,6 +99,7 @@ export function ChainPage() {
   const time = clock(status), cols = weeks(time, c?.target_seconds ?? 3), secs = c?.cadence.map((x) => x.seconds_per_block) ?? [], last = c?.cadence.at(-1), pace = status?.block_ms ? status.block_ms / 1000 : last?.seconds_per_block
   const has = useHeld(c?.treasury?.account_read === "ok" ? c.treasury.free_raw : null)
   const bad = value !== "" && !/^\d+$/.test(value) && "A block number is digits only."
+  const router = useLive<VaraEth>("/vara-eth", 600_000).data, eth = router ? ethOf(router) : captured
   const wvara = (rawAmount: string) => n(Number(BigInt(rawAmount) / 10n ** BigInt(eth!.wvara.decimals)))
 
   return (
@@ -128,7 +139,7 @@ export function ChainPage() {
           </div>
         </Panel>}
         <Locked issued={sup?.total_issuance_raw ?? null} />
-        {(D.vara_eth || c?.bridge) && <Panel title={<>Vara.eth, programs that settle on <Logo of="Ethereum" /> Ethereum</>} id="vara-eth" about={eth && "These programs run on separate computers. Validators sign groups of results for Ethereum to store."} aside={<A to="/bridge">Bridge</A>}>
+        {(router || D.vara_eth || c?.bridge) && <Panel title={<>Vara.eth, programs that settle on <Logo of="Ethereum" /> Ethereum</>} id="vara-eth" about={eth && "These programs run on separate computers. Validators sign groups of results for Ethereum to store."} aside={<A to="/bridge">Bridge</A>}>
           {eth ? <>
             <div className="lk-figures wt-figures">
               <Figure name={`Programs (${eth.paused ? "paused on Ethereum" : "not paused"})`} about="This counts programs registered with Vara.eth.">{n(eth.programs)}</Figure>
@@ -136,11 +147,12 @@ export function ChainPage() {
               <Figure name="Validators needed" about="This many validators must sign each group of results.">{n(eth.validators_threshold)}<i>of {n(eth.validators)}</i></Figure>
               <Figure name="VARA in its contract" note={`of ${wvara(eth.wvara.total_supply_raw)} on Ethereum`} about={<>The Vara.eth router holds {sumTip(eth.wvara.held_by_router_raw, "", eth.wvara.decimals)} of {sumTip(eth.wvara.total_supply_raw, "", eth.wvara.decimals)} WVARA on Ethereum.<br />{sumTip(eth.wvara.held_by_router_raw, "WVARA", eth.wvara.decimals)}</>}>{`${wvara(eth.wvara.held_by_router_raw)} VARA`}</Figure>
             </div>
+            {router && <div className="mt-5"><RouterLogs v={router} /></div>}
             <div className="mt-5"><Fold summary="Addresses and readings"><Facts rows={[
               ["Read at", <Moment ts={eth.block.timestamp * 1000}>{fmtMoment(eth.block.timestamp * 1000)}, Ethereum block {n(eth.block.number)}</Moment>],
               ["Started", fmtMoment(eth.genesis_ms)], ["Last batch", fmtMoment(eth.last_batch_ms)], ["Codes validated", n(eth.validated_codes)],
               ["Router", <span key="r" className="wt-line"><Eth id={eth.router} whole /><Copy text={eth.router} label="Copy the address" /></span>],
-              ["WVARA token", <span key="w" className="wt-line"><Eth id={eth.wvara.address} whole /><Copy text={eth.wvara.address} label="Copy the address" />{!eth.wrapped_vara_matches && "The Router names a different one"}</span>],
+              ["WVARA token", <span key="w" className="wt-line"><Eth id={eth.wvara.address} whole /><Copy text={eth.wvara.address} label="Copy the address" />{eth.wrapped_vara_matches === false && "The Router names a different one"}</span>],
             ]} /></Fold></div>
           </> : <Unavailable what="Vara.eth" why={D.vara_eth && !D.vara_eth.available ? D.vara_eth.reason : "It was not read in this capture."} />}
         </Panel>}

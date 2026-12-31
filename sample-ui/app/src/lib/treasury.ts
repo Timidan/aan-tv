@@ -44,6 +44,9 @@ export type TreasurySpendItem = {
   declared_programs: string[]
   declared_repo: string | null
   declared_url: string | null
+  /** The wallet the payment is for signed what was declared. Missing where the ledger could not be read. */
+  declaration_verified?: boolean
+  declaration_signature_status?: "verified" | "invalid" | "unverified" | null
   post_payout_observed: {
     days_since_payout: number | null
     program_events: number

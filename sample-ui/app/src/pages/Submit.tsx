@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react"
 import { Shell, PageMeta } from "@/Shell"
-import { A, Button, Field, Fold, PageHead, Panel } from "@/look"
+import { A, Button, Copy, Field, Fold, PageHead, Panel } from "@/look"
 import { categories } from "@/lib/board"
 import { short } from "@/lib/data"
 
 const origin = (import.meta.env.VITE_INTAKE_ORIGIN ?? "").replace(/\/$/, "")
 const HEX = /^0x[a-f0-9]{64}$/
-type Filled = { id: string; name: string; category: string }
+type Filled = { id: string; name: string; category: string; repo: string; url: string; vote: string }
+/** The text `listingSignMessage` in core/src/explorer/signatures.ts expects, line for line: change both together. */
+const toSign = (f: Filled) => `AAN-TV Listing v1\nprogram_id: ${f.id}\nname: ${f.name}\ncategory: ${f.category}\nrepo: ${f.repo}\nurl: ${f.url}\nreferendum_index: ${f.vote && Number(f.vote)}`
 /* What was typed stays in this tab until it is sent, so that a reload or a look at another page loses nothing. A signature is never kept. */
 const KEPT = "aan-listing", kept = (): Record<string, string> => { try { return JSON.parse(sessionStorage.getItem(KEPT) ?? "{}") } catch { return {} } }
 const keep = (f: FormData | null) => { try { if (!f) return sessionStorage.removeItem(KEPT); f.delete("signer_address"); f.delete("signature"); sessionStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(f))) } catch { /* it is then only on the page */ } }
@@ -16,7 +18,7 @@ export default function Submit() {
   const [state, setState] = useState<"idle" | "sending" | "received">("idle")
   const [error, setError] = useState("")
   const [was] = useState(kept), [left, setLeft] = useState(!!was.program_id)
-  const [filled, setFilled] = useState<Filled>({ id: was.program_id ?? "", name: was.name ?? "", category: was.category ?? "" })
+  const [filled, setFilled] = useState<Filled>({ id: was.program_id ?? "", name: was.name ?? "", category: was.category ?? "", repo: was.repo ?? "", url: was.url ?? "", vote: was.referendum_index ?? "" })
   // the ID is checked as it is typed: how many of the 64 characters are there, and whether any does not belong there
   const body = filled.id.replace(/^0x/, "")
   const ok = HEX.test(filled.id), begun = "0x".startsWith(filled.id), wrong = !begun && !/^0x[a-f0-9]{0,64}$/.test(filled.id), hex = begun ? "0x and then 64 characters, 0 to 9 and a to f"
@@ -58,7 +60,7 @@ export default function Submit() {
         <Button to="/programs">Back to the programs</Button>
       </div> : <>
         <PageHead title="List your program" sub="Or something you built with a grant." />
-        <form onSubmit={submit} className="lk-grid" onInvalidCapture={(event) => { const fold = (event.target as Element).closest("details"); if (fold) fold.open = true }} onChange={(event) => { const f = new FormData(event.currentTarget); setFilled({ id: String(f.get("program_id") ?? ""), name: String(f.get("name") ?? "").trim(), category: String(f.get("category") ?? "") }); keep(f) }}>
+        <form onSubmit={submit} className="lk-grid" onInvalidCapture={(event) => { const fold = (event.target as Element).closest("details"); if (fold) fold.open = true }} onChange={(event) => { const f = new FormData(event.currentTarget); setFilled({ id: String(f.get("program_id") ?? ""), name: String(f.get("name") ?? "").trim(), category: String(f.get("category") ?? ""), repo: String(f.get("repo") ?? "").trim(), url: String(f.get("url") ?? "").trim(), vote: String(f.get("referendum_index") ?? "").trim() }); keep(f) }}>
           <Panel title="Your program" span={7}><div className="grid gap-5">
             <fieldset id="listing-01" className="grid min-w-0 scroll-mt-20 gap-5" aria-label="Your program">
               <label className="lk-field"><span>Address</span><input className="lk-well" required name="program_id" pattern="0x[a-f0-9]{64}" data-tip="0x and then 64 characters, 0 to 9 and a to f" placeholder="0x…" aria-describedby="program-format" aria-invalid={wrong || (left && filled.id !== "" && !ok)} defaultValue={was.program_id} onBlur={() => setLeft(true)} onChange={(event) => { const x = event.currentTarget, v = x.value.trim().toLowerCase(); if (v !== x.value) x.value = v }} spellCheck={false} autoCapitalize="off" autoComplete="off" /><small id="program-format" aria-live="polite">{hex}</small></label>
@@ -69,8 +71,10 @@ export default function Submit() {
               <legend className="float-left mb-1 w-full text-[17px] font-bold">Optional details</legend>
               {[["repo", "Its code"], ["url", "Its website"]].map(([key, label]) => <Field key={key} label={label!} name={key} defaultValue={was[key!]} type="url" pattern="https://.+" maxLength={2048} placeholder="https://" />)}
               <Field label="Vote number" hint="For work funded by the Vara treasury" name="referendum_index" defaultValue={was.referendum_index} type="number" min="0" max="4294967295" step="1" />
-              <Fold summary="Add a signature you already have">
-                <p className="mb-5 max-w-[62ch]">Only its form is checked, so it does not prove that the program is yours. Never enter a private key or a seed phrase.</p>
+              <Fold summary="Sign it with your wallet">
+                <p className="mb-4 max-w-[62ch]">Fill in the rest first, then sign exactly this text. The signature is checked against the wallet. It does not prove that the program is yours. Never enter a private key or a seed phrase.</p>
+                <pre tabIndex={0} aria-label="The text to sign" className="lk-code whitespace-pre-wrap [overflow-wrap:anywhere]"><code>{toSign(filled)}</code></pre>
+                <div className="mt-3 mb-5"><Copy text={toSign(filled)} label="Copy the text" /></div>
                 <div className="grid gap-5"><Field label="Signing wallet address" name="signer_address" autoComplete="off" placeholder="kG… or 0x…" /><Field label="Signature" name="signature" autoComplete="off" pattern="0x[a-fA-F0-9]{128}([a-fA-F0-9]{2})?" placeholder="0x and then 128 or 130 characters" /></div>
               </Fold>
             </fieldset>

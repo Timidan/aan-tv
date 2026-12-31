@@ -7,7 +7,7 @@ const BATCH_HASH = ('0x' + 'ab'.repeat(32)) as Hex;
 const TX_1 = ('0x' + '11'.repeat(32)) as Hex;
 const TX_2 = ('0x' + '22'.repeat(32)) as Hex;
 
-function mockEndpoint(opts: { block: number; ts: number; logs?: unknown[]; failLogs?: boolean }) {
+function mockEndpoint(opts: { block: number; ts: number; logs?: unknown[]; failLogs?: boolean; oldestLogs?: number }) {
   return {
     async send<T>(method: string, params: unknown[]): Promise<T> {
       if (method === 'eth_getBlockByNumber') {
@@ -39,6 +39,7 @@ function mockEndpoint(opts: { block: number; ts: number; logs?: unknown[]; failL
       }
       if (method === 'eth_getLogs') {
         if (opts.failLogs) throw new Error('rate limited');
+        if (Number((params[0] as { fromBlock: string }).fromBlock) < (opts.oldestLogs ?? 0)) throw new Error('Archive requests require a personal token');
         return (opts.logs ?? []) as T;
       }
       throw new Error(`Unexpected RPC call: ${method}`);
@@ -120,5 +121,14 @@ describe('readVaraEth', () => {
     expect(fallback.ethereum_block).toBe(1020);
     expect(fallback.scanned_to_block).toBe(1000);
     expect(fallback.events).toHaveLength(1);
+  });
+
+  it('stays inside the blocks a public node keeps logs for, on the first scan and after a long break', async () => {
+    const node = (block: number) => mockEndpoint({ block, ts: 1_800_000_000, oldestLogs: block - 9_900 });
+    const first = await readVaraEth(null, { endpoint: node(100_000) });
+    expect(first).toMatchObject({ scanned_from_block: 92_801, scanned_to_block: 100_000 });
+
+    const after = await readVaraEth(first, { endpoint: node(120_000) });
+    expect(after).toMatchObject({ scanned_from_block: 112_801, scanned_to_block: 120_000 });
   });
 });

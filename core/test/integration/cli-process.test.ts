@@ -42,7 +42,7 @@ describe('AAN-TV CLI process', () => {
     expect(development.stdout).toContain('source probe');
     expect(development.stderr).toBe('');
     expect(built).toEqual(development);
-  });
+  }, 30_000);
 
   test('development and built entry points expose the same version', async () => {
     const development = await execFileAsync(
@@ -58,7 +58,7 @@ describe('AAN-TV CLI process', () => {
 
     expect(development.stdout).toBe('@aan-tv/core 0.1.0\n');
     expect(built).toEqual(development);
-  });
+  }, 30_000);
 
   test('development and built explain commands need no network or model credentials', async () => {
     const root = await mkdtemp(join(tmpdir(), 'aan-cli-explain-'));

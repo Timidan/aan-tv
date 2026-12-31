@@ -18,7 +18,8 @@ const ROUTER_CALLS = {
 
 const TOTAL_SUPPLY = '0x18160ddd';
 const BALANCE_OF = '0x70a08231';
-const INITIAL_LOOKBACK_BLOCKS = 50_000;
+/** About a day. The public node answers eth_getLogs only for roughly its newest 10,000 blocks, whatever the span, and calls anything older an archive request. */
+const LOOKBACK_BLOCKS = 7_200;
 const LOG_CHUNK_BLOCKS = 5_000;
 const MAX_EVENTS = 200;
 
@@ -51,7 +52,7 @@ export async function readVaraEth(
   const endpoint = options.endpoint ?? (envRpc ? new Endpoint(envRpc) : ethereum);
   const router = options.router ?? VARA_ETH_ROUTER;
   const wvara = options.wvara ?? WVARA;
-  const lookback = options.lookbackBlocks ?? INITIAL_LOOKBACK_BLOCKS;
+  const lookback = options.lookbackBlocks ?? LOOKBACK_BLOCKS;
   const chunk = options.chunkBlocks ?? LOG_CHUNK_BLOCKS;
 
   const block = await endpoint.send<RawEthBlock | null>('eth_getBlockByNumber', ['finalized', false]);
@@ -97,9 +98,10 @@ export async function readVaraEth(
     eventMap.set(`${existing.tx_hash}:${existing.log_index}`, existing);
   }
 
-  const startFrom = scanned_to_block !== null
-    ? scanned_to_block + 1
-    : Math.max(0, ethereum_block - lookback + 1);
+  // After a long break the blocks since the last scan are out of reach. Going on from there would be refused every time.
+  const oldest = Math.max(0, ethereum_block - lookback + 1);
+  const resumes = scanned_to_block !== null && scanned_to_block + 1 >= oldest;
+  const startFrom = resumes ? scanned_to_block! + 1 : oldest;
 
   if (startFrom <= ethereum_block) {
     try {
@@ -141,7 +143,8 @@ export async function readVaraEth(
         });
       }
 
-      scanned_from_block = scanned_from_block === null ? startFrom : Math.min(scanned_from_block, startFrom);
+      // The stretch named has no gap in it: after a break it begins anew. Events found before it are kept.
+      if (!resumes || scanned_from_block === null) scanned_from_block = startFrom;
       scanned_to_block = ethereum_block;
     } catch {
       // Keep prior scanned events and cursor if eth_getLogs is unavailable or rate-limited.
